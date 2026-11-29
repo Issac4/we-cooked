@@ -11,6 +11,7 @@ import { RecipePage } from './pages/RecipePage';
 import { RecipesPage } from './pages/RecipesPage';
 import { EditRecipePage, NewRecipePage } from './pages/recipe-form/RecipeFormPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { PlacesPage } from './pages/settings/PlacesPage';
 import { TrashPage } from './pages/TrashPage';
 
 const members = (what: string, element: React.ReactNode) => <RequireMember what={what}>{element}</RequireMember>;
@@ -26,6 +27,7 @@ export const router = createBrowserRouter([
       { path: 'recipes/:id/edit', element: members('Editing recipes', <EditRecipePage />) },
       { path: 'plan', element: <PlanPage /> },
       { path: 'settings', element: members('Household settings', <SettingsPage />) },
+      { path: 'settings/places', element: members('Places we eat out', <PlacesPage />) },
       { path: 'trash', element: members('The Trash', <TrashPage />) },
       { path: 'collections', element: <CollectionsPage /> },
       { path: 'me', element: members('Your account page', <MePage />) },

@@ -18,6 +18,12 @@ export const PlanEntry = z.object({
   recipeId: z.number().nullable(),
   /** Text shown: the recipe's current title, or the typed text. */
   label: z.string(),
+  /** Restaurant or takeaway this meal comes from, or null. */
+  placeId: z.number().nullable(),
+  /** The place's Google Maps link, if it has one. */
+  mapsUrl: z.string().nullable(),
+  /** True when the meal is from a place: nobody cooks it at home. */
+  eatingOut: z.boolean(),
 });
 export type PlanEntry = z.infer<typeof PlanEntry>;
 
@@ -55,8 +61,13 @@ export const AddEntries = z
     rowId: z.number().int().positive(),
     recipeId: z.number().int().positive().nullable().default(null),
     text: z.string().trim().max(120).default(''),
+    /** An existing place (eating out). */
+    placeId: z.number().int().positive().nullable().default(null),
+    /** Eating out at the place named in text: the existing place with that name, or a new one. */
+    eatingOut: z.boolean().default(false),
   })
-  .refine((v) => v.recipeId !== null || v.text.length > 0, { message: 'Type something or pick a recipe', path: ['text'] });
+  .refine((v) => v.recipeId !== null || v.placeId !== null || v.text.length > 0, { message: 'Type something or pick a recipe', path: ['text'] })
+  .refine((v) => v.recipeId === null || (v.placeId === null && !v.eatingOut), { message: 'A recipe is cooked at home, so it cannot be eating out', path: ['eatingOut'] });
 export type AddEntries = z.infer<typeof AddEntries>;
 
 export const MoveEntry = z.object({
@@ -65,6 +76,38 @@ export const MoveEntry = z.object({
   /** Copy instead of move (Alt-drag / long-press). */
   copy: z.boolean().default(false),
 });
+
+/** Mark a typed meal as eaten out (or takeaway), or back to cooked at home. */
+export const MarkEatingOut = z.object({ eatingOut: z.boolean() });
+
+// ---------- Places (restaurants and takeaways) ----------
+
+/** "PizzaHut", "Pizza Hut" and "pizza-hut" are the same place. */
+export const placeKey = (name: string) => name.normalize('NFKC').toLowerCase().replace(/[\s'’.,\-·&]/g, '');
+
+export const Place = z.object({
+  id: z.number(),
+  name: z.string(),
+  mapsUrl: z.string().nullable(),
+  /** Meals planned there, past and future. */
+  timesEaten: z.number(),
+  lastDate: z.string().nullable(),
+});
+export type Place = z.infer<typeof Place>;
+
+export const PlaceInput = z.object({
+  name: z.string().trim().min(1, 'Name the place').max(80).refine((n) => placeKey(n).length > 0, 'Use at least one letter or number'),
+  mapsUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .refine((u) => u === '' || /^https?:\/\/\S+$/i.test(u), 'Paste a link starting with https://')
+    .transform((u) => u || null)
+    .default(''),
+});
+export type PlaceInput = z.input<typeof PlaceInput>;
+
+export const MergePlace = z.object({ into: z.number().int().positive() });
 
 export const RowInput = z.object({ name: z.string().trim().min(1, 'Name the row').max(40) });
 export const RowOrder = z.object({ ids: z.array(z.number().int().positive()).min(1) });
@@ -81,7 +124,7 @@ export type EventInput = z.infer<typeof EventInput>;
 
 export const CopyWeek = z.object({ from: IsoDate, to: IsoDate });
 
-export const RecentItem = z.object({ label: z.string(), recipeId: z.number().nullable() });
+export const RecentItem = z.object({ label: z.string(), recipeId: z.number().nullable(), placeId: z.number().nullable() });
 export type RecentItem = z.infer<typeof RecentItem>;
 
 /** Planned and past days for one recipe (the dot calendar). */

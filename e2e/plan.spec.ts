@@ -147,6 +147,77 @@ test.describe.serial('meal plan', () => {
     await shot(page, 'recipe-history');
   });
 
+  test('eating out: places are remembered, renamed everywhere and merged', async () => {
+    await page.goto('/plan?week=2026-12-14');
+    const dialog = page.getByRole('dialog');
+    const dish = dialog.getByLabel('Type a dish, or search your recipes');
+    await cellAdd(page, 'Lunch', 'Monday 14 Dec').click();
+    await dish.fill('飲茶');
+    await dialog.getByLabel('Eating out or takeaway').check();
+    await expect(dialog.getByRole('button', { name: /Add “飲茶” as a new place/ })).toBeVisible();
+    await dish.press('Enter');
+    await expect(entry(page, '飲茶').getByLabel('Eating out')).toBeVisible();
+
+    // Typed again, the place on the list comes first: no box to tick, no duplicate.
+    await cellAdd(page, 'Lunch', 'Wednesday 16 Dec').click();
+    await dish.fill('飲 茶');
+    await expect(dialog.getByRole('button', { name: /^飲茶\s*Eating out/ })).toBeVisible();
+    await dish.press('Enter');
+    await expect(entry(page, '飲茶').getByLabel('Eating out')).toHaveCount(2);
+
+    // Someone typed "PizzaHut" as plain text; mark it from its menu.
+    await cellAdd(page, 'Dinner', 'Tuesday 15 Dec').click();
+    await dish.fill('PizzaHut');
+    await dish.press('Enter');
+    await expect(entry(page, 'PizzaHut').getByLabel('Eating out')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Options for PizzaHut' }).click();
+    await page.getByRole('menuitem', { name: 'Mark as eating out' }).click();
+    await expect(entry(page, 'PizzaHut').getByLabel('Eating out')).toBeVisible();
+
+    // Rename it with a map link from the plan: the chip follows.
+    await page.getByRole('button', { name: 'Options for PizzaHut' }).click();
+    await page.getByRole('menuitem', { name: 'Edit place…' }).click();
+    await dialog.getByLabel('Name', { exact: true }).fill('Pizza Hut');
+    await dialog.getByLabel('Google Maps link (optional)').fill('https://maps.app.goo.gl/example');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(entry(page, 'Pizza Hut').getByRole('link', { name: /Pizza Hut/ })).toHaveAttribute('href', 'https://maps.app.goo.gl/example');
+    await shot(page, 'plan-eating-out');
+
+    // A duplicate under another name, merged from Household settings.
+    await cellAdd(page, 'Dinner', 'Thursday 17 Dec').click();
+    await dish.fill('必勝客');
+    await dialog.getByLabel('Eating out or takeaway').check();
+    await dish.press('Enter');
+    await page.goto('/settings');
+    await expect(page.getByText(/Restaurants and takeaways on the meal plan · 3 places/)).toBeVisible();
+    await page.getByRole('link', { name: 'Manage places' }).click();
+    await expect(page.getByRole('heading', { name: 'Places we eat out' })).toBeVisible();
+    const card = page.getByRole('list', { name: 'Places' });
+    // Search narrows the list; sort by most visited puts 飲茶 (twice) first.
+    await page.getByLabel('Search places').fill('茶');
+    await expect(card.getByRole('listitem')).toHaveCount(1);
+    await page.getByLabel('Search places').fill('');
+    await page.getByRole('button', { name: 'Most visited' }).click();
+    await expect(card.getByRole('listitem').first()).toContainText('飲茶');
+    await expect(card.getByText('必勝客')).toBeVisible();
+    await card.getByRole('button', { name: 'Edit 必勝客' }).click();
+    await dialog.getByLabel('Name', { exact: true }).fill('pizza hut');
+    await expect(dialog.getByText('“Pizza Hut” is already on the list.')).toBeVisible();
+    await shot(page, 'places-merge');
+    await dialog.getByRole('button', { name: 'Merge into “Pizza Hut”' }).click();
+    await expect(page.getByRole('list', { name: 'Places' }).getByText('必勝客')).toHaveCount(0);
+    await expect(card.getByText('2 times · last 17 Dec 2026')).toBeVisible();
+    await shot(page, 'places-card');
+
+    await page.goto('/plan?week=2026-12-14');
+    await expect(entry(page, 'Pizza Hut')).toHaveCount(2);
+
+    // Back to cooking at home.
+    await page.getByRole('button', { name: 'Options for Pizza Hut' }).first().click();
+    await page.getByRole('menuitem', { name: 'Mark as cooked at home' }).click();
+    await expect(entry(page, 'Pizza Hut').getByLabel('Eating out')).toHaveCount(1);
+  });
+
   test('phone shows one card per day', async ({ browser }) => {
     const phone = (await newMember(browser, 'Phone cook', 'member-password-1', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).page;
     await phone.clock.setFixedTime(NOW);

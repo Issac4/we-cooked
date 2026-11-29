@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { DndContext, MouseSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { toast } from 'sonner';
-import { BookOpen, ChevronLeft, ChevronRight, Plane, Plus } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight, Plane, Plus, Store } from 'lucide-react';
 import { addDays, startOfWeek, type PlanEntry, type PlanEvent, type PlanRow, type PlanView } from '@wecooked/shared';
 import { formError } from '../../lib/api';
 import { dayInfo, planApi, rangeLabel, todayIso, usePlan, usePlanMutation, useSettings, weekDays, type DayInfo } from '../../lib/plan';
@@ -10,6 +10,7 @@ import { Menu } from '../../components/Menu';
 import { useIsDesktop } from '../../lib/media';
 import { RequireMember } from '../../components/RequireMember';
 import { Alert, Button } from '../../components/ui';
+import { PlaceDialog } from '../../components/PlaceDialog';
 import { AddEntryDialog, EventDialog, MoveDialog, RepeatDialog, type AddTarget } from './dialogs';
 
 /** "Sat 21 – Sun 22 Nov" */
@@ -27,12 +28,14 @@ interface Actions {
   repeat: (e: PlanEntry) => void;
   move: (e: PlanEntry) => void;
   remove: (e: PlanEntry) => void;
+  markEatingOut: (e: PlanEntry, eatingOut: boolean) => void;
+  editPlace: (e: PlanEntry) => void;
 }
 
 function EntryChip({ entry, actions, draggable = false }: { entry: PlanEntry; actions: Actions; draggable?: boolean }) {
   const drag = useDraggable({ id: `entry:${entry.id}`, data: { entry }, disabled: !draggable });
   const style = drag.transform ? { transform: `translate(${drag.transform.x}px, ${drag.transform.y}px)`, zIndex: 40, position: 'relative' as const } : undefined;
-  const look = entry.recipeId ? 'bg-accent-soft text-accent-ink' : 'bg-sidebar text-ink-2';
+  const look = entry.recipeId ? 'bg-accent-soft text-accent-ink' : entry.eatingOut ? 'bg-warn-soft text-warn-ink' : 'bg-sidebar text-ink-2';
   return (
     <div ref={drag.setNodeRef} style={style} className={`flex items-start gap-0.5 rounded-lg ${drag.isDragging ? 'shadow-lg' : ''}`} {...drag.attributes} {...drag.listeners} role="group" aria-label={entry.label}>
       {entry.recipeId ? (
@@ -40,6 +43,16 @@ function EntryChip({ entry, actions, draggable = false }: { entry: PlanEntry; ac
           <BookOpen size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
           <span className="min-w-0 break-words">{entry.label}</span>
         </Link>
+      ) : entry.eatingOut && entry.mapsUrl ? (
+        <a href={entry.mapsUrl} target="_blank" rel="noreferrer" draggable={false} title="Open in Google Maps" className={`flex min-w-0 flex-1 gap-1.5 rounded-lg px-2 py-1.5 text-[13px] leading-[17px] font-medium no-underline hover:underline ${look}`}>
+          <Store size={13} className="mt-0.5 shrink-0" aria-label="Eating out" />
+          <span className="min-w-0 break-words">{entry.label}</span>
+        </a>
+      ) : entry.eatingOut ? (
+        <span className={`flex min-w-0 flex-1 gap-1.5 rounded-lg px-2 py-1.5 text-[13px] leading-[17px] font-medium ${look}`}>
+          <Store size={13} className="mt-0.5 shrink-0" aria-label="Eating out" />
+          <span className="min-w-0 break-words">{entry.label}</span>
+        </span>
       ) : (
         <span className={`min-w-0 flex-1 rounded-lg px-2 py-1.5 text-[13px] leading-[17px] break-words ${look}`}>{entry.label}</span>
       )}
@@ -49,6 +62,10 @@ function EntryChip({ entry, actions, draggable = false }: { entry: PlanEntry; ac
         items={[
           { label: 'Repeat on other days…', onSelect: () => actions.repeat(entry) },
           { label: 'Move or copy…', onSelect: () => actions.move(entry) },
+          ...(entry.placeId ? [{ label: 'Edit place…', onSelect: () => actions.editPlace(entry) }] : []),
+          ...(entry.recipeId
+            ? []
+            : [{ label: entry.eatingOut ? 'Mark as cooked at home' : 'Mark as eating out', onSelect: () => actions.markEatingOut(entry, !entry.eatingOut) }]),
           { label: 'Remove', danger: true, onSelect: () => actions.remove(entry) },
         ]}
       />
@@ -352,8 +369,10 @@ function Planner() {
   const [adding, setAdding] = useState<AddTarget | null>(null);
   const [repeating, setRepeating] = useState<PlanEntry | null>(null);
   const [moving, setMoving] = useState<PlanEntry | null>(null);
+  const [placeId, setPlaceId] = useState<number | null>(null);
   const [eventDialog, setEventDialog] = useState<{ open: boolean; event?: PlanEvent }>({ open: false });
   const remove = usePlanMutation(planApi.removeEntry);
+  const mark = usePlanMutation(planApi.markEatingOut);
   const copyWeek = usePlanMutation(planApi.copyWeek);
 
   const actions: Actions = {
@@ -361,6 +380,8 @@ function Planner() {
     repeat: setRepeating,
     move: setMoving,
     remove: (e) => remove.mutate(e.id),
+    editPlace: (e) => setPlaceId(e.placeId),
+    markEatingOut: (e, eatingOut) => mark.mutate({ id: e.id, eatingOut }, { onError: (err) => toast.error(formError(err) ?? 'Could not change it') }),
   };
   const goWeek = (iso: string | null) => {
     const next = new URLSearchParams(params);
@@ -428,12 +449,13 @@ function Planner() {
       {remove.isError && <Alert>{formError(remove.error)}</Alert>}
 
       <p className="hidden text-[13px] text-muted md:block">
-        Green = linked recipe, beige = plain text. Drag an entry to move it; hold Alt while dragging to copy. Use an entry’s ⋯ menu to repeat it on other days.
+        Green = linked recipe, amber with a shop = eating out or takeaway (manage places in Household settings → Places we eat out), beige = plain text. Drag an entry to move it; hold Alt while dragging to copy. Use an entry’s ⋯ menu to repeat it on other days.
       </p>
 
       <AddEntryDialog target={adding} onClose={() => setAdding(null)} week={days} awayDates={awayDates} redDates={redDates} />
       <RepeatDialog entry={repeating} onClose={() => setRepeating(null)} weekStart={weekStart} rows={view.rows} />
       <MoveDialog entry={moving} onClose={() => setMoving(null)} rows={view.rows} />
+      <PlaceDialog open={placeId !== null} placeId={placeId} onClose={() => setPlaceId(null)} />
       <EventDialog open={eventDialog.open} event={eventDialog.event} onClose={() => setEventDialog({ open: false })} defaultFrom={isThisWeek ? todayIso() : start} />
     </div>
   );

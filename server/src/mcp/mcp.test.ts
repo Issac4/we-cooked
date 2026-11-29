@@ -108,7 +108,7 @@ describe('MCP', () => {
     const names = (await client.listTools()).tools.map((t) => t.name).sort();
     expect(names).toEqual([
       'add_comment', 'add_plan_entry', 'add_to_collection', 'create_recipe', 'create_tag', 'get_guide',
-      'get_meal_plan', 'get_photo_upload_link', 'get_recipe', 'list_collections', 'list_tags', 'search_recipes',
+      'get_meal_plan', 'get_photo_upload_link', 'get_recipe', 'list_collections', 'list_places', 'list_tags', 'search_recipes',
       'set_recipe_photo_from_url', 'update_recipe',
     ]);
     expect(names).not.toContain('delete_recipe');
@@ -229,7 +229,13 @@ describe('MCP', () => {
     expect((await call('add_plan_entry', { dates: ['2026-11-18'], row: 'dinner', recipeId: recipe.id })).json.added).toBe(1);
     expect((await call('add_plan_entry', { dates: ['2026-11-18'], row: 'Supper', text: 'x' })).text).toMatch(/Rows: Breakfast, Lunch, Dinner/);
     const plan = (await call('get_meal_plan', { from: '2026-11-16', to: '2026-11-22' })).json;
-    expect(plan.entries[0]).toMatchObject({ label: 'Soy Sauce Chicken', date: '2026-11-18' });
+    expect(plan.entries[0]).toMatchObject({ label: 'Soy Sauce Chicken', date: '2026-11-18', eatingOut: false });
+    expect((await call('add_plan_entry', { dates: ['2026-11-19'], row: 'Lunch', text: '飲茶', eatingOut: true })).json.added).toBe(1);
+    expect((await call('add_plan_entry', { dates: ['2026-11-19'], row: 'Dinner', recipeId: recipe.id, eatingOut: true })).text).toMatch(/cooked at home/);
+    const later = (await call('get_meal_plan', { from: '2026-11-19', to: '2026-11-19' })).json;
+    expect(later.entries).toEqual([expect.objectContaining({ label: '飲茶', eatingOut: true })]);
+    expect((await call('add_plan_entry', { dates: ['2026-11-20'], row: 'Lunch', text: '飲 茶', eatingOut: true })).json.added).toBe(1);
+    expect((await call('list_places', {})).json).toEqual([expect.objectContaining({ name: '飲茶', timesEaten: 2 })]);
   });
 
   it('updates a recipe but keeps its photo', async () => {
