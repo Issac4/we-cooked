@@ -8,6 +8,7 @@ import {
   IsoDate,
   MarkEatingOut,
   MoveEntry,
+  MoveEvent,
   RowInput,
   RowOrder,
   toTime,
@@ -65,9 +66,22 @@ export function entriesBetween(db: Db, from: string, to: string): PlanEntry[] {
     .all();
 }
 
+const EVENT_COLUMNS = {
+  id: planEvents.id,
+  name: planEvents.name,
+  from: planEvents.fromDate,
+  to: planEvents.toDate,
+  away: planEvents.away,
+  kind: planEvents.kind,
+  afterRowId: planEvents.afterRowId,
+  time: planEvents.time,
+  durationMin: planEvents.durationMin,
+  color: sql<PlanEvent['color']>`${planEvents.color}`,
+};
+
 function eventsBetween(db: Db, from: string, to: string): PlanEvent[] {
   return db
-    .select({ id: planEvents.id, name: planEvents.name, from: planEvents.fromDate, to: planEvents.toDate, away: planEvents.away })
+    .select(EVENT_COLUMNS)
     .from(planEvents)
     .where(and(lte(planEvents.fromDate, to), gte(planEvents.toDate, from)))
     .orderBy(asc(planEvents.fromDate), asc(planEvents.id))
@@ -281,32 +295,54 @@ export function planRoutes() {
   app.delete('/rows/:id{[0-9]+}', humanOnly, (c) => {
     const db = c.var.db;
     if (db.select({ n: sql<number>`count(*)` }).from(planRows).get()!.n <= 1) throw new HttpError(400, 'Keep at least one row');
-    const removed = db.delete(planRows).where(eq(planRows.id, Number(c.req.param('id')))).run().changes;
-    if (!removed) throw new HttpError(404, 'That row no longer exists');
+    const id = Number(c.req.param('id'));
+    const rows = db.select().from(planRows).orderBy(asc(planRows.position), asc(planRows.id)).all();
+    const at = rows.findIndex((r) => r.id === id);
+    if (at < 0) throw new HttpError(404, 'That row no longer exists');
+    db.transaction((tx) => {
+      // Events sitting after this row move up to sit after the row above it (or the top of the day).
+      tx.update(planEvents).set({ afterRowId: rows[at - 1]?.id ?? null }).where(eq(planEvents.afterRowId, id)).run();
+      tx.delete(planRows).where(eq(planRows.id, id)).run();
+    });
     return c.json({ ok: true });
   });
 
   // ---- Events ----
 
+  const eventValues = (db: Db, e: ReturnType<typeof EventInput.parse>) => {
+    if (e.afterRowId !== null) requireRow(db, e.afterRowId);
+    return { name: e.name, fromDate: e.from, toDate: e.to, away: e.away, kind: e.kind, afterRowId: e.afterRowId, time: e.time, durationMin: e.durationMin, color: e.color };
+  };
+
   app.post('/events', async (c) => {
     const e = await parseBody(c, EventInput);
-    const row = c.var.db
+    const db = c.var.db;
+    const { id } = db
       .insert(planEvents)
-      .values({ name: e.name, fromDate: e.from, toDate: e.to, away: e.away, createdBy: c.var.user!.id, createdAt: Date.now() })
-      .returning()
+      .values({ ...eventValues(db, e), createdBy: c.var.user!.id, createdAt: Date.now() })
+      .returning({ id: planEvents.id })
       .get();
-    const body: PlanEvent = { id: row.id, name: row.name, from: row.fromDate, to: row.toDate, away: row.away };
+    const body: PlanEvent = db.select(EVENT_COLUMNS).from(planEvents).where(eq(planEvents.id, id)).get()!;
     return c.json(body, 201);
   });
 
   app.patch('/events/:id{[0-9]+}', async (c) => {
     const e = await parseBody(c, EventInput);
-    const changed = c.var.db
-      .update(planEvents)
-      .set({ name: e.name, fromDate: e.from, toDate: e.to, away: e.away })
-      .where(eq(planEvents.id, Number(c.req.param('id'))))
-      .run().changes;
+    const db = c.var.db;
+    const changed = db.update(planEvents).set(eventValues(db, e)).where(eq(planEvents.id, Number(c.req.param('id')))).run().changes;
     if (!changed) throw new HttpError(404, 'That event no longer exists');
+    return c.json({ ok: true });
+  });
+
+  /** Drag a between-meals event to another gap, on the same or another day. */
+  app.put('/events/:id{[0-9]+}/position', async (c) => {
+    const { date, afterRowId } = await parseBody(c, MoveEvent);
+    const db = c.var.db;
+    const event = db.select({ kind: planEvents.kind }).from(planEvents).where(eq(planEvents.id, Number(c.req.param('id')))).get();
+    if (!event) throw new HttpError(404, 'That event no longer exists');
+    if (event.kind !== 'between') throw new HttpError(400, 'Only between-meals events can be placed between rows');
+    if (afterRowId !== null) requireRow(db, afterRowId);
+    db.update(planEvents).set({ fromDate: date, toDate: date, afterRowId }).where(eq(planEvents.id, Number(c.req.param('id')))).run();
     return c.json({ ok: true });
   });
 

@@ -218,6 +218,51 @@ test.describe.serial('meal plan', () => {
     await expect(entry(page, 'Pizza Hut').getByLabel('Eating out')).toHaveCount(1);
   });
 
+  test('between-meals events: add with a time and colour, then drag to another gap', async () => {
+    const rows: { id: number; name: string }[] = (await (await page.request.get('/api/plan?from=2027-01-03&to=2027-01-09')).json()).rows;
+    const rowId = (name: string) => rows.find((r) => r.name === name)!.id;
+    await page.goto('/plan?week=2027-01-05');
+    await page.getByRole('button', { name: 'Add event' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Between meals' }).click();
+    await dialog.getByLabel('What is happening').fill('Massage - Beth');
+    await dialog.getByLabel('Day').fill('2027-01-06');
+    await dialog.getByLabel('Time (optional)').fill('14:15');
+    await dialog.getByLabel('How long (optional)').selectOption({ label: '1 h' });
+    await dialog.getByLabel('Show it').selectOption({ label: 'After Lunch' });
+    await dialog.getByRole('radio', { name: 'Pink' }).click();
+    await shot(page, 'event-between-dialog');
+    await dialog.getByRole('button', { name: 'Add event' }).click();
+
+    const chip = page.getByRole('button', { name: '14:15–15:15 Massage - Beth, drag to move' });
+    await expect(page.getByTestId(`gap-2027-01-06-${rowId('Lunch')}`).getByRole('button', { name: /Massage - Beth/ })).toBeVisible();
+    // Not a banner above the week.
+    await expect(page.getByText('Nothing this week.')).toBeVisible();
+    await shot(page, 'event-between-grid');
+
+    // Drag it to Thursday, after Dinner. The drop lines only appear once dragging starts.
+    const a = (await chip.boundingBox())!;
+    await page.mouse.move(a.x + 20, a.y + a.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(a.x + 30, a.y + a.height / 2, { steps: 4 });
+    const target = page.getByTestId(`gap-2027-01-07-${rowId('Dinner')}`);
+    await expect(target).toBeVisible();
+    const b = (await target.boundingBox())!;
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 12 });
+    await page.mouse.up();
+    await expect(page.getByTestId(`gap-2027-01-07-${rowId('Dinner')}`).getByRole('button', { name: /Massage - Beth/ })).toBeVisible();
+    const ev = (await (await page.request.get('/api/plan?from=2027-01-03&to=2027-01-09')).json()).events.find((e: any) => e.name === 'Massage - Beth');
+    expect(ev).toMatchObject({ from: '2027-01-07', to: '2027-01-07', afterRowId: rowId('Dinner'), time: '14:15', durationMin: 60, color: 'pink', kind: 'between' });
+
+    // Click opens it; switching to "Whole day(s)" makes it a banner again.
+    await chip.click();
+    await dialog.getByRole('button', { name: 'Whole day(s)' }).click();
+    await dialog.getByLabel('We are away, no meals at home').uncheck();
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('button', { name: /^Massage - Beth$/ })).toBeVisible();
+    await expect(page.getByText('Nothing this week.')).toHaveCount(0);
+  });
+
   test('phone shows one card per day', async ({ browser }) => {
     const phone = (await newMember(browser, 'Phone cook', 'member-password-1', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).page;
     await phone.clock.setFixedTime(NOW);

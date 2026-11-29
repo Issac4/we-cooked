@@ -102,6 +102,7 @@ Every recipe has Notes (a thread of "notes from the kitchen"). get_recipe return
 ## Suggesting what to cook
 - search_recipes returns rating (hearts and votes), timesCooked and lastCooked for each recipe. sort: "highest_rated" for family favourites, "not_cooked_lately" for dishes not made for a while (never-cooked first).
 - Check get_meal_plan before suggesting, and do not suggest what is already planned or an "away" day. Use add_plan_entry only when the person agreed.
+- A "between" event (e.g. a 14:15 appointment after Lunch) may mean that meal has to be earlier or quicker, or dinner prepared ahead. Mention it when suggesting.
 - A meal with eatingOut: true is a restaurant or takeaway: nobody cooks it, so do not plan cooking or shopping for it. To add one, check list_places and use the existing name, as text with eatingOut: true.
 ${houseRules.trim() ? `\n## House rules from the household (these override the above)\n${houseRules.trim()}\n` : ''}
 ## Worked example (tag ids are placeholders; use list_tags)

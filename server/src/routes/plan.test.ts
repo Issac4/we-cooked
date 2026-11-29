@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { eventTimeLabel, formatDuration } from '@wecooked/shared';
 import { purgeTrash } from '../recipes/service.js';
 import { Client, createMember, makeTestApp, recipeBody } from '../test/helpers.js';
 
@@ -107,7 +108,50 @@ describe('meal plan', () => {
     await member.post('/api/plan/events', { name: 'Last month', from: '2026-10-01', to: '2026-10-03', away: true });
     expect((await member.post('/api/plan/events', { name: 'Backwards', from: '2026-11-20', to: '2026-11-19' })).status).toBe(400);
     const events = (await member.get(`/api/plan?${WEEK}`)).json.events;
-    expect(events).toEqual([{ id: expect.any(Number), name: 'Weekend trip', from: '2026-11-21', to: '2026-11-23', away: true }]);
+    expect(events).toEqual([
+      { id: expect.any(Number), name: 'Weekend trip', from: '2026-11-21', to: '2026-11-23', away: true, kind: 'days', afterRowId: null, time: null, durationMin: null, color: 'lavender' },
+    ]);
+  });
+
+  it('places one-day events between meal rows, moves them, and keeps them when rows change', async () => {
+    const { member, breakfast, lunch, dinner } = await setup();
+    // Between meals: one day, never away, even if asked; time is just a label.
+    const res = await member.post('/api/plan/events', { name: 'Massage - Beth', from: '2026-11-18', to: '2026-11-20', away: true, kind: 'between', afterRowId: lunch, time: '14:15', durationMin: 60, color: 'pink' });
+    expect(res.status).toBe(201);
+    expect(res.json).toMatchObject({ from: '2026-11-18', to: '2026-11-18', away: false, kind: 'between', afterRowId: lunch, time: '14:15', durationMin: 60, color: 'pink' });
+    expect((await member.post('/api/plan/events', { name: 'x', from: '2026-11-18', to: '2026-11-18', kind: 'between', durationMin: 0 })).status).toBe(400);
+    const id = res.json.id;
+    expect((await member.post('/api/plan/events', { name: 'x', from: '2026-11-18', to: '2026-11-18', kind: 'between', time: '25:00' })).status).toBe(400);
+    expect((await member.post('/api/plan/events', { name: 'x', from: '2026-11-18', to: '2026-11-18', color: 'neon' })).status).toBe(400);
+    expect((await member.post('/api/plan/events', { name: 'x', from: '2026-11-18', to: '2026-11-18', kind: 'between', afterRowId: 9999 })).status).toBe(404);
+    // A whole-days event never keeps a row.
+    const trip = (await member.post('/api/plan/events', { name: 'Ting’s visit', from: '2026-11-16', to: '2026-11-17', away: false, afterRowId: lunch, color: 'blue' })).json;
+    expect(trip).toMatchObject({ kind: 'days', afterRowId: null, color: 'blue' });
+
+    // Drag: another day, top of the day.
+    expect((await member.request('PUT', `/api/plan/events/${id}/position`, { date: '2026-11-19', afterRowId: null })).status).toBe(200);
+    let ev = (await member.get(`/api/plan?${WEEK}`)).json.events.find((e: any) => e.id === id);
+    expect(ev).toMatchObject({ from: '2026-11-19', to: '2026-11-19', afterRowId: null });
+    expect((await member.request('PUT', `/api/plan/events/${trip.id}/position`, { date: '2026-11-19', afterRowId: lunch })).status).toBe(400);
+    expect((await member.request('PUT', `/api/plan/events/9999/position`, { date: '2026-11-19', afterRowId: lunch })).status).toBe(404);
+
+    // A row added later changes nothing; deleting the row it sits after moves it up one row.
+    const snack = (await member.post('/api/plan/rows', { name: 'Snack' })).json;
+    await member.request('PUT', `/api/plan/events/${id}/position`, { date: '2026-11-19', afterRowId: snack.id });
+    await member.request('PUT', '/api/plan/rows/order', { ids: [breakfast, lunch, snack.id, dinner] });
+    await member.del(`/api/plan/rows/${snack.id}`);
+    ev = (await member.get(`/api/plan?${WEEK}`)).json.events.find((e: any) => e.id === id);
+    expect(ev.afterRowId).toBe(lunch);
+    // Deleting the first row puts it at the top of the day.
+    await member.request('PUT', `/api/plan/events/${id}/position`, { date: '2026-11-19', afterRowId: breakfast });
+    await member.del(`/api/plan/rows/${breakfast}`);
+    ev = (await member.get(`/api/plan?${WEEK}`)).json.events.find((e: any) => e.id === id);
+    expect(ev.afterRowId).toBeNull();
+
+    // Edit back to a whole-days event: the row is dropped.
+    await member.patch(`/api/plan/events/${id}`, { name: 'Massage - Beth', from: '2026-11-19', to: '2026-11-19', away: false, kind: 'days', afterRowId: lunch, time: '', color: 'pink' });
+    ev = (await member.get(`/api/plan?${WEEK}`)).json.events.find((e: any) => e.id === id);
+    expect(ev).toMatchObject({ kind: 'days', afterRowId: null, time: null, durationMin: null });
   });
 
   it('lists recently planned items without repeats', async () => {
@@ -249,5 +293,16 @@ describe('household settings and holidays', () => {
     const { member } = await setup();
     expect((await member.get('/api/plan?from=2026-01-01&to=2026-06-01')).status).toBe(400);
     expect((await member.get('/api/plan?from=nope&to=2026-06-01')).status).toBe(400);
+  });
+
+  it('labels an event’s time and length', () => {
+    expect(formatDuration(45)).toBe('45 min');
+    expect(formatDuration(60)).toBe('1 h');
+    expect(formatDuration(150)).toBe('2 h 30 min');
+    expect(eventTimeLabel({ time: '14:15', durationMin: 60 })).toBe('14:15–15:15');
+    expect(eventTimeLabel({ time: '23:30', durationMin: 90 })).toBe('23:30–01:00');
+    expect(eventTimeLabel({ time: null, durationMin: 90 })).toBe('1 h 30 min');
+    expect(eventTimeLabel({ time: '09:05', durationMin: null })).toBe('09:05');
+    expect(eventTimeLabel({ time: null, durationMin: null })).toBeNull();
   });
 });

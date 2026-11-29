@@ -27,6 +27,16 @@ export const PlanEntry = z.object({
 });
 export type PlanEntry = z.infer<typeof PlanEntry>;
 
+/** Event colours: a fixed set, each tuned for light and dark mode. */
+export const EVENT_COLORS = ['lavender', 'blue', 'teal', 'yellow', 'orange', 'red', 'pink', 'grey'] as const;
+export const EventColor = z.enum(EVENT_COLORS);
+export type EventColor = z.infer<typeof EventColor>;
+
+/** "days": a banner above the week (trips, visits). "between": one day, in the gap after a meal row. */
+export const EVENT_KINDS = ['days', 'between'] as const;
+export const EventKind = z.enum(EVENT_KINDS);
+export type EventKind = z.infer<typeof EventKind>;
+
 export const PlanEvent = z.object({
   id: z.number(),
   name: z.string(),
@@ -34,6 +44,14 @@ export const PlanEvent = z.object({
   to: z.string(),
   /** Away = no meals at home; those days are greyed out. */
   away: z.boolean(),
+  kind: EventKind,
+  /** For "between": the row it sits right after, or null for the top of the day. */
+  afterRowId: z.number().nullable(),
+  /** "14:15", shown in front of the name; it does not move the event. */
+  time: z.string().nullable(),
+  /** Minutes; shown with the time ("14:15–15:15") or alone ("1 h"). Display only. */
+  durationMin: z.number().nullable(),
+  color: EventColor,
 });
 export type PlanEvent = z.infer<typeof PlanEvent>;
 
@@ -80,6 +98,24 @@ export const MoveEntry = z.object({
 /** Mark a typed meal as eaten out (or takeaway), or back to cooked at home. */
 export const MarkEatingOut = z.object({ eatingOut: z.boolean() });
 
+/** 60 → "1 h", 90 → "1 h 30 min", 45 → "45 min". */
+export function formatDuration(min: number): string {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return [h ? `${h} h` : '', m ? `${m} min` : ''].filter(Boolean).join(' ');
+}
+
+/** "14:15–15:15", or "1 h" without a time, or just the time, or null. */
+export function eventTimeLabel(e: { time: string | null; durationMin: number | null }): string | null {
+  if (e.time && e.durationMin) {
+    const [h, m] = e.time.split(':').map(Number) as [number, number];
+    const end = (h * 60 + m + e.durationMin) % (24 * 60);
+    return `${e.time}–${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`;
+  }
+  if (e.durationMin) return formatDuration(e.durationMin);
+  return e.time;
+}
+
 // ---------- Places (restaurants and takeaways) ----------
 
 /** "PizzaHut", "Pizza Hut" and "pizza-hut" are the same place. */
@@ -112,15 +148,33 @@ export const MergePlace = z.object({ into: z.number().int().positive() });
 export const RowInput = z.object({ name: z.string().trim().min(1, 'Name the row').max(40) });
 export const RowOrder = z.object({ ids: z.array(z.number().int().positive()).min(1) });
 
+// Optional, then transformed (a zod default would skip the transform).
+const TimeOfDay = z
+  .string()
+  .trim()
+  .optional()
+  .refine((t) => !t || /^([01]\d|2[0-3]):[0-5]\d$/.test(t), 'Use a time like 14:15')
+  .transform((t) => t || null);
+
 export const EventInput = z
   .object({
     name: z.string().trim().min(1, 'Say what is happening').max(80),
     from: IsoDate,
     to: IsoDate,
     away: z.boolean().default(true),
+    kind: EventKind.default('days'),
+    afterRowId: z.number().int().positive().nullable().default(null),
+    time: TimeOfDay,
+    durationMin: z.number().int().min(5).max(24 * 60).nullable().default(null),
+    color: EventColor.default('lavender'),
   })
-  .refine((v) => v.from <= v.to, { message: 'The end is before the start', path: ['to'] });
-export type EventInput = z.infer<typeof EventInput>;
+  .refine((v) => v.from <= v.to, { message: 'The end is before the start', path: ['to'] })
+  // A between-meals event is one day and never "away".
+  .transform((v) => (v.kind === 'between' ? { ...v, to: v.from, away: false } : { ...v, afterRowId: null, time: null, durationMin: null }));
+export type EventInput = z.input<typeof EventInput>;
+
+/** Drag a between-meals event to another gap or day. */
+export const MoveEvent = z.object({ date: IsoDate, afterRowId: z.number().int().positive().nullable() });
 
 export const CopyWeek = z.object({ from: IsoDate, to: IsoDate });
 

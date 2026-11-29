@@ -1,0 +1,1 @@
+ALTER TABLE `plan_events` ADD `duration_min` integer;
