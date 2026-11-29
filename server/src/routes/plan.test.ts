@@ -19,6 +19,7 @@ describe('meal plan', () => {
     expect((await guest.get(`/api/plan?${WEEK}`)).status).toBe(401);
     expect((await guest.post('/api/plan/entries', { dates: ['2026-11-16'], rowId: 1, text: 'x' })).status).toBe(401);
     expect((await guest.get('/api/settings')).status).toBe(401);
+    expect((await guest.get('/api/places')).status).toBe(401);
   });
 
   it('starts with Breakfast, Lunch and Dinner and a Monday week', async () => {
@@ -117,9 +118,86 @@ describe('meal plan', () => {
     await member.post('/api/plan/entries', { dates: ['2026-11-18'], rowId: dinner, recipeId: id });
     await member.post('/api/plan/entries', { dates: ['2026-11-19'], rowId: dinner, text: 'leftovers' });
     expect((await member.get('/api/plan/recent')).json).toEqual([
-      { label: 'leftovers', recipeId: null },
-      { label: 'Steamed Egg', recipeId: id },
+      { label: 'leftovers', recipeId: null, placeId: null },
+      { label: 'Steamed Egg', recipeId: id, placeId: null },
     ]);
+  });
+
+  it('marks meals as eating out, and keeps the mark when moved, copied or repeated', async () => {
+    const { member, dinner, lunch } = await setup();
+    const { id } = (await member.post('/api/recipes', recipeBody({ title: 'Mapo Tofu' }))).json;
+    const [yumCha] = (await member.post('/api/plan/entries', { dates: ['2026-11-16'], rowId: lunch, text: '飲茶', eatingOut: true })).json;
+    expect(yumCha).toMatchObject({ label: '飲茶', eatingOut: true, placeId: expect.any(Number) });
+    // A recipe is always cooked at home.
+    expect((await member.post('/api/plan/entries', { dates: ['2026-11-16'], rowId: dinner, recipeId: id, eatingOut: true })).status).toBe(400);
+    const [mapo] = (await member.post('/api/plan/entries', { dates: ['2026-11-16'], rowId: dinner, recipeId: id })).json;
+    expect((await member.request('PUT', `/api/plan/entries/${mapo.id}/eating-out`, { eatingOut: true })).status).toBe(400);
+
+    // Mark an existing typed meal, then undo it.
+    const [pizza] = (await member.post('/api/plan/entries', { dates: ['2026-11-17'], rowId: dinner, text: 'PizzaHut' })).json;
+    expect(pizza).toMatchObject({ eatingOut: false, placeId: null });
+    expect((await member.request('PUT', `/api/plan/entries/${pizza.id}/eating-out`, { eatingOut: true })).status).toBe(200);
+    await member.patch(`/api/plan/entries/${pizza.id}`, { date: '2026-11-18', rowId: dinner, copy: true });
+    let entries = (await member.get(`/api/plan?${WEEK}`)).json.entries;
+    expect(entries.filter((e: any) => e.label === 'PizzaHut').map((e: any) => [e.date, e.eatingOut])).toEqual([
+      ['2026-11-17', true],
+      ['2026-11-18', true],
+    ]);
+    await member.request('PUT', `/api/plan/entries/${pizza.id}/eating-out`, { eatingOut: false });
+    entries = (await member.get(`/api/plan?${WEEK}`)).json.entries;
+    expect(entries.find((e: any) => e.id === pizza.id)).toMatchObject({ eatingOut: false, placeId: null, label: 'PizzaHut' });
+    expect((await member.request('PUT', '/api/plan/entries/99999/eating-out', { eatingOut: true })).status).toBe(404);
+
+    // Recently planned remembers the place, and copying a week keeps it.
+    const recent = (await member.get('/api/plan/recent')).json;
+    expect(recent.find((r: any) => r.label === '飲茶')).toEqual({ label: '飲茶', recipeId: null, placeId: yumCha.placeId });
+    await member.post('/api/plan/copy-week', { from: '2026-11-16', to: '2026-11-23' });
+    const next = (await member.get('/api/plan?from=2026-11-23&to=2026-11-29')).json.entries;
+    expect(next.find((e: any) => e.label === '飲茶').placeId).toBe(yumCha.placeId);
+  });
+
+  it('keeps one place per restaurant: same name joins it, rename shows everywhere, merge combines', async () => {
+    const { member, dinner, lunch } = await setup();
+    const [a] = (await member.post('/api/plan/entries', { dates: ['2026-11-16'], rowId: dinner, text: 'PizzaHut', eatingOut: true })).json;
+    // "Pizza Hut" is the same place as "PizzaHut".
+    const [b] = (await member.post('/api/plan/entries', { dates: ['2026-11-18'], rowId: dinner, text: 'pizza hut', eatingOut: true })).json;
+    expect(b).toMatchObject({ placeId: a.placeId, label: 'PizzaHut' });
+    // Pick an existing place by id.
+    const [c] = (await member.post('/api/plan/entries', { dates: ['2026-11-19'], rowId: lunch, placeId: a.placeId })).json;
+    expect(c.label).toBe('PizzaHut');
+    expect((await member.post('/api/plan/entries', { dates: ['2026-11-19'], rowId: lunch, placeId: 9999 })).status).toBe(404);
+
+    let list = (await member.get('/api/places')).json;
+    expect(list).toEqual([{ id: a.placeId, name: 'PizzaHut', mapsUrl: null, timesEaten: 3, lastDate: '2026-11-19' }]);
+
+    // Rename with a map link: every meal shows the new name.
+    expect((await member.patch(`/api/places/${a.placeId}`, { name: 'Pizza Hut', mapsUrl: 'https://maps.app.goo.gl/abc' })).status).toBe(200);
+    let entries = (await member.get(`/api/plan?${WEEK}`)).json.entries;
+    expect(entries.map((e: any) => [e.label, e.mapsUrl])).toEqual([
+      ['Pizza Hut', 'https://maps.app.goo.gl/abc'],
+      ['Pizza Hut', 'https://maps.app.goo.gl/abc'],
+      ['Pizza Hut', 'https://maps.app.goo.gl/abc'],
+    ]);
+    expect((await member.patch(`/api/places/${a.placeId}`, { name: 'Pizza Hut', mapsUrl: 'not a link' })).status).toBe(400);
+
+    // A second place, then rename it onto the first: refused, merge instead.
+    const other = (await member.post('/api/places', { name: '必勝客' })).json;
+    expect(other).toMatchObject({ name: '必勝客', timesEaten: 0 });
+    expect((await member.post('/api/places', { name: 'Pizza-Hut' })).status).toBe(409);
+    await member.post('/api/plan/entries', { dates: ['2026-11-20'], rowId: dinner, placeId: other.id });
+    expect((await member.patch(`/api/places/${other.id}`, { name: 'pizzahut' })).status).toBe(409);
+    expect((await member.del(`/api/places/${other.id}`)).status).toBe(409);
+    expect((await member.post(`/api/places/${other.id}/merge`, { into: other.id })).status).toBe(400);
+    expect((await member.post(`/api/places/${other.id}/merge`, { into: a.placeId })).json.moved).toBe(1);
+    list = (await member.get('/api/places')).json;
+    expect(list.map((p: any) => [p.name, p.timesEaten])).toEqual([['Pizza Hut', 4]]);
+    entries = (await member.get(`/api/plan?${WEEK}`)).json.entries;
+    expect(entries.every((e: any) => e.label === 'Pizza Hut' && e.placeId === a.placeId)).toBe(true);
+
+    // An unused place can be deleted.
+    const unused = (await member.post('/api/places', { name: 'Panash' })).json;
+    expect((await member.del(`/api/places/${unused.id}`)).status).toBe(200);
+    expect((await member.get('/api/places')).json).toHaveLength(1);
   });
 
   it('gives a recipe’s cooking history from the plan', async () => {

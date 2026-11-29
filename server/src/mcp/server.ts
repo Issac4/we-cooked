@@ -14,6 +14,7 @@ import { saveImage } from '../routes/uploads.js';
 import { addToCollection, listCollections, recipeIdsIn } from '../routes/collections.js';
 import { addComment, listComments } from '../routes/comments.js';
 import { addEntries, planView } from '../routes/plan.js';
+import { listPlaces } from '../routes/places.js';
 import { getSettings } from '../routes/settings.js';
 import { listTagGroups } from '../routes/tags.js';
 import { guide, instructions } from './guide.js';
@@ -314,7 +315,7 @@ export function buildMcpServer({ db, user, apiKey, publicUrl, dataDir, version }
 
   server.registerTool(
     'get_meal_plan',
-    { title: 'Read the meal plan', description: 'Planned meals, rows, events (trips: "away" means no meals at home) and public holidays between two dates (at most 62 days).', inputSchema: { from: IsoDate, to: IsoDate }, annotations: { readOnlyHint: true } },
+    { title: 'Read the meal plan', description: 'Planned meals, rows, events (trips: "away" means no meals at home) and public holidays between two dates (at most 62 days). A meal with eatingOut: true is from a restaurant or takeaway (placeId, mapsUrl): nobody cooks it at home.', inputSchema: { from: IsoDate, to: IsoDate }, annotations: { readOnlyHint: true } },
     async ({ from, to }) =>
       run(() => {
         if (to < from) return fail('"to" is before "from".');
@@ -325,25 +326,33 @@ export function buildMcpServer({ db, user, apiKey, publicUrl, dataDir, version }
   );
 
   server.registerTool(
+    'list_places',
+    { title: 'List restaurants and takeaways', description: 'The household\'s places to eat out, with Google Maps link, times eaten and last date. Use these exact names with add_plan_entry.', inputSchema: {}, annotations: { readOnlyHint: true } },
+    async () => run(() => ok(listPlaces(db))),
+  );
+
+  server.registerTool(
     'add_plan_entry',
     {
       title: 'Add to the meal plan',
-      description: 'Put a recipe (by id) or plain text on one or more days in a row such as "Dinner". Check get_meal_plan for away days first.',
+      description: 'Put a recipe (by id) or plain text on one or more days in a row such as "Dinner". Check get_meal_plan for away days first. For a restaurant or takeaway, give the place name as text with eatingOut: true; it joins the household\'s place of that name (see list_places) or adds a new one.',
       inputSchema: {
         dates: z.array(IsoDate).min(1).max(31),
         row: z.string().describe('Row name, e.g. "Breakfast", "Lunch", "Dinner"'),
         recipeId: z.number().int().optional(),
-        text: z.string().trim().max(120).optional().describe('Plain text when there is no recipe, e.g. "Leftovers"'),
+        text: z.string().trim().max(120).optional().describe('Plain text when there is no recipe, e.g. "Leftovers", or the restaurant name'),
+        eatingOut: z.boolean().optional().describe('True for a meal eaten out or takeaway (nobody cooks). Only with text, not a recipe.'),
       },
     },
-    async ({ dates, row, recipeId, text }) =>
+    async ({ dates, row, recipeId, text, eatingOut }) =>
       run(() => {
         if (!canWrite) return readOnly();
         const rows = db.select().from(planRows).all();
         const match = rows.find((r) => r.name.toLowerCase() === row.trim().toLowerCase());
         if (!match) return fail(`No row called "${row}". Rows: ${rows.map((r) => r.name).join(', ')}.`);
         if (!recipeId && !text) return fail('Give a recipeId or some text.');
-        const added = addEntries(db, { dates, rowId: match.id, recipeId: recipeId ?? null, text: text ?? '' }, user.id);
+        if (recipeId && eatingOut) return fail('A recipe is cooked at home. For eating out, give the restaurant as text with eatingOut: true.');
+        const added = addEntries(db, { dates, rowId: match.id, recipeId: recipeId ?? null, placeId: null, text: text ?? '', eatingOut: eatingOut ?? false }, user.id);
         return ok({ added: added.length });
       }),
   );

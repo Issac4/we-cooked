@@ -195,7 +195,22 @@ export const planRows = sqliteTable('plan_rows', {
   position: integer('position').notNull(),
 });
 
-/** One thing planned in a cell: a linked recipe or plain text. */
+/** Restaurants and takeaways the household eats from, managed like a payee list. */
+export const places = sqliteTable(
+  'places',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    name: text('name').notNull(),
+    /** Lowercase without spaces or punctuation, so "PizzaHut" and "Pizza Hut" are the same place. */
+    nameKey: text('name_key').notNull(),
+    mapsUrl: text('maps_url'),
+    createdBy: integer('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [uniqueIndex('places_name_key_idx').on(t.nameKey)],
+);
+
+/** One thing planned in a cell: a linked recipe, a place (eating out) or plain text. */
 export const planEntries = sqliteTable(
   'plan_entries',
   {
@@ -207,11 +222,13 @@ export const planEntries = sqliteTable(
     recipeId: integer('recipe_id').references(() => recipes.id, { onDelete: 'set null' }),
     /** Recipe title when added (kept if the recipe is later deleted), or the typed text. */
     label: text('label').notNull(),
+    /** Restaurant or takeaway: nobody cooks this meal. Never set together with a recipe. */
+    placeId: integer('place_id').references(() => places.id, { onDelete: 'set null' }),
     position: integer('position').notNull(),
     createdBy: integer('created_by').references(() => users.id, { onDelete: 'set null' }),
     createdAt: integer('created_at').notNull(),
   },
-  (t) => [index('plan_entries_date_idx').on(t.date), index('plan_entries_recipe_idx').on(t.recipeId, t.date)],
+  (t) => [index('plan_entries_date_idx').on(t.date), index('plan_entries_recipe_idx').on(t.recipeId, t.date), index('plan_entries_place_idx').on(t.placeId, t.date)],
 );
 
 /** Trips, visits and parties shown above the grid. */

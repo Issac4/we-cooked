@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { addDays, startOfWeek, type PlanEntry, type PlanEvent, type PlanRow, type WeekStart } from '@wecooked/shared';
+import { addDays, placeKey, startOfWeek, type PlanEntry, type PlanEvent, type PlanRow, type WeekStart } from '@wecooked/shared';
 import { fieldError, formError } from '../../lib/api';
 import { dayInfo, planApi, usePlanMutation, useRecent, type DayInfo } from '../../lib/plan';
 import { useAllRecipes } from '../../lib/recipes';
+import { usePlaces } from '../../lib/places';
 import { Dialog } from '../../components/Dialog';
 import { Alert, Button, TextField } from '../../components/ui';
 
@@ -29,6 +30,13 @@ function DayChip({ day, on, home, note, onClick, red }: { day: DayInfo; on: bool
   );
 }
 
+interface Suggestion {
+  label: string;
+  recipeId: number | null;
+  placeId: number | null;
+  kind: 'Recipe' | 'Eating out' | 'Text' | 'No recipe link';
+}
+
 export interface AddTarget {
   date: string;
   row: PlanRow;
@@ -39,34 +47,51 @@ export function AddEntryDialog({ target, onClose, week, awayDates, redDates }: {
   const open = target !== null;
   const recipes = useAllRecipes(open);
   const recent = useRecent(open);
+  const places = usePlaces(open);
   const add = usePlanMutation(planApi.addEntries);
   const [query, setQuery] = useState('');
   const [also, setAlso] = useState<Set<string>>(new Set());
+  const [eatingOut, setEatingOut] = useState(false);
   useEffect(() => {
     if (open) {
       setQuery('');
       setAlso(new Set());
+      setEatingOut(false);
       add.reset();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, target?.date, target?.row.id]);
 
   const q = query.trim();
-  const suggestions = useMemo(() => {
-    if (!q) return (recent.data ?? []).map((r) => ({ label: r.label, recipeId: r.recipeId, kind: r.recipeId ? 'Recipe' : 'Text' }));
+  const suggestions = useMemo((): Suggestion[] => {
+    if (!q) return (recent.data ?? []).map((r) => ({ label: r.label, recipeId: r.recipeId, placeId: r.placeId, kind: r.recipeId ? 'Recipe' : r.placeId ? 'Eating out' : 'Text' }));
     const lower = q.toLowerCase();
-    const matches = (recipes.data?.recipes ?? [])
+    const key = placeKey(q);
+    // Places first when the name matches, so "pizza hut" picks the Pizza Hut already on the list.
+    const placeMatches = (places.data ?? [])
+      .filter((p) => key && placeKey(p.name).includes(key))
+      .sort((a, b) => Number(placeKey(b.name) === key) - Number(placeKey(a.name) === key))
+      .slice(0, 4)
+      .map((p) => ({ label: p.name, recipeId: null, placeId: p.id, kind: 'Eating out' as const }));
+    const recipeMatches = (recipes.data?.recipes ?? [])
       .filter((r) => `${r.title} ${r.otherName}`.toLowerCase().includes(lower))
       .slice(0, 6)
-      .map((r) => ({ label: r.title, recipeId: r.id as number | null, kind: 'Recipe' }));
-    const exact = matches.some((m) => m.label.toLowerCase() === lower);
-    return exact ? matches : [...matches, { label: q, recipeId: null, kind: 'No recipe link' }];
-  }, [q, recent.data, recipes.data]);
+      .map((r) => ({ label: r.title, recipeId: r.id as number | null, placeId: null, kind: 'Recipe' as const }));
+    const samePlace = placeMatches.find((p) => placeKey(p.label) === key);
+    const ordered = samePlace ? [samePlace, ...recipeMatches, ...placeMatches.filter((p) => p !== samePlace)] : [...recipeMatches, ...placeMatches];
+    const exactRecipe = recipeMatches.some((m) => m.label.toLowerCase() === lower);
+    // Ticked "Eating out" with the name of a place on the list: that place is already offered above.
+    if (exactRecipe || (eatingOut && samePlace)) return eatingOut && samePlace ? [samePlace, ...ordered.filter((s) => s !== samePlace)] : ordered;
+    return [...ordered, { label: q, recipeId: null, placeId: null, kind: 'No recipe link' as const }];
+  }, [q, recent.data, recipes.data, places.data, eatingOut]);
 
   if (!target) return null;
-  const pick = (s: { label: string; recipeId: number | null }) => {
+  const pick = (s: Suggestion) => {
     const dates = [target.date, ...[...also].filter((d) => d !== target.date)];
-    add.mutate({ dates, rowId: target.row.id, recipeId: s.recipeId, text: s.recipeId ? '' : s.label }, { onSuccess: onClose });
+    const base = { dates, rowId: target.row.id };
+    if (s.recipeId) add.mutate({ ...base, recipeId: s.recipeId }, { onSuccess: onClose });
+    else if (s.placeId) add.mutate({ ...base, placeId: s.placeId }, { onSuccess: onClose });
+    else add.mutate({ ...base, text: s.label, eatingOut }, { onSuccess: onClose });
   };
   const home = dayInfo(target.date);
 
@@ -91,6 +116,13 @@ export function AddEntryDialog({ target, onClose, week, awayDates, redDates }: {
           placeholder="e.g. soy chicken, or “Leftovers”"
           className="h-[46px] rounded-xl border-2 border-accent bg-surface px-3.5"
         />
+        <label className="flex w-fit cursor-pointer items-center gap-2 pt-1 text-[13px]">
+          <input type="checkbox" checked={eatingOut} onChange={(e) => setEatingOut(e.target.checked)} className="size-[18px] accent-accent" />
+          <span>
+            <span className="font-semibold">Eating out or takeaway</span>
+            <span className="text-muted"> · nobody cooks this meal</span>
+          </span>
+        </label>
       </div>
       <div className="flex flex-col gap-2">
         <span className="text-[13px] font-semibold text-ink-2">Also add to</span>
@@ -120,14 +152,14 @@ export function AddEntryDialog({ target, onClose, week, awayDates, redDates }: {
         {suggestions.length === 0 && <p className="text-[13px] text-muted">Nothing planned yet. Type a dish above.</p>}
         {suggestions.map((s, i) => (
           <button
-            key={`${s.recipeId ?? 't'}-${s.label}`}
+            key={`${s.recipeId ?? (s.placeId ? `p${s.placeId}` : 't')}-${s.label}-${s.kind}`}
             type="button"
             onClick={() => pick(s)}
             disabled={add.isPending}
             className={`flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-[10px] px-3 py-2 text-left ${i === 0 ? 'bg-accent-soft' : 'bg-page hover:bg-sidebar'}`}
           >
-            <span className="font-medium">{s.kind === 'No recipe link' ? `Add “${s.label}” as text` : s.label}</span>
-            <span className="shrink-0 text-xs text-muted">{s.kind}</span>
+            <span className="font-medium">{s.kind === 'No recipe link' ? `Add “${s.label}”${eatingOut ? ' as a new place' : ' as text'}` : s.label}</span>
+            <span className="shrink-0 text-xs text-muted">{s.kind === 'No recipe link' && eatingOut ? 'Eating out' : s.kind}</span>
           </button>
         ))}
       </div>
@@ -217,7 +249,7 @@ export function RepeatDialog({ entry, onClose, weekStart, rows }: { entry: PlanE
           disabled={!picked.size}
           busy={add.isPending}
           onClick={() =>
-            add.mutate({ dates: [...picked].sort(), rowId: entry.rowId, recipeId: entry.recipeId, text: entry.recipeId ? '' : entry.label }, { onSuccess: onClose })
+            add.mutate({ dates: [...picked].sort(), rowId: entry.rowId, recipeId: entry.recipeId, placeId: entry.placeId, text: entry.recipeId || entry.placeId ? '' : entry.label }, { onSuccess: onClose })
           }
         >
           {picked.size ? `Add to ${picked.size} ${picked.size === 1 ? 'day' : 'days'}` : 'Pick days'}

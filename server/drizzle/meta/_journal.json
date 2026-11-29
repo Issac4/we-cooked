@@ -50,6 +50,13 @@
       "when": 1794957010029,
       "tag": "0006_ratings",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1795897449134,
+      "tag": "0007_places",
+      "breakpoints": true
     }
   ]
 }

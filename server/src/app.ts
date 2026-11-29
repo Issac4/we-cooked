@@ -20,6 +20,7 @@ import { authRoutes } from './routes/auth.js';
 import { meRoutes } from './routes/me.js';
 import { keyRoutes } from './routes/keys.js';
 import { planRoutes } from './routes/plan.js';
+import { placeRoutes } from './routes/places.js';
 import { settingsRoutes } from './routes/settings.js';
 import { linkPreviewRoutes, recipeRoutes, trashRoutes } from './routes/recipes.js';
 import { tagRoutes } from './routes/tags.js';
@@ -70,6 +71,7 @@ export function createApp({ config, db }: AppDeps) {
   api.route('/photo-drop', photoDropRoutes());
   api.route('/link-preview', linkPreviewRoutes());
   api.route('/plan', planRoutes());
+  api.route('/places', placeRoutes());
   api.route('/settings', settingsRoutes());
 
   // Must stay last: anything under /api that no route matched.

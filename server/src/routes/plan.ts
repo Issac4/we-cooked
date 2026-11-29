@@ -6,6 +6,7 @@ import {
   CopyWeek,
   EventInput,
   IsoDate,
+  MarkEatingOut,
   MoveEntry,
   RowInput,
   RowOrder,
@@ -17,9 +18,10 @@ import {
   type RecipeHistory,
 } from '@wecooked/shared';
 import type { Db } from '../db/index.js';
-import { planEntries, planEvents, planRows, recipes, settings } from '../db/schema.js';
+import { planEntries, planEvents, planRows, places, recipes, settings } from '../db/schema.js';
 import type { AppEnv } from '../env.js';
 import { HttpError, humanOnly, parseBody, requireMember } from '../http.js';
+import { findOrCreatePlace, getPlace } from './places.js';
 import { getSettings, holidaysBetween } from './settings.js';
 
 const MAX_RANGE_DAYS = 62;
@@ -41,7 +43,7 @@ function checkRange(from: string | undefined, to: string | undefined): { from: s
   return { from: f.data, to: t.data };
 }
 
-/** Entries with the recipe's current title; a trashed recipe shows as plain text. */
+/** Entries with the recipe's or place's current name; a trashed recipe shows as plain text. */
 export function entriesBetween(db: Db, from: string, to: string): PlanEntry[] {
   return db
     .select({
@@ -50,10 +52,14 @@ export function entriesBetween(db: Db, from: string, to: string): PlanEntry[] {
       rowId: planEntries.rowId,
       position: planEntries.position,
       recipeId: sql<number | null>`case when ${recipes.deletedAt} is null then ${recipes.id} end`,
-      label: sql<string>`coalesce(case when ${recipes.deletedAt} is null then ${recipes.title} end, ${planEntries.label})`,
+      label: sql<string>`coalesce(case when ${recipes.deletedAt} is null then ${recipes.title} end, ${places.name}, ${planEntries.label})`,
+      placeId: places.id,
+      mapsUrl: places.mapsUrl,
+      eatingOut: sql<boolean>`${places.id} is not null`.mapWith(Boolean),
     })
     .from(planEntries)
     .leftJoin(recipes, eq(recipes.id, planEntries.recipeId))
+    .leftJoin(places, eq(places.id, planEntries.placeId))
     .where(and(gte(planEntries.date, from), lte(planEntries.date, to)))
     .orderBy(asc(planEntries.date), asc(planEntries.position), asc(planEntries.id))
     .all();
@@ -108,16 +114,19 @@ export function addEntries(db: Db, input: AddEntries, userId: number): PlanEntry
     label = recipe.title;
   }
   const dates = [...new Set(input.dates)];
-  const ids = db.transaction((tx) =>
-    dates.map(
+  const ids = db.transaction((tx) => {
+    let placeId: number | null = null;
+    if (input.recipeId === null && input.placeId !== null) ({ id: placeId, name: label } = getPlace(tx, input.placeId));
+    else if (input.recipeId === null && input.eatingOut) ({ id: placeId, name: label } = findOrCreatePlace(tx, input.text, userId));
+    return dates.map(
       (date) =>
         tx
           .insert(planEntries)
-          .values({ date, rowId: input.rowId, recipeId: input.recipeId, label, position: nextPosition(tx, date, input.rowId), createdBy: userId, createdAt: Date.now() })
+          .values({ date, rowId: input.rowId, recipeId: input.recipeId, placeId, label, position: nextPosition(tx, date, input.rowId), createdBy: userId, createdAt: Date.now() })
           .returning({ id: planEntries.id })
           .get().id,
-    ),
-  );
+    );
+  });
   return entriesBetween(db, dates.reduce((a, b) => (a < b ? a : b)), dates.reduce((a, b) => (a > b ? a : b))).filter((e) => ids.includes(e.id));
 }
 
@@ -146,11 +155,31 @@ export function planRoutes() {
     const position = nextPosition(db, date, rowId);
     if (copy) {
       db.insert(planEntries)
-        .values({ date, rowId, recipeId: entry.recipeId, label: entry.label, position, createdBy: c.var.user!.id, createdAt: Date.now() })
+        .values({ date, rowId, recipeId: entry.recipeId, placeId: entry.placeId, label: entry.label, position, createdBy: c.var.user!.id, createdAt: Date.now() })
         .run();
     } else {
       db.update(planEntries).set({ date, rowId, position }).where(eq(planEntries.id, entry.id)).run();
     }
+    return c.json({ ok: true });
+  });
+
+  app.put('/entries/:id{[0-9]+}/eating-out', async (c) => {
+    const { eatingOut } = await parseBody(c, MarkEatingOut);
+    const db = c.var.db;
+    const entry = db.select().from(planEntries).where(eq(planEntries.id, Number(c.req.param('id')))).get();
+    if (!entry) throw new HttpError(404, 'That entry was already removed');
+    if (eatingOut && entry.recipeId !== null) throw new HttpError(400, 'A recipe is cooked at home. Add the restaurant as text instead.');
+    db.transaction((tx) => {
+      if (eatingOut) {
+        if (entry.placeId !== null) return;
+        const place = findOrCreatePlace(tx, entry.label, c.var.user!.id);
+        tx.update(planEntries).set({ placeId: place.id, label: place.name }).where(eq(planEntries.id, entry.id)).run();
+      } else if (entry.placeId !== null) {
+        // Back to plain text, under the place's current name.
+        const name = tx.select({ name: places.name }).from(places).where(eq(places.id, entry.placeId)).get()?.name ?? entry.label;
+        tx.update(planEntries).set({ placeId: null, label: name }).where(eq(planEntries.id, entry.id)).run();
+      }
+    });
     return c.json({ ok: true });
   });
 
@@ -172,7 +201,7 @@ export function planRoutes() {
     db.transaction((tx) => {
       for (const e of source) {
         tx.insert(planEntries)
-          .values({ date: addDays(e.date, shift), rowId: e.rowId, recipeId: e.recipeId, label: e.label, position: e.position, createdBy: c.var.user!.id, createdAt: Date.now() })
+          .values({ date: addDays(e.date, shift), rowId: e.rowId, recipeId: e.recipeId, placeId: e.placeId, label: e.label, position: e.position, createdBy: c.var.user!.id, createdAt: Date.now() })
           .run();
       }
     });
@@ -182,9 +211,10 @@ export function planRoutes() {
   /** The last few different things planned, for one-tap repeats. */
   app.get('/recent', (c) => {
     const rows = c.var.db
-      .select({ label: planEntries.label, recipeId: planEntries.recipeId, title: recipes.title, deletedAt: recipes.deletedAt })
+      .select({ label: planEntries.label, recipeId: planEntries.recipeId, placeId: places.id, placeName: places.name, title: recipes.title, deletedAt: recipes.deletedAt })
       .from(planEntries)
       .leftJoin(recipes, eq(recipes.id, planEntries.recipeId))
+      .leftJoin(places, eq(places.id, planEntries.placeId))
       .orderBy(desc(planEntries.createdAt), desc(planEntries.id))
       .limit(200)
       .all();
@@ -192,8 +222,12 @@ export function planRoutes() {
     const out: RecentItem[] = [];
     for (const r of rows) {
       const live = r.recipeId !== null && r.deletedAt === null;
-      const item: RecentItem = live ? { label: r.title!, recipeId: r.recipeId } : { label: r.label, recipeId: null };
-      const key = item.recipeId ? `r${item.recipeId}` : `t${item.label.toLowerCase()}`;
+      const item: RecentItem = live
+        ? { label: r.title!, recipeId: r.recipeId, placeId: null }
+        : r.placeId !== null
+          ? { label: r.placeName!, recipeId: null, placeId: r.placeId }
+          : { label: r.label, recipeId: null, placeId: null };
+      const key = item.recipeId ? `r${item.recipeId}` : item.placeId ? `p${item.placeId}` : `t${item.label.toLowerCase()}`;
       if (seen.has(key)) continue;
       seen.add(key);
       out.push(item);

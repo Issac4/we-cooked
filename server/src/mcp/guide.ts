@@ -102,6 +102,7 @@ Every recipe has Notes (a thread of "notes from the kitchen"). get_recipe return
 ## Suggesting what to cook
 - search_recipes returns rating (hearts and votes), timesCooked and lastCooked for each recipe. sort: "highest_rated" for family favourites, "not_cooked_lately" for dishes not made for a while (never-cooked first).
 - Check get_meal_plan before suggesting, and do not suggest what is already planned or an "away" day. Use add_plan_entry only when the person agreed.
+- A meal with eatingOut: true is a restaurant or takeaway: nobody cooks it, so do not plan cooking or shopping for it. To add one, check list_places and use the existing name, as text with eatingOut: true.
 ${houseRules.trim() ? `\n## House rules from the household (these override the above)\n${houseRules.trim()}\n` : ''}
 ## Worked example (tag ids are placeholders; use list_tags)
 The example shows the structure only. Do not copy its languages: if the house rules above set a different language for the title, other name, ingredient names, section names, steps or notes, use theirs. For example, if they want the title in Chinese and the English name in otherName, swap them from what the example shows, and write ingredient names and steps in that language too.

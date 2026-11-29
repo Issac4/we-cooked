@@ -85,6 +85,7 @@ export function usePlanMutation<T>(fn: (vars: T) => Promise<unknown>) {
     onSettled: () => {
       qc.invalidateQueries({ queryKey: planKey });
       qc.invalidateQueries({ queryKey: ['history'] });
+      qc.invalidateQueries({ queryKey: ['places'] });
     },
   });
 }
@@ -93,6 +94,7 @@ export const planApi = {
   addEntries: (input: Partial<AddEntries> & Pick<AddEntries, 'dates' | 'rowId'>) => api.post('/plan/entries', input),
   moveEntry: ({ id, date, rowId, copy }: { id: number; date: string; rowId: number; copy?: boolean }) => api.patch(`/plan/entries/${id}`, { date, rowId, copy }),
   removeEntry: (id: number) => api.del(`/plan/entries/${id}`),
+  markEatingOut: ({ id, eatingOut }: { id: number; eatingOut: boolean }) => api.put(`/plan/entries/${id}/eating-out`, { eatingOut }),
   copyWeek: ({ from, to }: { from: string; to: string }) => api.post('/plan/copy-week', { from, to }),
   addRow: (name: string) => api.post('/plan/rows', { name }),
   renameRow: ({ id, name }: { id: number; name: string }) => api.patch(`/plan/rows/${id}`, { name }),
