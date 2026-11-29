@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { DndContext, MouseSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
+import { DndContext, MeasuringStrategy, MouseSensor, pointerWithin, rectIntersection, type CollisionDetection, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core';
 import { toast } from 'sonner';
-import { BookOpen, ChevronLeft, ChevronRight, Plane, Plus, Store } from 'lucide-react';
-import { addDays, startOfWeek, type PlanEntry, type PlanEvent, type PlanRow, type PlanView } from '@wecooked/shared';
+import { BookOpen, CalendarClock, ChevronLeft, ChevronRight, Plane, Plus, Store } from 'lucide-react';
+import { addDays, eventTimeLabel, startOfWeek, type PlanEntry, type PlanEvent, type PlanRow, type PlanView } from '@wecooked/shared';
 import { formError } from '../../lib/api';
 import { dayInfo, planApi, rangeLabel, todayIso, usePlan, usePlanMutation, useSettings, weekDays, type DayInfo } from '../../lib/plan';
 import { Menu } from '../../components/Menu';
+import { byTime, EVENT_LOOK } from '../../lib/eventColors';
 import { useIsDesktop } from '../../lib/media';
 import { RequireMember } from '../../components/RequireMember';
 import { Alert, Button } from '../../components/ui';
@@ -20,6 +21,15 @@ function eventDates(e: PlanEvent): string {
   if (e.from === e.to) return `${a.dow} ${a.day} ${a.month}`;
   return a.month === b.month ? `${a.dow} ${a.day} – ${b.dow} ${b.day} ${b.month}` : `${a.dow} ${a.day} ${a.month} – ${b.dow} ${b.day} ${b.month}`;
 }
+
+/** Meals drop on meal cells; between-meals events only on the gaps, matched to the pointer (gaps are thin). */
+const collision: CollisionDetection = (args) => {
+  const isEvent = !!args.active.data.current?.event;
+  const scoped = { ...args, droppableContainers: args.droppableContainers.filter((c) => !!c.data.current?.gap === isEvent) };
+  if (!isEvent) return rectIntersection(scoped);
+  const hit = pointerWithin(scoped);
+  return hit.length ? hit : rectIntersection(scoped);
+};
 
 const AWAY_BG = 'bg-[repeating-linear-gradient(135deg,var(--wc-sidebar)_0_8px,var(--wc-line)_8px_16px)]';
 
@@ -181,6 +191,64 @@ function AddRow() {
   );
 }
 
+/** A between-meals event: "14:15 Massage - Beth". Draggable on the week grid. */
+function BetweenChip({ event, onEdit, draggable = false }: { event: PlanEvent; onEdit: (e: PlanEvent) => void; draggable?: boolean }) {
+  const drag = useDraggable({ id: `event:${event.id}`, data: { event }, disabled: !draggable });
+  const style = drag.transform ? { transform: `translate(${drag.transform.x}px, ${drag.transform.y}px)`, zIndex: 40, position: 'relative' as const } : undefined;
+  return (
+    <button
+      ref={drag.setNodeRef}
+      type="button"
+      style={style}
+      onClick={() => onEdit(event)}
+      {...drag.attributes}
+      {...drag.listeners}
+      aria-label={`${eventTimeLabel(event) ? `${eventTimeLabel(event)} ` : ''}${event.name}${draggable ? ', drag to move' : ''}`}
+      className={`flex w-full cursor-pointer items-start gap-1.5 rounded-lg px-2 py-1 text-left text-[12px] leading-4 ${EVENT_LOOK[event.color].chip} ${drag.isDragging ? 'shadow-lg' : ''}`}
+    >
+      <CalendarClock size={12} className="mt-0.5 shrink-0" aria-hidden="true" />
+      <span className="flex min-w-0 flex-1 flex-col">
+        {eventTimeLabel(event) && <strong className="font-semibold tabular-nums">{eventTimeLabel(event)}</strong>}
+        <span className="[overflow-wrap:anywhere]">{event.name}</span>
+      </span>
+    </button>
+  );
+}
+
+/** The gap after a row (or above the first): holds between-meals events, and is a drop target for them. */
+function GapCell({ day, afterRowId, events, onEdit, dragging }: { day: DayInfo; afterRowId: number | null; events: PlanEvent[]; onEdit: (e: PlanEvent) => void; dragging: boolean }) {
+  const drop = useDroppable({ id: `gap:${day.iso}:${afterRowId ?? 'top'}`, data: { gap: true, date: day.iso, afterRowId } });
+  return (
+    <div
+      ref={drop.setNodeRef}
+      data-testid={`gap-${day.iso}-${afterRowId ?? 'top'}`}
+      className={`flex min-h-2 flex-col gap-1 border-r border-line px-2 last:border-r-0 ${events.length ? 'py-1.5' : dragging ? 'py-1' : ''} ${drop.isOver ? 'bg-accent-soft' : dragging ? 'bg-sidebar/70' : ''}`}
+    >
+      {events.map((e) => (
+        <BetweenChip key={e.id} event={e} onEdit={onEdit} draggable />
+      ))}
+      {dragging && !events.length && <span className="h-3 rounded border border-dashed border-line-strong" aria-hidden="true" />}
+    </div>
+  );
+}
+
+function GapBand({ days, afterRowId, events, onEdit, dragging }: { days: DayInfo[]; afterRowId: number | null; events: PlanEvent[]; onEdit: (e: PlanEvent) => void; dragging: boolean }) {
+  if (!dragging && events.length === 0) return null;
+  return (
+    <div className="grid grid-cols-[116px_repeat(7,minmax(126px,1fr))] border-b border-line bg-page/60">
+      <div className="border-r border-line" />
+      {days.map((d) => (
+        <GapCell key={d.iso} day={d} afterRowId={afterRowId} events={events.filter((e) => e.from === d.iso).sort(byTime)} onEdit={onEdit} dragging={dragging} />
+      ))}
+    </div>
+  );
+}
+
+/** Between-meals events, with any whose row has gone treated as top of the day. */
+function betweenSlot(e: PlanEvent, rows: PlanRow[]): number | null {
+  return e.afterRowId !== null && rows.some((r) => r.id === e.afterRowId) ? e.afterRowId : null;
+}
+
 function EventBars({ events, days, onEdit, onAdd }: { events: PlanEvent[]; days: DayInfo[]; onEdit: (e: PlanEvent) => void; onAdd: () => void }) {
   const first = days[0]!.iso;
   const last = days[6]!.iso;
@@ -203,7 +271,7 @@ function EventBars({ events, days, onEdit, onAdd }: { events: PlanEvent[]; days:
             type="button"
             onClick={() => onEdit(e)}
             style={{ gridColumn: `${a + 2} / ${b + 3}`, gridRow: i + 1 }}
-            className={`mx-1.5 flex min-h-[34px] cursor-pointer items-center gap-2 rounded-lg px-3 text-left text-[13px] ${e.away ? `${AWAY_BG} border border-dashed border-muted text-ink-2` : 'bg-[#ECE7F6] text-[#46376F] dark:bg-[#2c2640] dark:text-[#d7cdf5]'}`}
+            className={`mx-1.5 flex min-h-[34px] cursor-pointer items-center gap-2 rounded-lg px-3 text-left text-[13px] ${e.away ? `${AWAY_BG} border border-dashed border-muted text-ink-2` : EVENT_LOOK[e.color].chip}`}
           >
             {e.away && <Plane size={14} className="shrink-0" aria-hidden="true" />}
             <span className="truncate">
@@ -223,6 +291,10 @@ function WeekGrid({ view, days, actions, onEditEvent, onAddEvent }: { view: Plan
   const away = (iso: string) => view.events.some((e) => e.away && e.from <= iso && iso <= e.to);
   const altDown = useRef(false);
   const move = usePlanMutation(planApi.moveEntry);
+  const moveEvent = usePlanMutation(planApi.moveEvent);
+  const [draggingEvent, setDraggingEvent] = useState(false);
+  const between = view.events.filter((e) => e.kind === 'between');
+  const inGap = (afterRowId: number | null) => between.filter((e) => betweenSlot(e, view.rows) === afterRowId);
   useEffect(() => {
     const set = (e: KeyboardEvent) => (altDown.current = e.altKey);
     window.addEventListener('keydown', set);
@@ -234,17 +306,27 @@ function WeekGrid({ view, days, actions, onEditEvent, onAddEvent }: { view: Plan
   }, []);
   const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 6 } }));
 
+  const onDragStart = (e: DragStartEvent) => setDraggingEvent(!!e.active.data.current?.event);
   const onDragEnd = (e: DragEndEvent) => {
+    setDraggingEvent(false);
+    const event = e.active.data.current?.event as PlanEvent | undefined;
+    if (event) {
+      const gap = e.over?.data.current as { gap?: boolean; date: string; afterRowId: number | null } | undefined;
+      if (!gap?.gap || (gap.date === event.from && gap.afterRowId === betweenSlot(event, view.rows))) return;
+      moveEvent.mutate({ id: event.id, date: gap.date, afterRowId: gap.afterRowId });
+      return;
+    }
     const entry = e.active.data.current?.entry as PlanEntry | undefined;
-    const target = e.over?.data.current as { date: string; rowId: number } | undefined;
-    if (!entry || !target) return;
+    const target = e.over?.data.current as { gap?: boolean; date: string; rowId: number } | undefined;
+    if (!entry || !target || target.gap) return;
     const copy = altDown.current || (e.activatorEvent as MouseEvent).altKey;
     if (!copy && target.date === entry.date && target.rowId === entry.rowId) return;
     move.mutate({ id: entry.id, date: target.date, rowId: target.rowId, copy });
   };
 
   return (
-    <DndContext sensors={sensors} onDragEnd={onDragEnd}>
+    // Drop lines for events appear only once a drag starts, so keep measuring while dragging.
+    <DndContext sensors={sensors} measuring={{ droppable: { strategy: MeasuringStrategy.Always } }} collisionDetection={collision} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDraggingEvent(false)}>
       <div className="overflow-x-auto rounded-2xl border border-line bg-surface">
         <div className="min-w-[1010px]">
           <div className="grid grid-cols-[116px_repeat(7,minmax(126px,1fr))] border-b border-line bg-page">
@@ -262,9 +344,11 @@ function WeekGrid({ view, days, actions, onEditEvent, onAddEvent }: { view: Plan
               );
             })}
           </div>
-          <EventBars events={view.events} days={days} onEdit={onEditEvent} onAdd={onAddEvent} />
+          <EventBars events={view.events.filter((e) => e.kind === 'days')} days={days} onEdit={onEditEvent} onAdd={onAddEvent} />
+          <GapBand days={days} afterRowId={null} events={inGap(null)} onEdit={onEditEvent} dragging={draggingEvent} />
           {view.rows.map((row, ri) => (
-            <div key={row.id} className="grid grid-cols-[116px_repeat(7,minmax(126px,1fr))] border-b border-line">
+            <Fragment key={row.id}>
+            <div className="grid grid-cols-[116px_repeat(7,minmax(126px,1fr))] border-b border-line">
               <RowLabel row={row} index={ri} rows={view.rows} />
               {days.map((d) => (
                 <Cell
@@ -279,13 +363,15 @@ function WeekGrid({ view, days, actions, onEditEvent, onAddEvent }: { view: Plan
                 />
               ))}
             </div>
+            <GapBand days={days} afterRowId={row.id} events={inGap(row.id)} onEdit={onEditEvent} dragging={draggingEvent} />
+            </Fragment>
           ))}
           <div className="px-3 py-2.5">
             <AddRow />
           </div>
         </div>
       </div>
-      {move.isError && <Alert>{formError(move.error)}</Alert>}
+      {(move.isError || moveEvent.isError) && <Alert>{formError(move.error ?? moveEvent.error)}</Alert>}
     </DndContext>
   );
 }
@@ -309,8 +395,8 @@ function DayList({ view, days, actions, onEditEvent }: { view: PlanView; days: D
           );
         })}
       </div>
-      {view.events.map((e) => (
-        <button key={e.id} type="button" onClick={() => onEditEvent(e)} className={`flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2.5 text-left text-[13px] ${e.away ? `${AWAY_BG} border border-dashed border-muted text-ink-2` : 'bg-[#ECE7F6] text-[#46376F]'}`}>
+      {view.events.filter((e) => e.kind === 'days').map((e) => (
+        <button key={e.id} type="button" onClick={() => onEditEvent(e)} className={`flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2.5 text-left text-[13px] ${e.away ? `${AWAY_BG} border border-dashed border-muted text-ink-2` : EVENT_LOOK[e.color].chip}`}>
           {e.away && <Plane size={15} aria-hidden="true" />}
           <span>
             <strong className="font-semibold">{e.name}</strong> · {eventDates(e)}
@@ -321,6 +407,16 @@ function DayList({ view, days, actions, onEditEvent }: { view: PlanView; days: D
       {days.map((d) => {
         const away = awayEvent(d.iso);
         const holiday = holidays.get(d.iso);
+        const gap = (afterRowId: number | null) => {
+          const list = view.events.filter((e) => e.kind === 'between' && e.from === d.iso && betweenSlot(e, view.rows) === afterRowId).sort(byTime);
+          return list.length ? (
+            <div className="flex flex-col gap-1 border-t border-line pt-2 pl-[86px]">
+              {list.map((e) => (
+                <BetweenChip key={e.id} event={e} onEdit={onEditEvent} />
+              ))}
+            </div>
+          ) : null;
+        };
         return (
           <section key={d.iso} id={`day-${d.iso}`} className={`flex scroll-mt-4 flex-col gap-2 rounded-2xl border border-line p-3.5 ${away ? AWAY_BG : 'bg-surface'}`}>
             <h2 className={`text-base font-bold ${d.weekend || holiday ? 'text-holiday' : ''}`}>
@@ -329,8 +425,10 @@ function DayList({ view, days, actions, onEditEvent }: { view: PlanView; days: D
               {holiday && <span className="ml-2 text-xs font-semibold">{holiday}</span>}
               {away && <span className="ml-2 text-xs font-semibold text-muted">Away · {away.name}</span>}
             </h2>
+            {gap(null)}
             {view.rows.map((row) => (
-              <div key={row.id} className="flex items-start gap-2.5 border-t border-line pt-2">
+              <Fragment key={row.id}>
+              <div className="flex items-start gap-2.5 border-t border-line pt-2">
                 <span className="w-[76px] shrink-0 pt-1.5 text-xs font-semibold text-muted">{row.name}</span>
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                   {view.entries
@@ -348,6 +446,8 @@ function DayList({ view, days, actions, onEditEvent }: { view: PlanView; days: D
                   </button>
                 </div>
               </div>
+              {gap(row.id)}
+              </Fragment>
             ))}
           </section>
         );
@@ -449,14 +549,14 @@ function Planner() {
       {remove.isError && <Alert>{formError(remove.error)}</Alert>}
 
       <p className="hidden text-[13px] text-muted md:block">
-        Green = linked recipe, amber with a shop = eating out or takeaway (manage places in Household settings → Places we eat out), beige = plain text. Drag an entry to move it; hold Alt while dragging to copy. Use an entry’s ⋯ menu to repeat it on other days.
+        Green = linked recipe, amber with a shop = eating out or takeaway (manage places in Household settings → Places we eat out), beige = plain text. Drag an entry to move it; hold Alt while dragging to copy. Use an entry’s ⋯ menu to repeat it on other days. Between-meals events can be dragged to any gap between rows.
       </p>
 
       <AddEntryDialog target={adding} onClose={() => setAdding(null)} week={days} awayDates={awayDates} redDates={redDates} />
       <RepeatDialog entry={repeating} onClose={() => setRepeating(null)} weekStart={weekStart} rows={view.rows} />
       <MoveDialog entry={moving} onClose={() => setMoving(null)} rows={view.rows} />
       <PlaceDialog open={placeId !== null} placeId={placeId} onClose={() => setPlaceId(null)} />
-      <EventDialog open={eventDialog.open} event={eventDialog.event} onClose={() => setEventDialog({ open: false })} defaultFrom={isThisWeek ? todayIso() : start} />
+      <EventDialog open={eventDialog.open} event={eventDialog.event} onClose={() => setEventDialog({ open: false })} defaultFrom={isThisWeek ? todayIso() : start} rows={view.rows} />
     </div>
   );
 }

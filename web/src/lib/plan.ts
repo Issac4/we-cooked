@@ -102,4 +102,5 @@ export const planApi = {
   removeRow: (id: number) => api.del(`/plan/rows/${id}`),
   saveEvent: ({ id, ...e }: EventInput & { id?: number }) => (id ? api.patch(`/plan/events/${id}`, e) : api.post('/plan/events', e)),
   removeEvent: (id: number) => api.del(`/plan/events/${id}`),
+  moveEvent: ({ id, date, afterRowId }: { id: number; date: string; afterRowId: number | null }) => api.put(`/plan/events/${id}/position`, { date, afterRowId }),
 };

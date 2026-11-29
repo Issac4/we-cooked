@@ -231,7 +231,7 @@ export const planEntries = sqliteTable(
   (t) => [index('plan_entries_date_idx').on(t.date), index('plan_entries_recipe_idx').on(t.recipeId, t.date), index('plan_entries_place_idx').on(t.placeId, t.date)],
 );
 
-/** Trips, visits and parties shown above the grid. */
+/** Trips, visits and parties above the grid, or one-day events between meal rows. */
 export const planEvents = sqliteTable(
   'plan_events',
   {
@@ -240,6 +240,15 @@ export const planEvents = sqliteTable(
     fromDate: text('from_date').notNull(),
     toDate: text('to_date').notNull(),
     away: integer('away', { mode: 'boolean' }).notNull(),
+    /** "days": a banner above the week. "between": one day, shown in the gap after a row. */
+    kind: text('kind', { enum: ['days', 'between'] }).notNull().default('days'),
+    /** For "between": the row it sits right after; null = top of the day, before the first row. */
+    afterRowId: integer('after_row_id').references(() => planRows.id, { onDelete: 'set null' }),
+    /** "14:15", shown in front of the name. Display only. */
+    time: text('time'),
+    /** Minutes, shown as "14:15–15:15" or "1 h". Display only. */
+    durationMin: integer('duration_min'),
+    color: text('color').notNull().default('lavender'),
     createdBy: integer('created_by').references(() => users.id, { onDelete: 'set null' }),
     createdAt: integer('created_at').notNull(),
   },

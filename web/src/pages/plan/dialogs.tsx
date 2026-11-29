@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { addDays, placeKey, startOfWeek, type PlanEntry, type PlanEvent, type PlanRow, type WeekStart } from '@wecooked/shared';
+import { addDays, EVENT_COLORS, eventTimeLabel, formatDuration, placeKey, startOfWeek, type EventColor, type EventKind, type PlanEntry, type PlanEvent, type PlanRow, type WeekStart } from '@wecooked/shared';
+import { EVENT_LOOK } from '../../lib/eventColors';
 import { fieldError, formError } from '../../lib/api';
 import { dayInfo, planApi, usePlanMutation, useRecent, type DayInfo } from '../../lib/plan';
 import { useAllRecipes } from '../../lib/recipes';
@@ -300,23 +301,36 @@ export function MoveDialog({ entry, onClose, rows }: { entry: PlanEntry | null; 
   );
 }
 
-/** Create or edit an event (trip, visit, party). */
-export function EventDialog({ open, onClose, event, defaultFrom }: { open: boolean; onClose: () => void; event?: PlanEvent; defaultFrom: string }) {
+const DURATIONS = [15, 30, 45, 60, 90, 120, 150, 180, 240, 300, 360];
+
+/** Create or edit an event: a whole-days banner (trip, visit) or a one-day event between meals. */
+export function EventDialog({ open, onClose, event, defaultFrom, rows }: { open: boolean; onClose: () => void; event?: PlanEvent; defaultFrom: string; rows: PlanRow[] }) {
   const save = usePlanMutation(planApi.saveEvent);
   const remove = usePlanMutation(planApi.removeEvent);
   const [name, setName] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [away, setAway] = useState(true);
+  const [kind, setKind] = useState<EventKind>('days');
+  const [afterRowId, setAfterRowId] = useState<number | null>(null);
+  const [time, setTime] = useState('');
+  const [durationMin, setDurationMin] = useState<number | null>(null);
+  const [color, setColor] = useState<EventColor>('lavender');
   useEffect(() => {
     if (!open) return;
     setName(event?.name ?? '');
     setFrom(event?.from ?? defaultFrom);
     setTo(event?.to ?? defaultFrom);
     setAway(event?.away ?? true);
+    setKind(event?.kind ?? 'days');
+    setAfterRowId(event?.afterRowId ?? null);
+    setTime(event?.time ?? '');
+    setDurationMin(event?.durationMin ?? null);
+    setColor(event?.color ?? 'lavender');
     save.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, event?.id]);
+  const between = kind === 'between';
 
   return (
     <Dialog open={open} onClose={onClose} title={event ? 'Edit event' : 'Add event'}>
@@ -324,22 +338,118 @@ export function EventDialog({ open, onClose, event, defaultFrom }: { open: boole
         className="flex flex-col gap-3.5"
         onSubmit={(e) => {
           e.preventDefault();
-          save.mutate({ id: event?.id, name, from, to, away }, { onSuccess: onClose });
+          save.mutate({ id: event?.id, name, from, to: between ? from : to, away: between ? false : away, kind, afterRowId: between ? afterRowId : null, time: between ? time : '', durationMin: between ? durationMin : null, color }, { onSuccess: onClose });
         }}
         noValidate
       >
-        <TextField label="What is happening" autoFocus value={name} onChange={(e) => setName(e.target.value)} error={fieldError(save.error, 'name')} placeholder="e.g. Vacation, Grandma visiting" />
-        <div className="flex flex-wrap gap-3">
-          <TextField label="From" type="date" className="flex-1" value={from} onChange={(e) => setFrom(e.target.value)} error={fieldError(save.error, 'from')} />
-          <TextField label="To" type="date" className="flex-1" value={to} onChange={(e) => setTo(e.target.value)} error={fieldError(save.error, 'to')} />
+        <div role="group" aria-label="Kind of event" className="flex rounded-xl bg-sidebar p-[3px]">
+          {(
+            [
+              ['days', 'Whole day(s)'],
+              ['between', 'Between meals'],
+            ] as const
+          ).map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={kind === k}
+              onClick={() => setKind(k)}
+              className={`h-[38px] flex-1 cursor-pointer rounded-[9px] px-3 text-[13px] font-semibold ${kind === k ? 'bg-surface text-ink shadow-sm' : 'text-muted'}`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
-        <label className="flex cursor-pointer items-start gap-2.5 rounded-xl bg-page p-3">
-          <input type="checkbox" checked={away} onChange={(e) => setAway(e.target.checked)} className="mt-0.5 size-[18px] accent-accent" />
-          <span className="flex flex-col gap-0.5">
-            <span className="font-semibold">We are away, no meals at home</span>
-            <span className="text-[13px] text-muted">Those days are greyed out so nobody plans them by accident. Untick for things like guests visiting.</span>
+        <p className="-mt-1.5 text-[13px] text-muted">
+          {between ? 'One day, shown between two meal rows, e.g. an appointment that means an early lunch. Drag it on the week to move it.' : 'A banner above the week, e.g. a trip or someone visiting.'}
+        </p>
+        <TextField label="What is happening" autoFocus value={name} onChange={(e) => setName(e.target.value)} error={fieldError(save.error, 'name')} placeholder={between ? 'e.g. Massage - Beth, Swimming class' : 'e.g. Vacation, Grandma visiting'} />
+        {between ? (
+          <>
+            <div className="flex flex-wrap gap-3">
+              <TextField label="Day" type="date" className="flex-1" value={from} onChange={(e) => setFrom(e.target.value)} error={fieldError(save.error, 'from')} />
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <TextField label="Time (optional)" type="time" className="flex-1" value={time} onChange={(e) => setTime(e.target.value)} error={fieldError(save.error, 'time')} />
+              <div className="flex flex-1 flex-col gap-1.5">
+                <label htmlFor="event-duration" className="text-[13px] font-semibold text-ink-2">
+                  How long (optional)
+                </label>
+                <select
+                  id="event-duration"
+                  value={durationMin ?? ''}
+                  onChange={(e) => setDurationMin(e.target.value ? Number(e.target.value) : null)}
+                  className="h-11 rounded-[10px] border border-line-strong bg-surface px-3"
+                >
+                  <option value="">—</option>
+                  {[...new Set([...DURATIONS, ...(durationMin ? [durationMin] : [])])]
+                    .sort((a, b) => a - b)
+                    .map((m) => (
+                      <option key={m} value={m}>
+                        {formatDuration(m)}
+                      </option>
+                    ))}
+                </select>
+              </div>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="event-after" className="text-[13px] font-semibold text-ink-2">
+                Show it
+              </label>
+              <select
+                id="event-after"
+                value={afterRowId ?? ''}
+                onChange={(e) => setAfterRowId(e.target.value ? Number(e.target.value) : null)}
+                className="h-11 rounded-[10px] border border-line-strong bg-surface px-3"
+              >
+                <option value="">At the top of the day</option>
+                {rows.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    After {r.name}
+                  </option>
+                ))}
+              </select>
+              <p className="text-[13px] text-muted">The time and length are only shown on the event; they do not move it.</p>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="flex flex-wrap gap-3">
+              <TextField label="From" type="date" className="flex-1" value={from} onChange={(e) => setFrom(e.target.value)} error={fieldError(save.error, 'from')} />
+              <TextField label="To" type="date" className="flex-1" value={to} onChange={(e) => setTo(e.target.value)} error={fieldError(save.error, 'to')} />
+            </div>
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl bg-page p-3">
+              <input type="checkbox" checked={away} onChange={(e) => setAway(e.target.checked)} className="mt-0.5 size-[18px] accent-accent" />
+              <span className="flex flex-col gap-0.5">
+                <span className="font-semibold">We are away, no meals at home</span>
+                <span className="text-[13px] text-muted">Those days are greyed out so nobody plans them by accident. Untick for things like guests visiting.</span>
+              </span>
+            </label>
+          </>
+        )}
+        <div className="flex flex-col gap-2">
+          <span className="text-[13px] font-semibold text-ink-2" id="event-color-label">
+            Colour
           </span>
-        </label>
+          <div role="radiogroup" aria-labelledby="event-color-label" className="flex flex-wrap gap-2">
+            {EVENT_COLORS.map((c) => (
+              <button
+                key={c}
+                type="button"
+                role="radio"
+                aria-checked={color === c}
+                aria-label={EVENT_LOOK[c].label}
+                title={EVENT_LOOK[c].label}
+                onClick={() => setColor(c)}
+                className={`size-8 cursor-pointer rounded-full ${EVENT_LOOK[c].dot} ${color === c ? 'ring-2 ring-ink ring-offset-2 ring-offset-surface' : ''}`}
+              />
+            ))}
+          </div>
+          <span className={`self-start rounded-lg px-2.5 py-1 text-[12px] ${EVENT_LOOK[color].chip}`} aria-hidden="true">
+            {between && eventTimeLabel({ time: time || null, durationMin }) ? <strong className="mr-1 font-semibold">{eventTimeLabel({ time: time || null, durationMin })}</strong> : null}
+            {name.trim() || 'Preview'}
+          </span>
+        </div>
         {formError(save.error) && <Alert>{formError(save.error)}</Alert>}
         <div className="flex flex-wrap justify-end gap-2">
           {event && (

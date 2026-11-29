@@ -315,7 +315,7 @@ export function buildMcpServer({ db, user, apiKey, publicUrl, dataDir, version }
 
   server.registerTool(
     'get_meal_plan',
-    { title: 'Read the meal plan', description: 'Planned meals, rows, events (trips: "away" means no meals at home) and public holidays between two dates (at most 62 days). A meal with eatingOut: true is from a restaurant or takeaway (placeId, mapsUrl): nobody cooks it at home.', inputSchema: { from: IsoDate, to: IsoDate }, annotations: { readOnlyHint: true } },
+    { title: 'Read the meal plan', description: 'Planned meals, rows, events and public holidays between two dates (at most 62 days). Events with kind "days" span whole days ("away" means no meals at home); kind "between" is a one-day appointment sitting after the row afterRowId (null = before the first meal), with an optional time. A meal with eatingOut: true is from a restaurant or takeaway (placeId, mapsUrl): nobody cooks it at home.', inputSchema: { from: IsoDate, to: IsoDate }, annotations: { readOnlyHint: true } },
     async ({ from, to }) =>
       run(() => {
         if (to < from) return fail('"to" is before "from".');
