@@ -42,6 +42,34 @@ test('notes: post, edit own, others cannot, guests read only', async ({ browser 
   await expect(b.getByText('Cover with a plate, not foil.')).toHaveCount(0);
 });
 
+test('notes: bold, lists and line breaks are formatted, not shown as symbols', async ({ browser }) => {
+  const a = (await newMember(browser, 'Formatter')).page;
+  const res = await a.request.post('/api/recipes', { data: { title: 'Sloppy Joe 肉醬', steps: [{ section: 'cooking', text: 'Simmer 30 minutes.' }] } });
+  const { id } = await res.json();
+  const body = [
+    '整體都係好食的！',
+    '下次記得預備足夠茄汁。',
+    '',
+    '**筆記 & 下次改進：**',
+    '1. **預備足夠茄汁**：唔好額外補糖。',
+    '2. **調整落料次序**：',
+    '   * **炒乾牛肉**：先炒乾免治牛肉。',
+    '   * **炒香番茄膏**：貼鑊底炒 2–3 分鐘。',
+    '3. **收汁／隔夜**：開蓋收汁。',
+  ].join('\n');
+  await a.request.post(`/api/recipes/${id}/comments`, { data: { body, rating: 4 } });
+
+  await a.goto(`/recipes/${id}`);
+  const note = a.getByRole('region', { name: /Notes from the kitchen/ }).getByRole('article').first();
+  await expect(note.locator('strong', { hasText: '筆記 & 下次改進：' })).toBeVisible();
+  await expect(note.locator('ol > li')).toHaveCount(3);
+  await expect(note.locator('ol ul > li')).toHaveCount(2);
+  await expect(note).not.toContainText('**');
+  // A single Enter stays a new line.
+  await expect(note.locator('p').first().locator('br')).toHaveCount(1);
+  await shot(a, 'notes-formatted');
+});
+
 test('ratings: hearts on a note, one vote per member in the score', async ({ browser }) => {
   const a = (await newMember(browser, 'Rater A')).page;
   const res = await a.request.post('/api/recipes', { data: { title: 'Butter Mochi Cake', steps: [{ section: 'cooking', text: 'Bake 30 minutes.' }] } });

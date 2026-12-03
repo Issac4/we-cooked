@@ -106,6 +106,22 @@
 }
 .wc-markdown strong {
   font-weight: 600;
+  color: var(--wc-ink);
+}
+.wc-markdown li + li,
+.wc-markdown li > ul,
+.wc-markdown li > ol {
+  margin-top: 0.25em;
+}
+.wc-markdown li > p + * {
+  margin-top: 0.25em;
+}
+.wc-markdown ol > li::marker {
+  font-weight: 600;
+  color: var(--wc-ink);
+}
+.wc-markdown li ul {
+  list-style: circle;
 }
 
 /* In the base layer so Tailwind utility classes (text-ink, text-white, ...) win. */
