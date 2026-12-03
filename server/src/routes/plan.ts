@@ -4,11 +4,13 @@ import {
   AddEntries,
   addDays,
   CopyWeek,
+  EditEntry,
   EventInput,
   IsoDate,
   MarkEatingOut,
   MoveEntry,
   MoveEvent,
+  RestoreEntry,
   RowInput,
   RowOrder,
   toTime,
@@ -114,34 +116,53 @@ function requireRow(db: Db, rowId: number) {
   if (!db.select({ id: planRows.id }).from(planRows).where(eq(planRows.id, rowId)).get()) throw new HttpError(404, 'That row no longer exists');
 }
 
-/** Adds the same recipe or text to one or more days in a row. */
-export function addEntries(db: Db, input: AddEntries, userId: number): PlanEntry[] {
-  requireRow(db, input.rowId);
-  let label = input.text;
+type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+
+/** The recipe, place and stored label for a meal's content. Run inside a transaction (it may add a place). */
+function resolveContent(tx: Tx, input: EditEntry, userId: number): { recipeId: number | null; placeId: number | null; label: string } {
   if (input.recipeId !== null) {
-    const recipe = db
+    const recipe = tx
       .select({ title: recipes.title })
       .from(recipes)
       .where(and(eq(recipes.id, input.recipeId), isNull(recipes.deletedAt)))
       .get();
     if (!recipe) throw new HttpError(404, 'Recipe not found');
-    label = recipe.title;
+    return { recipeId: input.recipeId, placeId: null, label: recipe.title };
   }
+  if (input.placeId !== null) {
+    const place = getPlace(tx, input.placeId);
+    return { recipeId: null, placeId: place.id, label: place.name };
+  }
+  if (input.eatingOut) {
+    const place = findOrCreatePlace(tx, input.text, userId);
+    return { recipeId: null, placeId: place.id, label: place.name };
+  }
+  return { recipeId: null, placeId: null, label: input.text };
+}
+
+/** Adds the same recipe or text to one or more days in a row. */
+export function addEntries(db: Db, input: AddEntries, userId: number): PlanEntry[] {
+  requireRow(db, input.rowId);
   const dates = [...new Set(input.dates)];
   const ids = db.transaction((tx) => {
-    let placeId: number | null = null;
-    if (input.recipeId === null && input.placeId !== null) ({ id: placeId, name: label } = getPlace(tx, input.placeId));
-    else if (input.recipeId === null && input.eatingOut) ({ id: placeId, name: label } = findOrCreatePlace(tx, input.text, userId));
+    const content = resolveContent(tx, input, userId);
     return dates.map(
       (date) =>
         tx
           .insert(planEntries)
-          .values({ date, rowId: input.rowId, recipeId: input.recipeId, placeId, label, position: nextPosition(tx, date, input.rowId), createdBy: userId, createdAt: Date.now() })
+          .values({ date, rowId: input.rowId, ...content, position: nextPosition(tx, date, input.rowId), createdBy: userId, createdAt: Date.now() })
           .returning({ id: planEntries.id })
           .get().id,
     );
   });
   return entriesBetween(db, dates.reduce((a, b) => (a < b ? a : b)), dates.reduce((a, b) => (a > b ? a : b))).filter((e) => ids.includes(e.id));
+}
+
+/** One entry as the plan shows it. */
+function entryById(db: Db, id: number): PlanEntry {
+  const row = db.select({ date: planEntries.date }).from(planEntries).where(eq(planEntries.id, id)).get();
+  if (!row) throw new HttpError(404, 'That entry was already removed');
+  return entriesBetween(db, row.date, row.date).find((e) => e.id === id)!;
 }
 
 export function planRoutes() {
@@ -160,21 +181,51 @@ export function planRoutes() {
     return c.json(addEntries(c.var.db, input, c.var.user!.id), 201);
   });
 
+  /** Change what the meal is (recipe, place or text); it stays in its cell. */
+  app.put('/entries/:id{[0-9]+}', async (c) => {
+    const input = await parseBody(c, EditEntry);
+    const db = c.var.db;
+    const id = Number(c.req.param('id'));
+    db.transaction((tx) => {
+      if (!tx.select({ id: planEntries.id }).from(planEntries).where(eq(planEntries.id, id)).get()) throw new HttpError(404, 'That entry was already removed');
+      tx.update(planEntries).set(resolveContent(tx, input, c.var.user!.id)).where(eq(planEntries.id, id)).run();
+    });
+    return c.json(entryById(db, id));
+  });
+
+  /** Undo a removal: put the meal back where it was. */
+  app.post('/entries/restore', async (c) => {
+    const input = await parseBody(c, RestoreEntry);
+    const db = c.var.db;
+    requireRow(db, input.rowId);
+    const recipeId =
+      input.recipeId !== null && db.select({ id: recipes.id }).from(recipes).where(and(eq(recipes.id, input.recipeId), isNull(recipes.deletedAt))).get() ? input.recipeId : null;
+    const placeId = input.placeId !== null && db.select({ id: places.id }).from(places).where(eq(places.id, input.placeId)).get() ? input.placeId : null;
+    const { id } = db
+      .insert(planEntries)
+      .values({ date: input.date, rowId: input.rowId, position: input.position, recipeId, placeId, label: input.label, createdBy: c.var.user!.id, createdAt: Date.now() })
+      .returning({ id: planEntries.id })
+      .get();
+    return c.json(entryById(db, id), 201);
+  });
+
   app.patch('/entries/:id{[0-9]+}', async (c) => {
-    const { date, rowId, copy } = await parseBody(c, MoveEntry);
+    const { date, rowId, copy, position: at } = await parseBody(c, MoveEntry);
     const db = c.var.db;
     const entry = db.select().from(planEntries).where(eq(planEntries.id, Number(c.req.param('id')))).get();
     if (!entry) throw new HttpError(404, 'That entry was already removed');
     requireRow(db, rowId);
-    const position = nextPosition(db, date, rowId);
+    const position = at ?? nextPosition(db, date, rowId);
     if (copy) {
-      db.insert(planEntries)
+      const { id } = db
+        .insert(planEntries)
         .values({ date, rowId, recipeId: entry.recipeId, placeId: entry.placeId, label: entry.label, position, createdBy: c.var.user!.id, createdAt: Date.now() })
-        .run();
-    } else {
-      db.update(planEntries).set({ date, rowId, position }).where(eq(planEntries.id, entry.id)).run();
+        .returning({ id: planEntries.id })
+        .get();
+      return c.json({ ok: true, id });
     }
-    return c.json({ ok: true });
+    db.update(planEntries).set({ date, rowId, position }).where(eq(planEntries.id, entry.id)).run();
+    return c.json({ ok: true, id: entry.id });
   });
 
   app.put('/entries/:id{[0-9]+}/eating-out', async (c) => {

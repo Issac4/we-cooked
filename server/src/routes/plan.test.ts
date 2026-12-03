@@ -78,6 +78,68 @@ describe('meal plan', () => {
     expect((await member.del(`/api/plan/entries/${e.id}`)).status).toBe(200);
   });
 
+  it('edits what a meal is, keeping its cell', async () => {
+    const { member, dinner } = await setup();
+    const { id } = (await member.post('/api/recipes', recipeBody({ title: 'Mapo Tofu' }))).json;
+    const [a, b] = (await member.post('/api/plan/entries', { dates: ['2026-11-16'], rowId: dinner, text: 'Leftover' })).json.concat(
+      (await member.post('/api/plan/entries', { dates: ['2026-11-16'], rowId: dinner, text: 'Rice' })).json,
+    );
+    // Fix a typo, then link a recipe, then make it eating out, then back to text.
+    expect((await member.request('PUT', `/api/plan/entries/${a.id}`, { text: 'Leftovers' })).json).toMatchObject({ id: a.id, label: 'Leftovers', recipeId: null, eatingOut: false });
+    expect((await member.request('PUT', `/api/plan/entries/${a.id}`, { recipeId: id })).json).toMatchObject({ label: 'Mapo Tofu', recipeId: id });
+    const out = (await member.request('PUT', `/api/plan/entries/${a.id}`, { text: 'PizzaHut', eatingOut: true })).json;
+    expect(out).toMatchObject({ label: 'PizzaHut', recipeId: null, eatingOut: true, placeId: expect.any(Number) });
+    expect((await member.request('PUT', `/api/plan/entries/${a.id}`, { text: 'Leftovers' })).json).toMatchObject({ label: 'Leftovers', placeId: null, eatingOut: false });
+    const entries = (await member.get(`/api/plan?${WEEK}`)).json.entries;
+    // Still first in the cell, same day and row.
+    expect(entries.map((e: any) => [e.id, e.date, e.rowId])).toEqual([
+      [a.id, '2026-11-16', dinner],
+      [b.id, '2026-11-16', dinner],
+    ]);
+    expect((await member.request('PUT', `/api/plan/entries/${a.id}`, { text: '' })).status).toBe(400);
+    expect((await member.request('PUT', `/api/plan/entries/${a.id}`, { recipeId: id, eatingOut: true })).status).toBe(400);
+    expect((await member.request('PUT', '/api/plan/entries/99999', { text: 'x' })).status).toBe(404);
+  });
+
+  it('undo: a removed meal comes back in its place; a move goes back exactly; a copy can be removed', async () => {
+    const { member, dinner, lunch } = await setup();
+    const { id: recipeId } = (await member.post('/api/recipes', recipeBody({ title: 'Mapo Tofu' }))).json;
+    const [first] = (await member.post('/api/plan/entries', { dates: ['2026-11-16'], rowId: dinner, recipeId })).json;
+    const [second] = (await member.post('/api/plan/entries', { dates: ['2026-11-16'], rowId: dinner, text: 'Rice' })).json;
+    const order = async () => (await member.get(`/api/plan?${WEEK}`)).json.entries.map((e: any) => [e.label, e.date, e.rowId]);
+
+    // Remove, then restore at its old position: first again, recipe link kept.
+    await member.del(`/api/plan/entries/${first.id}`);
+    const back = await member.post('/api/plan/entries/restore', { date: first.date, rowId: first.rowId, position: first.position, recipeId: first.recipeId, placeId: first.placeId, label: first.label });
+    expect(back.status).toBe(201);
+    expect(back.json).toMatchObject({ label: 'Mapo Tofu', recipeId });
+    expect(await order()).toEqual([
+      ['Mapo Tofu', '2026-11-16', dinner],
+      ['Rice', '2026-11-16', dinner],
+    ]);
+
+    // Move away and back with its old position: first again.
+    await member.patch(`/api/plan/entries/${back.json.id}`, { date: '2026-11-18', rowId: lunch });
+    await member.patch(`/api/plan/entries/${back.json.id}`, { date: '2026-11-16', rowId: dinner, position: first.position });
+    expect(await order()).toEqual([
+      ['Mapo Tofu', '2026-11-16', dinner],
+      ['Rice', '2026-11-16', dinner],
+    ]);
+
+    // A copy says which entry it made, so it can be taken away.
+    const copy = (await member.patch(`/api/plan/entries/${second.id}`, { date: '2026-11-17', rowId: dinner, copy: true })).json;
+    expect(copy.id).not.toBe(second.id);
+    await member.del(`/api/plan/entries/${copy.id}`);
+    expect(await order()).toHaveLength(2);
+
+    // A recipe trashed since then comes back as text.
+    await member.del(`/api/plan/entries/${back.json.id}`);
+    await member.del(`/api/recipes/${recipeId}`);
+    const asText = await member.post('/api/plan/entries/restore', { date: '2026-11-16', rowId: dinner, position: 0, recipeId, placeId: null, label: 'Mapo Tofu' });
+    expect(asText.json).toMatchObject({ label: 'Mapo Tofu', recipeId: null });
+    expect((await member.post('/api/plan/entries/restore', { date: '2026-11-16', rowId: 99999, position: 0, recipeId: null, placeId: null, label: 'x' })).status).toBe(404);
+  });
+
   it('copies last week into an empty week only', async () => {
     const { member, dinner } = await setup();
     await member.post('/api/plan/entries', { dates: ['2026-11-09', '2026-11-13'], rowId: dinner, text: 'Fish' });

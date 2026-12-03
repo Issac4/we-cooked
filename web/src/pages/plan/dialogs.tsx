@@ -8,6 +8,7 @@ import { useAllRecipes } from '../../lib/recipes';
 import { usePlaces } from '../../lib/places';
 import { Dialog } from '../../components/Dialog';
 import { Alert, Button, TextField } from '../../components/ui';
+import { cellName, entryContent, offerMoveUndo, useOfferUndo } from './undo';
 
 /** Day button used in "Also add to" and the repeat calendar. */
 function DayChip({ day, on, home, note, onClick, red }: { day: DayInfo; on: boolean; home?: boolean; note?: string; red?: boolean; onClick: () => void }) {
@@ -41,11 +42,19 @@ interface Suggestion {
 export interface AddTarget {
   date: string;
   row: PlanRow;
+  /** Set to change this meal instead of adding one. */
+  entry?: PlanEntry;
 }
 
-/** Click a cell → type or pick → done. Tick more days to add the same thing to all of them. */
-export function AddEntryDialog({ target, onClose, week, awayDates, redDates }: { target: AddTarget | null; onClose: () => void; week: DayInfo[]; awayDates: Set<string>; redDates: Set<string> }) {
+/**
+ * Click a cell → type or pick → done. Tick more days to add the same thing to all of them.
+ * With target.entry it edits that meal instead: same box, filled in, no extra days.
+ */
+export function AddEntryDialog({ target, onClose, week, awayDates, redDates, rows }: { target: AddTarget | null; onClose: () => void; week: DayInfo[]; awayDates: Set<string>; redDates: Set<string>; rows: PlanRow[] }) {
   const open = target !== null;
+  const editing = target?.entry;
+  const edit = usePlanMutation(planApi.editEntry);
+  const offerUndo = useOfferUndo();
   const recipes = useAllRecipes(open);
   const recent = useRecent(open);
   const places = usePlaces(open);
@@ -55,13 +64,14 @@ export function AddEntryDialog({ target, onClose, week, awayDates, redDates }: {
   const [eatingOut, setEatingOut] = useState(false);
   useEffect(() => {
     if (open) {
-      setQuery('');
+      setQuery(target?.entry?.label ?? '');
       setAlso(new Set());
-      setEatingOut(false);
+      setEatingOut(target?.entry?.eatingOut ?? false);
       add.reset();
+      edit.reset();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, target?.date, target?.row.id]);
+  }, [open, target?.date, target?.row.id, target?.entry?.id]);
 
   const q = query.trim();
   const suggestions = useMemo((): Suggestion[] => {
@@ -88,6 +98,20 @@ export function AddEntryDialog({ target, onClose, week, awayDates, redDates }: {
 
   if (!target) return null;
   const pick = (s: Suggestion) => {
+    if (editing) {
+      const content = s.recipeId ? { recipeId: s.recipeId } : s.placeId ? { placeId: s.placeId } : { text: s.label, eatingOut };
+      edit.mutate(
+        { id: editing.id, ...content },
+        {
+          onSuccess: (now) => {
+            onClose();
+            if (now.label !== editing.label || now.recipeId !== editing.recipeId || now.placeId !== editing.placeId)
+              offerUndo(`Changed “${editing.label}” to “${now.label}”`, () => planApi.editEntry({ id: editing.id, ...entryContent(editing) }));
+          },
+        },
+      );
+      return;
+    }
     const dates = [target.date, ...[...also].filter((d) => d !== target.date)];
     const base = { dates, rowId: target.row.id };
     if (s.recipeId) add.mutate({ ...base, recipeId: s.recipeId }, { onSuccess: onClose });
@@ -97,7 +121,12 @@ export function AddEntryDialog({ target, onClose, week, awayDates, redDates }: {
   const home = dayInfo(target.date);
 
   return (
-    <Dialog open={open} onClose={onClose} title={`Add to ${target.row.name} · ${home.dow} ${home.day} ${home.month}${also.size ? ` + ${also.size} more` : ''}`} wide>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={editing ? `Edit meal · ${cellName(target.date, target.row.id, rows)}` : `Add to ${target.row.name} · ${home.dow} ${home.day} ${home.month}${also.size ? ` + ${also.size} more` : ''}`}
+      wide
+    >
       <div className="flex flex-col gap-1.5">
         <label htmlFor="plan-dish" className="text-[13px] font-semibold text-ink-2">
           Type a dish, or search your recipes
@@ -108,6 +137,7 @@ export function AddEntryDialog({ target, onClose, week, awayDates, redDates }: {
           autoComplete="off"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
+          onFocus={(e) => editing && e.currentTarget.select()}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && suggestions[0]) {
               e.preventDefault();
@@ -125,29 +155,31 @@ export function AddEntryDialog({ target, onClose, week, awayDates, redDates }: {
           </span>
         </label>
       </div>
-      <div className="flex flex-col gap-2">
-        <span className="text-[13px] font-semibold text-ink-2">Also add to</span>
-        <div role="group" aria-label="Also add to these days" className="flex flex-wrap gap-1.5">
-          {week.map((d) => (
-            <DayChip
-              key={d.iso}
-              day={d}
-              home={d.iso === target.date}
-              on={d.iso === target.date || also.has(d.iso)}
-              red={d.weekend || redDates.has(d.iso)}
-              note={awayDates.has(d.iso) ? 'away' : redDates.has(d.iso) ? 'holiday' : undefined}
-              onClick={() =>
-                setAlso((s) => {
-                  const next = new Set(s);
-                  if (next.has(d.iso)) next.delete(d.iso);
-                  else next.add(d.iso);
-                  return next;
-                })
-              }
-            />
-          ))}
+      {!editing && (
+        <div className="flex flex-col gap-2">
+          <span className="text-[13px] font-semibold text-ink-2">Also add to</span>
+          <div role="group" aria-label="Also add to these days" className="flex flex-wrap gap-1.5">
+            {week.map((d) => (
+              <DayChip
+                key={d.iso}
+                day={d}
+                home={d.iso === target.date}
+                on={d.iso === target.date || also.has(d.iso)}
+                red={d.weekend || redDates.has(d.iso)}
+                note={awayDates.has(d.iso) ? 'away' : redDates.has(d.iso) ? 'holiday' : undefined}
+                onClick={() =>
+                  setAlso((s) => {
+                    const next = new Set(s);
+                    if (next.has(d.iso)) next.delete(d.iso);
+                    else next.add(d.iso);
+                    return next;
+                  })
+                }
+              />
+            ))}
+          </div>
         </div>
-      </div>
+      )}
       <div className="flex flex-col gap-1">
         <span className="text-xs font-semibold tracking-[0.06em] text-muted uppercase">{q ? 'Matches' : 'Recently planned'}</span>
         {suggestions.length === 0 && <p className="text-[13px] text-muted">Nothing planned yet. Type a dish above.</p>}
@@ -156,16 +188,16 @@ export function AddEntryDialog({ target, onClose, week, awayDates, redDates }: {
             key={`${s.recipeId ?? (s.placeId ? `p${s.placeId}` : 't')}-${s.label}-${s.kind}`}
             type="button"
             onClick={() => pick(s)}
-            disabled={add.isPending}
+            disabled={add.isPending || edit.isPending}
             className={`flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-[10px] px-3 py-2 text-left ${i === 0 ? 'bg-accent-soft' : 'bg-page hover:bg-sidebar'}`}
           >
-            <span className="font-medium">{s.kind === 'No recipe link' ? `Add “${s.label}”${eatingOut ? ' as a new place' : ' as text'}` : s.label}</span>
+            <span className="font-medium">{s.kind === 'No recipe link' ? `${editing ? 'Use' : 'Add'} “${s.label}”${eatingOut ? ' as a new place' : ' as text'}` : s.label}</span>
             <span className="shrink-0 text-xs text-muted">{s.kind === 'No recipe link' && eatingOut ? 'Eating out' : s.kind}</span>
           </button>
         ))}
       </div>
-      {formError(add.error) && <Alert>{formError(add.error)}</Alert>}
-      <p className="text-xs text-muted">Enter picks the highlighted line. For other weeks, use Repeat… in the entry’s menu.</p>
+      {formError(add.error ?? edit.error) && <Alert>{formError(add.error ?? edit.error)}</Alert>}
+      <p className="text-xs text-muted">{editing ? 'Enter picks the highlighted line. The meal stays on the same day and row.' : 'Enter picks the highlighted line. For other weeks, use Repeat… in the entry’s menu.'}</p>
     </Dialog>
   );
 }
@@ -173,6 +205,7 @@ export function AddEntryDialog({ target, onClose, week, awayDates, redDates }: {
 /** Month calendar to tick more dates for an existing entry, across weeks. */
 export function RepeatDialog({ entry, onClose, weekStart, rows }: { entry: PlanEntry | null; onClose: () => void; weekStart: WeekStart; rows: PlanRow[] }) {
   const add = usePlanMutation(planApi.addEntries);
+  const offerUndo = useOfferUndo();
   const [month, setMonth] = useState('');
   const [picked, setPicked] = useState<Set<string>>(new Set());
   useEffect(() => {
@@ -250,7 +283,15 @@ export function RepeatDialog({ entry, onClose, weekStart, rows }: { entry: PlanE
           disabled={!picked.size}
           busy={add.isPending}
           onClick={() =>
-            add.mutate({ dates: [...picked].sort(), rowId: entry.rowId, recipeId: entry.recipeId, placeId: entry.placeId, text: entry.recipeId || entry.placeId ? '' : entry.label }, { onSuccess: onClose })
+            add.mutate(
+              { dates: [...picked].sort(), rowId: entry.rowId, ...entryContent(entry) },
+              {
+                onSuccess: (added) => {
+                  onClose();
+                  offerUndo(`Added “${entry.label}” to ${added.length} ${added.length === 1 ? 'day' : 'days'}`, () => Promise.all(added.map((e) => planApi.removeEntry(e.id))));
+                },
+              },
+            )
           }
         >
           {picked.size ? `Add to ${picked.size} ${picked.size === 1 ? 'day' : 'days'}` : 'Pick days'}
@@ -263,6 +304,7 @@ export function RepeatDialog({ entry, onClose, weekStart, rows }: { entry: PlanE
 /** Move or copy one entry to another day and row (the touch-friendly alternative to dragging). */
 export function MoveDialog({ entry, onClose, rows }: { entry: PlanEntry | null; onClose: () => void; rows: PlanRow[] }) {
   const move = usePlanMutation(planApi.moveEntry);
+  const offerUndo = useOfferUndo();
   const [date, setDate] = useState('');
   const [rowId, setRowId] = useState(0);
   useEffect(() => {
@@ -274,7 +316,16 @@ export function MoveDialog({ entry, onClose, rows }: { entry: PlanEntry | null; 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entry?.id]);
   if (!entry) return null;
-  const go = (copy: boolean) => move.mutate({ id: entry.id, date, rowId, copy }, { onSuccess: onClose });
+  const go = (copy: boolean) =>
+    move.mutate(
+      { id: entry.id, date, rowId, copy },
+      {
+        onSuccess: (r) => {
+          onClose();
+          offerMoveUndo(offerUndo, entry, { date, rowId, copy }, r, rows);
+        },
+      },
+    );
   return (
     <Dialog open onClose={onClose} title={`Move or copy “${entry.label}”`}>
       <TextField label="Day" type="date" value={date} onChange={(e) => setDate(e.target.value)} />

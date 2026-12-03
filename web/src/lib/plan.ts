@@ -7,7 +7,10 @@ import {
   RecentItem,
   weekday,
   type AddEntries,
+  type EditEntry,
   type EventInput,
+  type PlanEntry,
+  type RestoreEntry,
 } from '@wecooked/shared';
 import { api } from './api';
 
@@ -78,7 +81,7 @@ export function useRecent(enabled: boolean) {
 }
 
 /** Every plan mutation refreshes the plan (and the recipe history it feeds). */
-export function usePlanMutation<T>(fn: (vars: T) => Promise<unknown>) {
+export function usePlanMutation<T, R = unknown>(fn: (vars: T) => Promise<R>) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
@@ -91,8 +94,12 @@ export function usePlanMutation<T>(fn: (vars: T) => Promise<unknown>) {
 }
 
 export const planApi = {
-  addEntries: (input: Partial<AddEntries> & Pick<AddEntries, 'dates' | 'rowId'>) => api.post('/plan/entries', input),
-  moveEntry: ({ id, date, rowId, copy }: { id: number; date: string; rowId: number; copy?: boolean }) => api.patch(`/plan/entries/${id}`, { date, rowId, copy }),
+  addEntries: (input: Partial<AddEntries> & Pick<AddEntries, 'dates' | 'rowId'>) => api.post<PlanEntry[]>('/plan/entries', input),
+  /** Returns the id of the moved entry, or of the new copy. */
+  moveEntry: ({ id, date, rowId, copy, position }: { id: number; date: string; rowId: number; copy?: boolean; position?: number }) =>
+    api.patch<{ id: number }>(`/plan/entries/${id}`, { date, rowId, copy, position }),
+  editEntry: ({ id, ...input }: Partial<EditEntry> & { id: number }) => api.put<PlanEntry>(`/plan/entries/${id}`, input),
+  restoreEntry: (input: RestoreEntry) => api.post<PlanEntry>('/plan/entries/restore', input),
   removeEntry: (id: number) => api.del(`/plan/entries/${id}`),
   markEatingOut: ({ id, eatingOut }: { id: number; eatingOut: boolean }) => api.put(`/plan/entries/${id}/eating-out`, { eatingOut }),
   copyWeek: ({ from, to }: { from: string; to: string }) => api.post('/plan/copy-week', { from, to }),

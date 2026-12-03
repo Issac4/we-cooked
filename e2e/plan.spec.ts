@@ -118,6 +118,55 @@ test.describe.serial('meal plan', () => {
     await page.getByRole('button', { name: 'Edit week' }).click();
   });
 
+  test('edit a meal, and undo edits, removals and moves from the notice', async () => {
+    const undo = (text: string) => page.locator('[data-sonner-toast]', { hasText: text }).getByRole('button', { name: 'Undo' });
+    // Edit: the same box, filled in; pick a recipe instead of the text.
+    await page.getByRole('button', { name: 'Options for Leftovers' }).first().click();
+    await page.getByRole('menuitem', { name: 'Edit…' }).click();
+    const dialog = page.getByRole('dialog', { name: /Edit meal · Thu 19 Nov · Lunch/ });
+    const dish = dialog.getByLabel('Type a dish, or search your recipes');
+    await expect(dish).toHaveValue('Leftovers');
+    await expect(dialog.getByText('Also add to')).toHaveCount(0);
+    await dish.fill('pork');
+    await shot(page, 'plan-edit-meal');
+    await dialog.getByRole('button', { name: /Braised Pork Belly/ }).click();
+    await expect(entry(page, 'Braised Pork Belly')).toHaveCount(4);
+    await expect(entry(page, 'Leftovers')).toHaveCount(1);
+    await shot(page, 'plan-undo-notice');
+    await undo('Changed “Leftovers” to “Braised Pork Belly”').click();
+    await expect(entry(page, 'Leftovers')).toHaveCount(2);
+    await expect(entry(page, 'Braised Pork Belly')).toHaveCount(3);
+
+    // Remove, then undo: it comes back to the same cell.
+    await page.getByRole('button', { name: 'Options for Braised Pork Belly' }).nth(1).click();
+    // The bottom row's menu isn't cut off by the week grid.
+    await expect(page.getByRole('menuitem', { name: 'Remove' })).toBeInViewport({ ratio: 1 });
+    await page.getByRole('menuitem', { name: 'Remove' }).click();
+    await expect(entry(page, 'Braised Pork Belly')).toHaveCount(2);
+    await undo('Removed “Braised Pork Belly”').click();
+    await expect(entry(page, 'Braised Pork Belly')).toHaveCount(3);
+    await expect(cellAdd(page, 'Dinner', 'Wednesday 18 Nov').locator('..').getByRole('group', { name: 'Braised Pork Belly' })).toBeVisible();
+
+    // Drag, then undo: back where it was.
+    await drag(page, entry(page, 'Leftovers').first(), cellAdd(page, 'Breakfast', 'Monday 16 Nov'));
+    await expect(cellAdd(page, 'Breakfast', 'Monday 16 Nov').locator('..').getByRole('group', { name: 'Leftovers' })).toBeVisible();
+    await undo('Moved “Leftovers” to Mon 16 Nov · Breakfast').click();
+    await expect(cellAdd(page, 'Breakfast', 'Monday 16 Nov').locator('..').getByRole('group', { name: 'Leftovers' })).toHaveCount(0);
+    await expect(cellAdd(page, 'Lunch', 'Thursday 19 Nov').locator('..').getByRole('group', { name: 'Leftovers' })).toBeVisible();
+
+    // Dragging a recipe moves it; letting go doesn't open the recipe.
+    await drag(page, entry(page, 'Braised Pork Belly').first(), cellAdd(page, 'Breakfast', 'Monday 16 Nov'));
+    await expect(cellAdd(page, 'Breakfast', 'Monday 16 Nov').locator('..').getByRole('group', { name: 'Braised Pork Belly' })).toBeVisible();
+    await expect(page).toHaveURL(/\/plan/);
+    await undo('Moved “Braised Pork Belly” to Mon 16 Nov · Breakfast').click();
+    await expect(cellAdd(page, 'Dinner', 'Monday 16 Nov').locator('..').getByRole('group', { name: 'Braised Pork Belly' })).toBeVisible();
+    // A plain click still opens it.
+    await entry(page, 'Braised Pork Belly').first().getByRole('link').click();
+    await expect(page).toHaveURL(new RegExp(`/recipes/${recipeId}$`));
+    await page.goBack();
+    await page.getByRole('button', { name: 'Edit week' }).click();
+  });
+
   test('repeat an entry into next week, then copy a whole week', async () => {
     await page.getByRole('button', { name: 'Options for Leftovers' }).first().click();
     await page.getByRole('menuitem', { name: 'Repeat on other days…' }).click();

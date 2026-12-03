@@ -13,6 +13,7 @@ import { RequireMember } from '../../components/RequireMember';
 import { Alert, Button } from '../../components/ui';
 import { PlaceDialog } from '../../components/PlaceDialog';
 import { AddEntryDialog, EventDialog, MoveDialog, RepeatDialog, type AddTarget } from './dialogs';
+import { offerMoveUndo, useOfferUndo } from './undo';
 
 /** "Sat 21 – Sun 22 Nov" */
 function eventDates(e: PlanEvent): string {
@@ -37,6 +38,7 @@ interface Actions {
   /** Edit mode: add buttons, meal menus, meal dragging and row tools. Events can be changed in either mode. */
   editing: boolean;
   add: (t: AddTarget) => void;
+  edit: (e: PlanEntry) => void;
   repeat: (e: PlanEntry) => void;
   move: (e: PlanEntry) => void;
   remove: (e: PlanEntry) => void;
@@ -73,6 +75,7 @@ function EntryChip({ entry, actions, draggable = false }: { entry: PlanEntry; ac
           label={`Options for ${entry.label}`}
           align="right"
           items={[
+            { label: 'Edit…', onSelect: () => actions.edit(entry) },
             { label: 'Repeat on other days…', onSelect: () => actions.repeat(entry) },
             { label: 'Move or copy…', onSelect: () => actions.move(entry) },
             ...(entry.placeId ? [{ label: 'Edit place…', onSelect: () => actions.editPlace(entry) }] : []),
@@ -302,6 +305,7 @@ function WeekGrid({ view, days, actions, onEditEvent, onAddEvent }: { view: Plan
   const altDown = useRef(false);
   const move = usePlanMutation(planApi.moveEntry);
   const moveEvent = usePlanMutation(planApi.moveEvent);
+  const offerUndo = useOfferUndo();
   const [draggingEvent, setDraggingEvent] = useState(false);
   const between = view.events.filter((e) => e.kind === 'between');
   const inGap = (afterRowId: number | null) => between.filter((e) => betweenSlot(e, view.rows) === afterRowId);
@@ -316,9 +320,23 @@ function WeekGrid({ view, days, actions, onEditEvent, onAddEvent }: { view: Plan
   }, []);
   const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 6 } }));
 
-  const onDragStart = (e: DragStartEvent) => setDraggingEvent(!!e.active.data.current?.event);
+  // Letting go after a drag also counts as a click on the link under the pointer. dnd-kit stops the
+  // click reaching React but not the browser following the link, so block that during the drag.
+  const blockClick = useRef<((e: MouseEvent) => void) | null>(null);
+  const releaseClick = () => {
+    const block = blockClick.current;
+    if (block) setTimeout(() => window.removeEventListener('click', block, true), 100);
+    blockClick.current = null;
+  };
+  const onDragStart = (e: DragStartEvent) => {
+    setDraggingEvent(!!e.active.data.current?.event);
+    releaseClick();
+    blockClick.current = (ev) => ev.preventDefault();
+    window.addEventListener('click', blockClick.current, true);
+  };
   const onDragEnd = (e: DragEndEvent) => {
     setDraggingEvent(false);
+    releaseClick();
     const event = e.active.data.current?.event as PlanEvent | undefined;
     if (event) {
       const gap = e.over?.data.current as { gap?: boolean; date: string; afterRowId: number | null } | undefined;
@@ -331,12 +349,13 @@ function WeekGrid({ view, days, actions, onEditEvent, onAddEvent }: { view: Plan
     if (!entry || !target || target.gap) return;
     const copy = altDown.current || (e.activatorEvent as MouseEvent).altKey;
     if (!copy && target.date === entry.date && target.rowId === entry.rowId) return;
-    move.mutate({ id: entry.id, date: target.date, rowId: target.rowId, copy });
+    const to = { date: target.date, rowId: target.rowId, copy };
+    move.mutate({ id: entry.id, ...to }, { onSuccess: (r) => offerMoveUndo(offerUndo, entry, to, r, view.rows) });
   };
 
   return (
     // Drop lines for events appear only once a drag starts, so keep measuring while dragging.
-    <DndContext sensors={sensors} measuring={{ droppable: { strategy: MeasuringStrategy.Always } }} collisionDetection={collision} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDraggingEvent(false)}>
+    <DndContext sensors={sensors} measuring={{ droppable: { strategy: MeasuringStrategy.Always } }} collisionDetection={collision} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => (setDraggingEvent(false), releaseClick())}>
       <div className="overflow-x-auto rounded-2xl border border-line bg-surface">
         <div className="min-w-[1010px]">
           <div className="grid grid-cols-[116px_repeat(7,minmax(126px,1fr))] border-b border-line bg-page">
@@ -490,6 +509,7 @@ function Planner() {
   const remove = usePlanMutation(planApi.removeEntry);
   const mark = usePlanMutation(planApi.markEatingOut);
   const copyWeek = usePlanMutation(planApi.copyWeek);
+  const offerUndo = useOfferUndo();
   // A planned week opens to read; an empty one opens ready to plan. Decided once per week, so adding
   // the first meal doesn't flip it back to reading.
   const [mode, setMode] = useState<{ week: string; editing: boolean } | null>(null);
@@ -501,11 +521,26 @@ function Planner() {
   const actions: Actions = {
     editing,
     add: setAdding,
+    edit: (e) => {
+      const row = plan.data?.rows.find((r) => r.id === e.rowId);
+      if (row) setAdding({ date: e.date, row, entry: e });
+    },
     repeat: setRepeating,
     move: setMoving,
-    remove: (e) => remove.mutate(e.id),
+    remove: (e) =>
+      remove.mutate(e.id, {
+        onSuccess: () =>
+          offerUndo(`Removed “${e.label}”`, () => planApi.restoreEntry({ date: e.date, rowId: e.rowId, position: e.position, recipeId: e.recipeId, placeId: e.placeId, label: e.label })),
+      }),
     editPlace: (e) => setPlaceId(e.placeId),
-    markEatingOut: (e, eatingOut) => mark.mutate({ id: e.id, eatingOut }, { onError: (err) => toast.error(formError(err) ?? 'Could not change it') }),
+    markEatingOut: (e, eatingOut) =>
+      mark.mutate(
+        { id: e.id, eatingOut },
+        {
+          onSuccess: () => offerUndo(`Marked “${e.label}” as ${eatingOut ? 'eating out' : 'cooked at home'}`, () => planApi.markEatingOut({ id: e.id, eatingOut: !eatingOut })),
+          onError: (err) => toast.error(formError(err) ?? 'Could not change it'),
+        },
+      ),
   };
   const goWeek = (iso: string | null) => {
     const next = new URLSearchParams(params);
@@ -583,7 +618,7 @@ function Planner() {
 
       {editing ? (
         <p className="hidden text-[13px] text-muted md:block">
-          Green = linked recipe, amber with a shop = eating out or takeaway (manage places in Household settings → Places we eat out), beige = plain text. Drag an entry to move it; hold Alt while dragging to copy. Use an entry’s ⋯ menu to repeat it on other days. Between-meals events can be dragged to any gap between rows. Press Done when the week is planned.
+          Green = linked recipe, amber with a shop = eating out or takeaway (manage places in Household settings → Places we eat out), beige = plain text. Drag an entry to move it; hold Alt while dragging to copy. Use an entry’s ⋯ menu to edit it or repeat it on other days. Changes can be undone from the notice that follows. Between-meals events can be dragged to any gap between rows. Press Done when the week is planned.
         </p>
       ) : (
         <p className="hidden text-[13px] text-muted md:block">
@@ -591,7 +626,7 @@ function Planner() {
         </p>
       )}
 
-      <AddEntryDialog target={adding} onClose={() => setAdding(null)} week={days} awayDates={awayDates} redDates={redDates} />
+      <AddEntryDialog target={adding} onClose={() => setAdding(null)} week={days} awayDates={awayDates} redDates={redDates} rows={view.rows} />
       <RepeatDialog entry={repeating} onClose={() => setRepeating(null)} weekStart={weekStart} rows={view.rows} />
       <MoveDialog entry={moving} onClose={() => setMoving(null)} rows={view.rows} />
       <PlaceDialog open={placeId !== null} placeId={placeId} onClose={() => setPlaceId(null)} />

@@ -73,27 +73,54 @@ export const PlanView = z.object({
 });
 export type PlanView = z.infer<typeof PlanView>;
 
-export const AddEntries = z
-  .object({
+/** What a meal is: a recipe, a place on the list, or typed text (optionally eaten out). */
+const entryContent = {
+  recipeId: z.number().int().positive().nullable().default(null),
+  text: z.string().trim().max(120).default(''),
+  /** An existing place (eating out). */
+  placeId: z.number().int().positive().nullable().default(null),
+  /** Eating out at the place named in text: the existing place with that name, or a new one. */
+  eatingOut: z.boolean().default(false),
+};
+type Content = { recipeId: number | null; text: string; placeId: number | null; eatingOut: boolean };
+function withContentRules<T extends z.ZodType<Content>>(schema: T) {
+  return schema
+    .refine((v) => v.recipeId !== null || v.placeId !== null || v.text.length > 0, { message: 'Type something or pick a recipe', path: ['text'] })
+    .refine((v) => v.recipeId === null || (v.placeId === null && !v.eatingOut), { message: 'A recipe is cooked at home, so it cannot be eating out', path: ['eatingOut'] });
+}
+
+export const AddEntries = withContentRules(
+  z.object({
     dates: z.array(IsoDate).min(1, 'Pick at least one day').max(62),
     rowId: z.number().int().positive(),
-    recipeId: z.number().int().positive().nullable().default(null),
-    text: z.string().trim().max(120).default(''),
-    /** An existing place (eating out). */
-    placeId: z.number().int().positive().nullable().default(null),
-    /** Eating out at the place named in text: the existing place with that name, or a new one. */
-    eatingOut: z.boolean().default(false),
-  })
-  .refine((v) => v.recipeId !== null || v.placeId !== null || v.text.length > 0, { message: 'Type something or pick a recipe', path: ['text'] })
-  .refine((v) => v.recipeId === null || (v.placeId === null && !v.eatingOut), { message: 'A recipe is cooked at home, so it cannot be eating out', path: ['eatingOut'] });
+    ...entryContent,
+  }),
+);
 export type AddEntries = z.infer<typeof AddEntries>;
+
+/** Change what a planned meal is, keeping its day, row and place in the cell. */
+export const EditEntry = withContentRules(z.object(entryContent));
+export type EditEntry = z.infer<typeof EditEntry>;
 
 export const MoveEntry = z.object({
   date: IsoDate,
   rowId: z.number().int().positive(),
   /** Copy instead of move (Alt-drag / long-press). */
   copy: z.boolean().default(false),
+  /** Where in the cell; omitted puts it last. Undo uses it to put a meal back exactly. */
+  position: z.number().int().min(0).optional(),
 });
+
+/** Put back a removed meal (Undo), as it was. A recipe or place that has gone since falls back to the text. */
+export const RestoreEntry = z.object({
+  date: IsoDate,
+  rowId: z.number().int().positive(),
+  position: z.number().int().min(0),
+  recipeId: z.number().int().positive().nullable(),
+  placeId: z.number().int().positive().nullable(),
+  label: z.string().trim().min(1).max(120),
+});
+export type RestoreEntry = z.infer<typeof RestoreEntry>;
 
 /** Mark a typed meal as eaten out (or takeaway), or back to cooked at home. */
 export const MarkEatingOut = z.object({ eatingOut: z.boolean() });

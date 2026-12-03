@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { MoreHorizontal } from 'lucide-react';
 
 export interface MenuItem {
@@ -8,12 +8,35 @@ export interface MenuItem {
   disabled?: boolean;
 }
 
-/** A "⋯" button with a small list of actions. Closes on outside click or Escape. */
+/**
+ * A "⋯" button with a small list of actions. Closes on outside click, Escape, scroll or resize.
+ * The list floats above the page (fixed), so a scrolling box such as the week grid can't cut it
+ * off, and it opens upwards when there's no room below.
+ */
 export function Menu({ label, items, align = 'left', trigger }: { label: string; items: MenuItem[]; align?: 'left' | 'right'; trigger?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState<CSSProperties>({ visibility: 'hidden' });
+  useLayoutEffect(() => {
+    if (!open || !button.current || !list.current) return;
+    const b = button.current.getBoundingClientRect();
+    const h = list.current.offsetHeight;
+    const gap = 4;
+    const below = window.innerHeight - b.bottom - gap;
+    const up = below < h && b.top - gap > below;
+    setPlace({
+      position: 'fixed',
+      ...(up ? { bottom: window.innerHeight - b.top + gap } : { top: b.bottom + gap }),
+      ...(align === 'right' ? { right: window.innerWidth - b.right } : { left: b.left }),
+    });
+  }, [open, align]);
   useEffect(() => {
     if (!open) return;
+    const close = () => setOpen(false);
+    window.addEventListener('resize', close);
+    window.addEventListener('scroll', close, true);
     const onDown = (e: PointerEvent) => {
       if (box.current && !box.current.contains(e.target as Node)) setOpen(false);
     };
@@ -23,23 +46,29 @@ export function Menu({ label, items, align = 'left', trigger }: { label: string;
     return () => {
       document.removeEventListener('pointerdown', onDown);
       document.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', close);
+      window.removeEventListener('scroll', close, true);
     };
   }, [open]);
   return (
     <div ref={box} className="relative">
       <button
+        ref={button}
         type="button"
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          if (!open) setPlace({ visibility: 'hidden' });
+          setOpen((o) => !o);
+        }}
         onPointerDown={(e) => e.stopPropagation()}
         className={`flex size-7 cursor-pointer items-center justify-center rounded-lg text-muted hover:bg-line hover:text-ink ${open ? 'bg-line text-ink' : ''}`}
       >
         {trigger ?? <MoreHorizontal size={16} aria-hidden="true" />}
       </button>
       {open && (
-        <div role="menu" className={`absolute top-full z-30 mt-1 flex w-48 flex-col rounded-xl border border-line-strong bg-surface p-1 shadow-lg ${align === 'right' ? 'right-0' : 'left-0'}`}>
+        <div ref={list} role="menu" style={place} className="fixed z-50 flex w-48 flex-col rounded-xl border border-line-strong bg-surface p-1 shadow-lg">
           {items.map((item) => (
             <button
               key={item.label}
