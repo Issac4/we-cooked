@@ -198,6 +198,7 @@ test.describe.serial('meal plan', () => {
     // Rename it with a map link from the plan: the chip follows.
     await page.getByRole('button', { name: 'Options for PizzaHut' }).click();
     await page.getByRole('menuitem', { name: 'Edit place…' }).click();
+    await expect(dialog.getByLabel('Name', { exact: true })).toHaveValue('PizzaHut');
     await dialog.getByLabel('Name', { exact: true }).fill('Pizza Hut');
     await dialog.getByLabel('Google Maps link (optional)').fill('https://maps.app.goo.gl/example');
     await dialog.getByRole('button', { name: 'Save' }).click();
@@ -222,6 +223,7 @@ test.describe.serial('meal plan', () => {
     await expect(card.getByRole('listitem').first()).toContainText('飲茶');
     await expect(card.getByText('必勝客')).toBeVisible();
     await card.getByRole('button', { name: 'Edit 必勝客' }).click();
+    await expect(dialog.getByLabel('Name', { exact: true })).toHaveValue('必勝客');
     await dialog.getByLabel('Name', { exact: true }).fill('pizza hut');
     await expect(dialog.getByText('“Pizza Hut” is already on the list.')).toBeVisible();
     await shot(page, 'places-merge');

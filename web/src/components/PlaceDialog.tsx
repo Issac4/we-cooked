@@ -21,14 +21,22 @@ export function PlaceDialog({ open, placeId, onClose }: { open: boolean; placeId
   const [mergeInto, setMergeInto] = useState('');
   const editing = !!placeId;
 
+  // Fill the form during render, not in an effect, so the box never shows empty for a moment and a
+  // quick typist's first letters are never overwritten by the place's current name.
+  const formFor = open && (!editing || place) ? `${placeId ?? 'new'}` : null;
+  const [filledFor, setFilledFor] = useState<string | null>(null);
+  if (formFor !== filledFor) {
+    setFilledFor(formFor);
+    if (formFor !== null) {
+      setName(place?.name ?? '');
+      setMapsUrl(place?.mapsUrl ?? '');
+      setMergeInto('');
+    }
+  }
   useEffect(() => {
-    if (!open) return;
-    setName(place?.name ?? '');
-    setMapsUrl(place?.mapsUrl ?? '');
-    setMergeInto('');
-    [save, create, merge, remove].forEach((m) => m.reset());
+    if (formFor !== null) [save, create, merge, remove].forEach((m) => m.reset());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, placeId, !!place]);
+  }, [formFor]);
 
   if (!open || (editing && !place)) return null;
   const others = (places.data ?? []).filter((p) => p.id !== placeId);
