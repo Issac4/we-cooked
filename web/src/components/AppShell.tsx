@@ -1,8 +1,10 @@
-import { NavLink, Outlet, Link } from 'react-router';
-import { BookOpen, CalendarDays, House, LayoutGrid, Plus, Trash2, UserRound } from 'lucide-react';
+import { useState } from 'react';
+import { NavLink, Outlet, Link, useLocation } from 'react-router';
+import { BookOpen, CalendarDays, House, LayoutGrid, PanelLeftClose, PanelLeftOpen, Plus, SlidersHorizontal, Trash2, UserRound } from 'lucide-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import { ME_KEY, useMe } from '../lib/session';
+import { useRecipeFilters } from '../lib/recipes';
 import { Logo, formatDate } from './ui';
 import { SidebarFilters } from './Filters';
 import { SidebarCollections } from './SidebarCollections';
@@ -13,15 +15,115 @@ const navItem = ({ isActive }: { isActive: boolean }) =>
     isActive ? 'bg-accent-soft font-semibold text-accent-ink' : 'text-ink-2 hover:bg-line/60'
   }`;
 
+const iconItem = ({ isActive }: { isActive: boolean }) =>
+  `flex size-11 items-center justify-center rounded-[10px] no-underline ${isActive ? 'bg-accent-soft text-accent-ink' : 'text-ink-2 hover:bg-line/60'}`;
+
+const COLLAPSED_KEY = 'wc-sidebar-collapsed';
+
+/** Collapsed or not, remembered by this browser. */
+function useCollapsed() {
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem(COLLAPSED_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const set = (next: boolean) => {
+    setCollapsed(next);
+    try {
+      if (next) localStorage.setItem(COLLAPSED_KEY, '1');
+      else localStorage.removeItem(COLLAPSED_KEY);
+    } catch {
+      // Private mode: it still works until the page is reloaded.
+    }
+  };
+  return [collapsed, set] as const;
+}
+
+const toggleButton = 'flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-[9px] text-muted hover:bg-line/60 hover:text-ink';
+
+/** Desktop: just the icons, so pages like the meal plan get the full width. */
+function SidebarRail({ onExpand }: { onExpand: () => void }) {
+  const { me } = useMe();
+  const onRecipes = useLocation().pathname === '/';
+  const { tags } = useRecipeFilters();
+  return (
+    <aside aria-label="Sidebar" className="hidden w-[68px] shrink-0 flex-col items-center gap-5 overflow-y-auto border-r border-line bg-sidebar py-6 md:sticky md:top-0 md:flex md:h-screen">
+      <Link to="/" aria-label="We Cooked" title="We Cooked" className="no-underline">
+        <Logo />
+      </Link>
+      <button type="button" onClick={onExpand} aria-label="Expand sidebar" title="Expand sidebar" className={toggleButton}>
+        <PanelLeftOpen size={18} aria-hidden="true" />
+      </button>
+      <nav aria-label="Main" className="flex flex-col items-center gap-1">
+        <NavLink to="/" end aria-label="Recipes" title="Recipes" className={iconItem}>
+          <BookOpen size={19} aria-hidden="true" />
+        </NavLink>
+        {me && (
+          <>
+            <NavLink to="/plan" aria-label="Meal plan" title="Meal plan" className={iconItem}>
+              <CalendarDays size={19} aria-hidden="true" />
+            </NavLink>
+            <NavLink to="/settings" aria-label="Household settings" title="Household settings" className={iconItem}>
+              <House size={19} aria-hidden="true" />
+            </NavLink>
+          </>
+        )}
+        <NavLink to="/collections" aria-label="Collections" title="Collections" className={iconItem}>
+          <LayoutGrid size={19} aria-hidden="true" />
+        </NavLink>
+      </nav>
+      {onRecipes && (
+        // Filters live in the full sidebar; this opens it.
+        <button
+          type="button"
+          onClick={onExpand}
+          aria-label={tags.length ? `Filters, ${tags.length} on` : 'Filters'}
+          title="Filters"
+          className="relative flex size-11 cursor-pointer items-center justify-center rounded-[10px] text-ink-2 hover:bg-line/60"
+        >
+          <SlidersHorizontal size={18} aria-hidden="true" />
+          {tags.length > 0 && (
+            <span className="absolute top-1 right-1 flex size-4 items-center justify-center rounded-full bg-accent text-[10px] font-bold text-on-accent">{tags.length}</span>
+          )}
+        </button>
+      )}
+      <div className="mt-auto flex flex-col items-center gap-2 border-t border-line pt-4">
+        {me ? (
+          <>
+            <NavLink to="/trash" aria-label="Trash" title="Trash" className={iconItem}>
+              <Trash2 size={17} aria-hidden="true" />
+            </NavLink>
+            <NavLink to="/me" aria-label={`${me.username} · Me`} title={`${me.username} · Me, settings and API keys`} className="rounded-full no-underline">
+              <Avatar name={me.username} />
+            </NavLink>
+          </>
+        ) : (
+          <NavLink to="/login" aria-label="Sign in" title="Sign in" className={iconItem}>
+            <UserRound size={19} aria-hidden="true" />
+          </NavLink>
+        )}
+      </div>
+    </aside>
+  );
+}
+
 function Sidebar() {
   const { me } = useMe();
+  const [collapsed, setCollapsed] = useCollapsed();
+  if (collapsed) return <SidebarRail onExpand={() => setCollapsed(false)} />;
   return (
-    <aside className="hidden w-[260px] shrink-0 flex-col gap-7 overflow-y-auto border-r border-line bg-sidebar px-5 py-6 md:sticky md:top-0 md:flex md:h-screen">
-      <Link to="/" className="flex items-center gap-2.5 text-ink no-underline">
-        <Logo />
-        <span className="text-lg font-bold tracking-tight">We Cooked</span>
-      </Link>
-
+    <aside aria-label="Sidebar" className="hidden w-[260px] shrink-0 flex-col gap-7 overflow-y-auto border-r border-line bg-sidebar px-5 py-6 md:sticky md:top-0 md:flex md:h-screen">
+      <div className="flex items-center justify-between gap-2">
+        <Link to="/" className="flex items-center gap-2.5 text-ink no-underline">
+          <Logo />
+          <span className="text-lg font-bold tracking-tight">We Cooked</span>
+        </Link>
+        <button type="button" onClick={() => setCollapsed(true)} aria-label="Collapse sidebar" title="Collapse sidebar" className={`${toggleButton} -mr-2`}>
+          <PanelLeftClose size={18} aria-hidden="true" />
+        </button>
+      </div>
       <nav aria-label="Main" className="flex flex-col gap-0.5">
         <NavLink to="/" end className={navItem}>
           <BookOpen size={18} aria-hidden="true" /> Recipes
