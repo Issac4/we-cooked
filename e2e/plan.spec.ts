@@ -97,6 +97,27 @@ test.describe.serial('meal plan', () => {
     await expect(entry(page, 'Leftovers')).toHaveCount(2);
   });
 
+  test('a planned week opens to read; Edit week shows the add buttons and menus, events stay editable', async () => {
+    await page.goto('/plan');
+    await expect(entry(page, 'Leftovers')).toHaveCount(2);
+    await expect(page.getByRole('button', { name: /^Add to / })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Options for Leftovers' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Add row' })).toHaveCount(0);
+    await expect(page.locator('[aria-label^="Options for row "]')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Add event' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Weekend trip/ })).toBeVisible();
+    await expect(entry(page, 'Braised Pork Belly').first().getByRole('link')).toHaveAttribute('href', `/recipes/${recipeId}`);
+    await shot(page, 'plan-view-mode');
+
+    await page.getByRole('button', { name: 'Edit week' }).click();
+    await expect(cellAdd(page, 'Lunch', 'Tuesday 17 Nov')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add row' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Options for Leftovers' })).toHaveCount(2);
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect(cellAdd(page, 'Lunch', 'Tuesday 17 Nov')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Edit week' }).click();
+  });
+
   test('repeat an entry into next week, then copy a whole week', async () => {
     await page.getByRole('button', { name: 'Options for Leftovers' }).first().click();
     await page.getByRole('menuitem', { name: 'Repeat on other days…' }).click();
@@ -177,6 +198,7 @@ test.describe.serial('meal plan', () => {
     // Rename it with a map link from the plan: the chip follows.
     await page.getByRole('button', { name: 'Options for PizzaHut' }).click();
     await page.getByRole('menuitem', { name: 'Edit place…' }).click();
+    await expect(dialog.getByLabel('Name', { exact: true })).toHaveValue('PizzaHut');
     await dialog.getByLabel('Name', { exact: true }).fill('Pizza Hut');
     await dialog.getByLabel('Google Maps link (optional)').fill('https://maps.app.goo.gl/example');
     await dialog.getByRole('button', { name: 'Save' }).click();
@@ -201,6 +223,7 @@ test.describe.serial('meal plan', () => {
     await expect(card.getByRole('listitem').first()).toContainText('飲茶');
     await expect(card.getByText('必勝客')).toBeVisible();
     await card.getByRole('button', { name: 'Edit 必勝客' }).click();
+    await expect(dialog.getByLabel('Name', { exact: true })).toHaveValue('必勝客');
     await dialog.getByLabel('Name', { exact: true }).fill('pizza hut');
     await expect(dialog.getByText('“Pizza Hut” is already on the list.')).toBeVisible();
     await shot(page, 'places-merge');
@@ -211,6 +234,7 @@ test.describe.serial('meal plan', () => {
 
     await page.goto('/plan?week=2026-12-14');
     await expect(entry(page, 'Pizza Hut')).toHaveCount(2);
+    await page.getByRole('button', { name: 'Edit week' }).click();
 
     // Back to cooking at home.
     await page.getByRole('button', { name: 'Options for Pizza Hut' }).first().click();
@@ -268,6 +292,7 @@ test.describe.serial('meal plan', () => {
     await phone.clock.setFixedTime(NOW);
     await phone.goto('/plan');
     await expect(phone.getByRole('heading', { name: /Today · Tue 17 Nov/ })).toBeVisible();
+    await phone.getByRole('button', { name: 'Edit week' }).click();
     await phone.getByRole('button', { name: 'Add to Breakfast, Wednesday 18 Nov' }).click();
     await phone.getByLabel('Type a dish, or search your recipes').fill('Oatmeal');
     await phone.getByLabel('Type a dish, or search your recipes').press('Enter');

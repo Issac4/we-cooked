@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { DndContext, MeasuringStrategy, MouseSensor, pointerWithin, rectIntersection, type CollisionDetection, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core';
 import { toast } from 'sonner';
-import { BookOpen, CalendarClock, ChevronLeft, ChevronRight, Plane, Plus, Store } from 'lucide-react';
+import { BookOpen, CalendarClock, Check, ChevronLeft, ChevronRight, Pencil, Plane, Plus, Store } from 'lucide-react';
 import { addDays, eventTimeLabel, startOfWeek, type PlanEntry, type PlanEvent, type PlanRow, type PlanView } from '@wecooked/shared';
 import { formError } from '../../lib/api';
 import { dayInfo, planApi, rangeLabel, todayIso, usePlan, usePlanMutation, useSettings, weekDays, type DayInfo } from '../../lib/plan';
@@ -34,6 +34,8 @@ const collision: CollisionDetection = (args) => {
 const AWAY_BG = 'bg-[repeating-linear-gradient(135deg,var(--wc-sidebar)_0_8px,var(--wc-line)_8px_16px)]';
 
 interface Actions {
+  /** Edit mode: add buttons, meal menus, meal dragging and row tools. Events can be changed in either mode. */
+  editing: boolean;
   add: (t: AddTarget) => void;
   repeat: (e: PlanEntry) => void;
   move: (e: PlanEntry) => void;
@@ -43,7 +45,7 @@ interface Actions {
 }
 
 function EntryChip({ entry, actions, draggable = false }: { entry: PlanEntry; actions: Actions; draggable?: boolean }) {
-  const drag = useDraggable({ id: `entry:${entry.id}`, data: { entry }, disabled: !draggable });
+  const drag = useDraggable({ id: `entry:${entry.id}`, data: { entry }, disabled: !draggable || !actions.editing });
   const style = drag.transform ? { transform: `translate(${drag.transform.x}px, ${drag.transform.y}px)`, zIndex: 40, position: 'relative' as const } : undefined;
   const look = entry.recipeId ? 'bg-accent-soft text-accent-ink' : entry.eatingOut ? 'bg-warn-soft text-warn-ink' : 'bg-sidebar text-ink-2';
   return (
@@ -66,19 +68,21 @@ function EntryChip({ entry, actions, draggable = false }: { entry: PlanEntry; ac
       ) : (
         <span className={`min-w-0 flex-1 rounded-lg px-2 py-1.5 text-[13px] leading-[17px] break-words ${look}`}>{entry.label}</span>
       )}
-      <Menu
-        label={`Options for ${entry.label}`}
-        align="right"
-        items={[
-          { label: 'Repeat on other days…', onSelect: () => actions.repeat(entry) },
-          { label: 'Move or copy…', onSelect: () => actions.move(entry) },
-          ...(entry.placeId ? [{ label: 'Edit place…', onSelect: () => actions.editPlace(entry) }] : []),
-          ...(entry.recipeId
-            ? []
-            : [{ label: entry.eatingOut ? 'Mark as cooked at home' : 'Mark as eating out', onSelect: () => actions.markEatingOut(entry, !entry.eatingOut) }]),
-          { label: 'Remove', danger: true, onSelect: () => actions.remove(entry) },
-        ]}
-      />
+      {actions.editing && (
+        <Menu
+          label={`Options for ${entry.label}`}
+          align="right"
+          items={[
+            { label: 'Repeat on other days…', onSelect: () => actions.repeat(entry) },
+            { label: 'Move or copy…', onSelect: () => actions.move(entry) },
+            ...(entry.placeId ? [{ label: 'Edit place…', onSelect: () => actions.editPlace(entry) }] : []),
+            ...(entry.recipeId
+              ? []
+              : [{ label: entry.eatingOut ? 'Mark as cooked at home' : 'Mark as eating out', onSelect: () => actions.markEatingOut(entry, !entry.eatingOut) }]),
+            { label: 'Remove', danger: true, onSelect: () => actions.remove(entry) },
+          ]}
+        />
+      )}
     </div>
   );
 }
@@ -87,32 +91,36 @@ function Cell({ day, row, entries, away, today, red, actions }: { day: DayInfo; 
   const drop = useDroppable({ id: `cell:${day.iso}:${row.id}`, data: { date: day.iso, rowId: row.id } });
   const bg = away ? AWAY_BG : drop.isOver ? 'bg-accent-soft/60' : today ? 'bg-accent-soft/25' : red ? 'bg-holiday/[0.03]' : '';
   return (
-    <div ref={drop.setNodeRef} className={`flex min-h-[104px] flex-col gap-1.5 border-r border-line p-2 last:border-r-0 ${bg}`}>
+    <div ref={drop.setNodeRef} className={`flex ${actions.editing ? 'min-h-[104px]' : 'min-h-[64px]'} flex-col gap-1.5 border-r border-line p-2 last:border-r-0 ${bg}`}>
       {entries.map((e) => (
         <EntryChip key={e.id} entry={e} actions={actions} draggable />
       ))}
       {away ? (
         <div className="mt-auto flex flex-col items-start">
           <span className="text-xs font-semibold text-muted">Away</span>
-          <button type="button" onClick={() => actions.add({ date: day.iso, row })} className="cursor-pointer py-0.5 text-xs text-muted underline">
-            Add anyway
-          </button>
+          {actions.editing && (
+            <button type="button" onClick={() => actions.add({ date: day.iso, row })} className="cursor-pointer py-0.5 text-xs text-muted underline">
+              Add anyway
+            </button>
+          )}
         </div>
       ) : (
-        <button
-          type="button"
-          aria-label={`Add to ${row.name} on ${day.long} ${day.day} ${day.month}`}
-          onClick={() => actions.add({ date: day.iso, row })}
-          className="mt-auto flex h-7 cursor-pointer items-center justify-center rounded-lg border border-dashed border-line-strong text-muted hover:border-muted hover:text-ink"
-        >
-          <Plus size={14} aria-hidden="true" />
-        </button>
+        actions.editing && (
+          <button
+            type="button"
+            aria-label={`Add to ${row.name} on ${day.long} ${day.day} ${day.month}`}
+            onClick={() => actions.add({ date: day.iso, row })}
+            className="mt-auto flex h-7 cursor-pointer items-center justify-center rounded-lg border border-dashed border-line-strong text-muted hover:border-muted hover:text-ink"
+          >
+            <Plus size={14} aria-hidden="true" />
+          </button>
+        )
       )}
     </div>
   );
 }
 
-function RowLabel({ row, index, rows }: { row: PlanRow; index: number; rows: PlanRow[] }) {
+function RowLabel({ row, index, rows, editing }: { row: PlanRow; index: number; rows: PlanRow[]; editing: boolean }) {
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(row.name);
   const rename = usePlanMutation(planApi.renameRow);
@@ -137,20 +145,22 @@ function RowLabel({ row, index, rows }: { row: PlanRow; index: number; rows: Pla
       ) : (
         <div className="flex items-start justify-between gap-1">
           <span className="pt-1 pl-1 leading-[18px] font-semibold">{row.name}</span>
-          <Menu
-            label={`Options for row ${row.name}`}
-            items={[
-              { label: 'Rename', onSelect: () => (setName(row.name), setRenaming(true)) },
-              { label: 'Move up', disabled: index === 0, onSelect: () => swap(-1) },
-              { label: 'Move down', disabled: index === rows.length - 1, onSelect: () => swap(1) },
-              {
-                label: 'Delete row',
-                danger: true,
-                disabled: rows.length <= 1,
-                onSelect: () => window.confirm(`Delete the “${row.name}” row and everything planned in it?`) && remove.mutate(row.id),
-              },
-            ]}
-          />
+          {editing && (
+            <Menu
+              label={`Options for row ${row.name}`}
+              items={[
+                { label: 'Rename', onSelect: () => (setName(row.name), setRenaming(true)) },
+                { label: 'Move up', disabled: index === 0, onSelect: () => swap(-1) },
+                { label: 'Move down', disabled: index === rows.length - 1, onSelect: () => swap(1) },
+                {
+                  label: 'Delete row',
+                  danger: true,
+                  disabled: rows.length <= 1,
+                  onSelect: () => window.confirm(`Delete the “${row.name}” row and everything planned in it?`) && remove.mutate(row.id),
+                },
+              ]}
+            />
+          )}
         </div>
       )}
       {(order.error || remove.error || rename.error) && <span className="text-xs text-danger">{formError(order.error ?? remove.error ?? rename.error)}</span>}
@@ -349,7 +359,7 @@ function WeekGrid({ view, days, actions, onEditEvent, onAddEvent }: { view: Plan
           {view.rows.map((row, ri) => (
             <Fragment key={row.id}>
             <div className="grid grid-cols-[116px_repeat(7,minmax(126px,1fr))] border-b border-line">
-              <RowLabel row={row} index={ri} rows={view.rows} />
+              <RowLabel row={row} index={ri} rows={view.rows} editing={actions.editing} />
               {days.map((d) => (
                 <Cell
                   key={d.iso}
@@ -366,9 +376,11 @@ function WeekGrid({ view, days, actions, onEditEvent, onAddEvent }: { view: Plan
             <GapBand days={days} afterRowId={row.id} events={inGap(row.id)} onEdit={onEditEvent} dragging={draggingEvent} />
             </Fragment>
           ))}
-          <div className="px-3 py-2.5">
-            <AddRow />
-          </div>
+          {actions.editing && (
+            <div className="px-3 py-2.5">
+              <AddRow />
+            </div>
+          )}
         </div>
       </div>
       {(move.isError || moveEvent.isError) && <Alert>{formError(move.error ?? moveEvent.error)}</Alert>}
@@ -436,14 +448,18 @@ function DayList({ view, days, actions, onEditEvent }: { view: PlanView; days: D
                     .map((e) => (
                       <EntryChip key={e.id} entry={e} actions={actions} />
                     ))}
-                  <button
-                    type="button"
-                    aria-label={`Add to ${row.name}, ${d.long} ${d.day} ${d.month}`}
-                    onClick={() => actions.add({ date: d.iso, row })}
-                    className="flex size-8 cursor-pointer items-center justify-center rounded-lg border border-dashed border-line-strong text-muted"
-                  >
-                    <Plus size={14} aria-hidden="true" />
-                  </button>
+                  {actions.editing ? (
+                    <button
+                      type="button"
+                      aria-label={`Add to ${row.name}, ${d.long} ${d.day} ${d.month}`}
+                      onClick={() => actions.add({ date: d.iso, row })}
+                      className="flex size-8 cursor-pointer items-center justify-center rounded-lg border border-dashed border-line-strong text-muted"
+                    >
+                      <Plus size={14} aria-hidden="true" />
+                    </button>
+                  ) : (
+                    !view.entries.some((e) => e.date === d.iso && e.rowId === row.id) && <span className="pt-1.5 text-[13px] text-muted">–</span>
+                  )}
                 </div>
               </div>
               {gap(row.id)}
@@ -452,7 +468,7 @@ function DayList({ view, days, actions, onEditEvent }: { view: PlanView; days: D
           </section>
         );
       })}
-      <AddRow />
+      {actions.editing && <AddRow />}
     </div>
   );
 }
@@ -474,8 +490,16 @@ function Planner() {
   const remove = usePlanMutation(planApi.removeEntry);
   const mark = usePlanMutation(planApi.markEatingOut);
   const copyWeek = usePlanMutation(planApi.copyWeek);
+  // A planned week opens to read; an empty one opens ready to plan. Decided once per week, so adding
+  // the first meal doesn't flip it back to reading.
+  const [mode, setMode] = useState<{ week: string; editing: boolean } | null>(null);
+  if (start && plan.data && !plan.isPlaceholderData && mode?.week !== start) {
+    setMode({ week: start, editing: plan.data.entries.length === 0 });
+  }
+  const editing = mode?.week === start ? mode.editing : false;
 
   const actions: Actions = {
+    editing,
     add: setAdding,
     repeat: setRepeating,
     move: setMoving,
@@ -524,7 +548,7 @@ function Planner() {
           <Button variant="secondary" onClick={() => setEventDialog({ open: true })}>
             Add event
           </Button>
-          {view.entries.length === 0 && (
+          {editing && view.entries.length === 0 && (
             <Button
               variant="secondary"
               busy={copyWeek.isPending}
@@ -538,6 +562,15 @@ function Planner() {
               Copy last week
             </Button>
           )}
+          {editing ? (
+            <Button onClick={() => setMode({ week: start, editing: false })}>
+              <Check size={16} aria-hidden="true" /> Done
+            </Button>
+          ) : (
+            <Button variant="secondary" onClick={() => setMode({ week: start, editing: true })}>
+              <Pencil size={15} aria-hidden="true" /> Edit week
+            </Button>
+          )}
         </div>
       </header>
 
@@ -548,9 +581,15 @@ function Planner() {
       )}
       {remove.isError && <Alert>{formError(remove.error)}</Alert>}
 
-      <p className="hidden text-[13px] text-muted md:block">
-        Green = linked recipe, amber with a shop = eating out or takeaway (manage places in Household settings → Places we eat out), beige = plain text. Drag an entry to move it; hold Alt while dragging to copy. Use an entry’s ⋯ menu to repeat it on other days. Between-meals events can be dragged to any gap between rows.
-      </p>
+      {editing ? (
+        <p className="hidden text-[13px] text-muted md:block">
+          Green = linked recipe, amber with a shop = eating out or takeaway (manage places in Household settings → Places we eat out), beige = plain text. Drag an entry to move it; hold Alt while dragging to copy. Use an entry’s ⋯ menu to repeat it on other days. Between-meals events can be dragged to any gap between rows. Press Done when the week is planned.
+        </p>
+      ) : (
+        <p className="hidden text-[13px] text-muted md:block">
+          Green = linked recipe, amber = eating out or takeaway, beige = plain text. Press Edit week to add or change meals; events can be added, moved and changed at any time.
+        </p>
+      )}
 
       <AddEntryDialog target={adding} onClose={() => setAdding(null)} week={days} awayDates={awayDates} redDates={redDates} />
       <RepeatDialog entry={repeating} onClose={() => setRepeating(null)} weekStart={weekStart} rows={view.rows} />
