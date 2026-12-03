@@ -6,6 +6,7 @@ import { Comment } from '@wecooked/shared';
 import { api, fieldError, formError } from '../lib/api';
 import { useMe } from '../lib/session';
 import { Avatar } from './AppShell';
+import { Markdown } from './Markdown';
 import { Alert, Button, formatDate } from './ui';
 import { HeartPicker, Hearts } from './Hearts';
 import { recipeKey } from '../lib/recipes';
@@ -47,7 +48,7 @@ function NoteBox({ initial = '', initialRating = null, label, submitLabel, busy,
       <label className="flex flex-col gap-1.5">
         <span className="text-[13px] font-semibold text-ink-2">{label}</span>
         <textarea
-          rows={2}
+          rows={Math.min(14, Math.max(2, body.split('\n').length + 1))}
           value={body}
           onChange={(e) => setBody(e.target.value)}
           placeholder="e.g. Used 45 g rock sugar instead of 60 g, kids liked it better"
@@ -121,7 +122,11 @@ function Note({ note, recipeId }: { note: Comment; recipeId: number }) {
             onCancel={() => setEditing(false)}
           />
         ) : (
-          note.body && <p className="whitespace-pre-line text-ink-2">{note.body}</p>
+          note.body && (
+            <div className="text-ink-2 [overflow-wrap:anywhere]">
+              <Markdown breaks>{note.body}</Markdown>
+            </div>
+          )
         )}
         {remove.isError && <Alert>{formError(remove.error)}</Alert>}
       </div>
