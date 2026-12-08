@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router';
 import { DndContext, MeasuringStrategy, MouseSensor, pointerWithin, rectIntersection, type CollisionDetection, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core';
 import { toast } from 'sonner';
 import { BookOpen, CalendarClock, Check, ChevronLeft, ChevronRight, Pencil, Plane, Plus, Store } from 'lucide-react';
-import { addDays, eventTimeLabel, startOfWeek, type PlanEntry, type PlanEvent, type PlanRow, type PlanView } from '@wecooked/shared';
+import { addDays, EVENT_COLORS, eventTimeLabel, startOfWeek, type PlanEntry, type PlanEvent, type PlanRow, type PlanView } from '@wecooked/shared';
 import { formError } from '../../lib/api';
 import { dayInfo, planApi, rangeLabel, todayIso, usePlan, usePlanMutation, useSettings, weekDays, type DayInfo } from '../../lib/plan';
 import { Menu } from '../../components/Menu';
@@ -407,6 +407,26 @@ function WeekGrid({ view, days, actions, onEditEvent, onAddEvent }: { view: Plan
   );
 }
 
+/** What the colours of this week's events mean, for the ones the household named. Hidden when there are none. */
+function ColourKey({ view }: { view: PlanView }) {
+  const used = new Set(view.events.filter((e) => !e.away).map((e) => e.color));
+  const named = EVENT_COLORS.filter((c) => used.has(c) && view.eventColorNames[c]);
+  if (named.length === 0) return null;
+  return (
+    <ul aria-label="Event colours" className="-mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px] text-ink-2">
+      {named.map((c) => (
+        <li key={c} className="flex items-center gap-1.5">
+          <span className={`size-3 rounded-full ${EVENT_LOOK[c].dot}`} aria-hidden="true" />
+          <span>
+            <span className="sr-only">{EVENT_LOOK[c].label}: </span>
+            {view.eventColorNames[c]}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** Phone: a week strip, then one card per day. */
 function DayList({ view, days, actions, onEditEvent }: { view: PlanView; days: DayInfo[]; actions: Actions; onEditEvent: (e: PlanEvent) => void }) {
   const today = todayIso();
@@ -609,6 +629,8 @@ function Planner() {
         </div>
       </header>
 
+      <ColourKey view={view} />
+
       {desktop ? (
         <WeekGrid view={view} days={days} actions={actions} onEditEvent={(e) => setEventDialog({ open: true, event: e })} onAddEvent={() => setEventDialog({ open: true })} />
       ) : (
@@ -630,7 +652,7 @@ function Planner() {
       <RepeatDialog entry={repeating} onClose={() => setRepeating(null)} weekStart={weekStart} rows={view.rows} />
       <MoveDialog entry={moving} onClose={() => setMoving(null)} rows={view.rows} />
       <PlaceDialog open={placeId !== null} placeId={placeId} onClose={() => setPlaceId(null)} />
-      <EventDialog open={eventDialog.open} event={eventDialog.event} onClose={() => setEventDialog({ open: false })} defaultFrom={isThisWeek ? todayIso() : start} rows={view.rows} />
+      <EventDialog open={eventDialog.open} event={eventDialog.event} onClose={() => setEventDialog({ open: false })} defaultFrom={isThisWeek ? todayIso() : start} rows={view.rows} colorNames={view.eventColorNames} />
     </div>
   );
 }

@@ -336,6 +336,36 @@ test.describe.serial('meal plan', () => {
     await expect(page.getByText('Nothing this week.')).toHaveCount(0);
   });
 
+  test('event colours can be named; the week shows a key and the picker shows the names', async () => {
+    await page.goto('/plan?week=2027-01-05');
+    // Nothing named yet: no key.
+    await expect(page.getByRole('list', { name: 'Event colours' })).toHaveCount(0);
+
+    await page.goto('/settings');
+    await page.getByLabel('Pink means').fill('Treats');
+    await page.getByLabel('Red means').fill('Important');
+    await shot(page, 'settings-event-colours');
+    await page.getByRole('button', { name: 'Save colour names' }).click();
+    await expect(page.getByText('Colour names saved')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Save colour names' })).toBeDisabled();
+
+    // The pink massage is this week; red is not used, so only pink is in the key.
+    await page.goto('/plan?week=2027-01-05');
+    const key = page.getByRole('list', { name: 'Event colours' });
+    await expect(key).toHaveText('Pink: Treats');
+    await shot(page, 'plan-colour-key');
+
+    // Opening the event shows its colour's meaning; named colours come first.
+    await page.getByRole('button', { name: /^Massage - Beth$/ }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('radio', { name: 'Pink · Treats' })).toHaveAttribute('aria-checked', 'true');
+    await expect(dialog.getByRole('radio').first()).toHaveAccessibleName('Red · Important');
+    await shot(page, 'event-dialog-named-colours');
+    await dialog.getByRole('radio', { name: 'Red · Important' }).click();
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(key).toHaveText('Red: Important');
+  });
+
   test('phone shows one card per day', async ({ browser }) => {
     const phone = (await newMember(browser, 'Phone cook', 'member-password-1', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).page;
     await phone.clock.setFixedTime(NOW);

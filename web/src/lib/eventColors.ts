@@ -1,4 +1,4 @@
-import type { EventColor } from '@wecooked/shared';
+import type { EventColor, EventColorNames } from '@wecooked/shared';
 
 /**
  * Background + text for each event colour, light and dark. Full class strings
@@ -20,4 +20,10 @@ export function byTime<T extends { time: string | null; id: number }>(a: T, b: T
   if (a.time && b.time) return a.time.localeCompare(b.time) || a.id - b.id;
   if (a.time || b.time) return a.time ? -1 : 1;
   return a.id - b.id;
+}
+
+/** "Red · Important" when the household named the colour, else just "Red". */
+export function colorLabel(color: EventColor, names: EventColorNames): string {
+  const name = names[color];
+  return name ? `${EVENT_LOOK[color].label} · ${name}` : EVENT_LOOK[color].label;
 }

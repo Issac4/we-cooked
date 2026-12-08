@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { addDays, EVENT_COLORS, eventTimeLabel, formatDuration, placeKey, startOfWeek, type EventColor, type EventKind, type PlanEntry, type PlanEvent, type PlanRow, type WeekStart } from '@wecooked/shared';
-import { EVENT_LOOK } from '../../lib/eventColors';
+import { addDays, EVENT_COLORS, eventTimeLabel, formatDuration, placeKey, startOfWeek, type EventColor, type EventColorNames, type EventKind, type PlanEntry, type PlanEvent, type PlanRow, type WeekStart } from '@wecooked/shared';
+import { colorLabel, EVENT_LOOK } from '../../lib/eventColors';
 import { fieldError, formError } from '../../lib/api';
 import { dayInfo, planApi, usePlanMutation, useRecent, type DayInfo } from '../../lib/plan';
 import { useAllRecipes } from '../../lib/recipes';
@@ -355,7 +355,7 @@ export function MoveDialog({ entry, onClose, rows }: { entry: PlanEntry | null; 
 const DURATIONS = [15, 30, 45, 60, 90, 120, 150, 180, 240, 300, 360];
 
 /** Create or edit an event: a whole-days banner (trip, visit) or a one-day event between meals. */
-export function EventDialog({ open, onClose, event, defaultFrom, rows }: { open: boolean; onClose: () => void; event?: PlanEvent; defaultFrom: string; rows: PlanRow[] }) {
+export function EventDialog({ open, onClose, event, defaultFrom, rows, colorNames }: { open: boolean; onClose: () => void; event?: PlanEvent; defaultFrom: string; rows: PlanRow[]; colorNames: EventColorNames }) {
   const save = usePlanMutation(planApi.saveEvent);
   const remove = usePlanMutation(planApi.removeEvent);
   const [name, setName] = useState('');
@@ -483,18 +483,38 @@ export function EventDialog({ open, onClose, event, defaultFrom, rows }: { open:
             Colour
           </span>
           <div role="radiogroup" aria-labelledby="event-color-label" className="flex flex-wrap gap-2">
-            {EVENT_COLORS.map((c) => (
-              <button
-                key={c}
-                type="button"
-                role="radio"
-                aria-checked={color === c}
-                aria-label={EVENT_LOOK[c].label}
-                title={EVENT_LOOK[c].label}
-                onClick={() => setColor(c)}
-                className={`size-8 cursor-pointer rounded-full ${EVENT_LOOK[c].dot} ${color === c ? 'ring-2 ring-ink ring-offset-2 ring-offset-surface' : ''}`}
-              />
-            ))}
+            {/* Named colours show their meaning, so everyone uses red for the same thing. */}
+            {EVENT_COLORS.map((c) =>
+              colorNames[c] ? (
+                <button
+                  key={c}
+                  type="button"
+                  role="radio"
+                  aria-checked={color === c}
+                  aria-label={colorLabel(c, colorNames)}
+                  title={colorLabel(c, colorNames)}
+                  onClick={() => setColor(c)}
+                  className={`flex h-8 cursor-pointer items-center gap-1.5 rounded-full pr-3 pl-1.5 text-[13px] font-semibold ${EVENT_LOOK[c].chip} ${color === c ? 'ring-2 ring-ink ring-offset-2 ring-offset-surface' : ''}`}
+                >
+                  <span className={`size-5 rounded-full ${EVENT_LOOK[c].dot}`} aria-hidden="true" />
+                  {colorNames[c]}
+                </button>
+              ) : null,
+            )}
+            {EVENT_COLORS.map((c) =>
+              colorNames[c] ? null : (
+                <button
+                  key={c}
+                  type="button"
+                  role="radio"
+                  aria-checked={color === c}
+                  aria-label={EVENT_LOOK[c].label}
+                  title={EVENT_LOOK[c].label}
+                  onClick={() => setColor(c)}
+                  className={`size-8 cursor-pointer rounded-full ${EVENT_LOOK[c].dot} ${color === c ? 'ring-2 ring-ink ring-offset-2 ring-offset-surface' : ''}`}
+                />
+              ),
+            )}
           </div>
           <span className={`self-start rounded-lg px-2.5 py-1 text-[12px] ${EVENT_LOOK[color].chip}`} aria-hidden="true">
             {between && eventTimeLabel({ time: time || null, durationMin }) ? <strong className="mr-1 font-semibold">{eventTimeLabel({ time: time || null, durationMin })}</strong> : null}

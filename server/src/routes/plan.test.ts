@@ -343,6 +343,19 @@ describe('household settings and holidays', () => {
     ]);
   });
 
+  it('names event colours; blank names are dropped, and the plan carries them', async () => {
+    const { member } = await setup();
+    expect((await member.get('/api/settings')).json.eventColorNames).toEqual({});
+    expect((await member.patch('/api/settings', { eventColorNames: { purple: 'Nope' } })).status).toBe(400);
+    expect((await member.patch('/api/settings', { eventColorNames: { red: 'x'.repeat(25) } })).status).toBe(400);
+    const saved = await member.patch('/api/settings', { eventColorNames: { red: '  Important ', blue: 'Kids', teal: '   ' } });
+    expect(saved.json.eventColorNames).toEqual({ red: 'Important', blue: 'Kids' });
+    // Other settings are left alone.
+    await member.patch('/api/settings', { weekStart: 'sunday' });
+    const view = (await member.get('/api/plan?from=2026-12-20&to=2026-12-26')).json;
+    expect(view.eventColorNames).toEqual({ red: 'Important', blue: 'Kids' });
+  });
+
   it('lists countries with their regions for the picker', async () => {
     const { member } = await setup();
     const options = (await member.get('/api/settings/calendars')).json;

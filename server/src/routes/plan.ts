@@ -100,6 +100,7 @@ export function planView(db: Db, from: string, to: string): PlanView {
     events: eventsBetween(db, from, to),
     holidays: holidaysBetween(s, from, to),
     weekStart: s.weekStart,
+    eventColorNames: s.eventColorNames,
   };
 }
 

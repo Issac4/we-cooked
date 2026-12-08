@@ -95,6 +95,8 @@ export function settingsRoutes() {
     const unknown = next.holidayCalendars.filter((code) => !isKnownCalendar(code));
     if (unknown.length) throw new HttpError(400, `Unknown holiday calendar: ${unknown.join(', ')}`);
     next.holidayCalendars = [...new Set(next.holidayCalendars)];
+    // A blank name means the colour has no meaning: drop it rather than store "".
+    next.eventColorNames = Object.fromEntries(Object.entries(next.eventColorNames).filter(([, name]) => name));
     saveSettings(c.var.db, next);
     return c.json(next);
   });

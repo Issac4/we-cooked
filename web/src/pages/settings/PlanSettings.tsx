@@ -2,10 +2,12 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { X } from 'lucide-react';
 import { z } from 'zod';
-import { addDays, CalendarOption, Holiday, HouseholdSettings, type WeekStart } from '@wecooked/shared';
+import { addDays, CalendarOption, EVENT_COLORS, Holiday, HouseholdSettings, type EventColorNames, type WeekStart } from '@wecooked/shared';
+import { EVENT_LOOK } from '../../lib/eventColors';
 import { api, formError } from '../../lib/api';
 import { dayInfo, planKey, settingsKey, todayIso, useSettings } from '../../lib/plan';
 import { Alert, Button, Card, TextField } from '../../components/ui';
+import { toast } from 'sonner';
 
 function useSaveSettings() {
   const qc = useQueryClient();
@@ -17,6 +19,62 @@ function useSaveSettings() {
       qc.invalidateQueries({ queryKey: ['holidays'] });
     },
   });
+}
+
+/** Give event colours a meaning ("Important", "Kids") so nobody has to guess. Blank = no meaning. */
+function EventColourNames({ saved }: { saved: EventColorNames }) {
+  const save = useSaveSettings();
+  const [names, setNames] = useState<EventColorNames>(saved);
+  // Refill when the saved names change (saved here or by someone else), before the first paint.
+  const savedKey = JSON.stringify(saved);
+  const [filledFrom, setFilledFrom] = useState(savedKey);
+  if (savedKey !== filledFrom) {
+    setFilledFrom(savedKey);
+    setNames(saved);
+  }
+  const clean = (n: EventColorNames) => JSON.stringify(Object.fromEntries(EVENT_COLORS.flatMap((c) => (n[c]?.trim() ? [[c, n[c]!.trim()]] : []))));
+  const changed = clean(names) !== clean(saved);
+  return (
+    <form
+      className="flex flex-col gap-3 border-t border-line pt-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate({ eventColorNames: JSON.parse(clean(names)) as EventColorNames }, { onSuccess: () => toast.success('Colour names saved') });
+      }}
+    >
+      <div>
+        <span className="font-semibold">Event colours</span>
+        <p className="text-[13px] text-muted">Name the colours you use for events, like red for “Important”. The names show in a key above the week and when picking a colour. Leave a colour blank if it means nothing in particular.</p>
+      </div>
+      <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+        {EVENT_COLORS.map((c) => (
+          <label key={c} className="flex items-center gap-2.5">
+            <span className={`size-6 shrink-0 rounded-full ${EVENT_LOOK[c].dot}`} aria-hidden="true" />
+            <span className="w-[72px] shrink-0 text-[13px] font-semibold text-ink-2">{EVENT_LOOK[c].label}</span>
+            <input
+              value={names[c] ?? ''}
+              onChange={(e) => setNames({ ...names, [c]: e.target.value })}
+              maxLength={24}
+              placeholder="No meaning"
+              aria-label={`${EVENT_LOOK[c].label} means`}
+              className="h-10 min-w-0 flex-1 rounded-[10px] border border-line-strong bg-surface px-3 text-ink placeholder:text-muted"
+            />
+          </label>
+        ))}
+      </div>
+      {formError(save.error) && <Alert>{formError(save.error)}</Alert>}
+      <div className="flex justify-end gap-2">
+        {changed && (
+          <Button type="button" variant="secondary" onClick={() => setNames(saved)}>
+            Cancel
+          </Button>
+        )}
+        <Button type="submit" disabled={!changed} busy={save.isPending}>
+          Save colour names
+        </Button>
+      </div>
+    </form>
+  );
 }
 
 const fmt = (iso: string) => {
@@ -72,6 +130,7 @@ export function PlanSettings() {
             ))}
           </div>
         </div>
+        <EventColourNames saved={s.eventColorNames} />
       </Card>
 
       <Card className="flex flex-col gap-3.5">
