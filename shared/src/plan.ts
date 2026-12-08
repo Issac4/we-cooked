@@ -31,6 +31,9 @@ export type PlanEntry = z.infer<typeof PlanEntry>;
 export const EVENT_COLORS = ['lavender', 'blue', 'teal', 'yellow', 'orange', 'red', 'pink', 'grey'] as const;
 export const EventColor = z.enum(EVENT_COLORS);
 export type EventColor = z.infer<typeof EventColor>;
+/** What each event colour means to the household ("Important", "Kids"); unnamed colours are left out. */
+export const EventColorNames = z.partialRecord(EventColor, z.string().trim().max(24));
+export type EventColorNames = z.infer<typeof EventColorNames>;
 
 /** "days": a banner above the week (trips, visits). "between": one day, in the gap after a meal row. */
 export const EVENT_KINDS = ['days', 'between'] as const;
@@ -70,6 +73,7 @@ export const PlanView = z.object({
   events: z.array(PlanEvent),
   holidays: z.array(Holiday),
   weekStart: WeekStart,
+  eventColorNames: EventColorNames,
 });
 export type PlanView = z.infer<typeof PlanView>;
 
@@ -225,6 +229,7 @@ export const HouseholdSettings = z.object({
   hiddenHolidays: z.array(IsoDate).max(200),
   extraHolidays: z.array(z.object({ date: IsoDate, name: z.string().trim().min(1).max(60) })).max(200),
   aiRules: z.string().max(4000),
+  eventColorNames: EventColorNames,
 });
 export type HouseholdSettings = z.infer<typeof HouseholdSettings>;
 
@@ -234,6 +239,7 @@ export const DEFAULT_SETTINGS: HouseholdSettings = {
   hiddenHolidays: [],
   extraHolidays: [],
   aiRules: '',
+  eventColorNames: {},
 };
 
 export const CalendarOption = z.object({ code: z.string(), name: z.string(), regions: z.array(z.object({ code: z.string(), name: z.string() })) });
