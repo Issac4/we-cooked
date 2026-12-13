@@ -1,7 +1,8 @@
 import { inArray } from 'drizzle-orm';
-import { formatQuantity, NEVER_SHOPPED, shoppingKey, type Ingredient, type ShoppingItem, type ShoppingList, type ShoppingTyped } from '@wecooked/shared';
+import { formatQuantity, MAX_STAPLES, NEVER_SHOPPED, shoppingKey, type Ingredient, type ShoppingItem, type ShoppingList, type ShoppingTyped } from '@wecooked/shared';
 import type { Db } from '../db/index.js';
 import { recipes } from '../db/schema.js';
+import { HttpError } from '../http.js';
 import { getSettings, saveSettings } from './settings.js';
 import { entriesBetween, eventsBetween, rowsInOrder } from './plan.js';
 
@@ -19,11 +20,12 @@ function amountOf(i: Ingredient): string {
  * counted once per meal, plus typed meals grouped by their text. Eating out and away days are skipped.
  */
 export function shoppingList(db: Db, from: string, to: string): ShoppingList {
-  const rowName = new Map(rowsInOrder(db).map((r) => [r.id, r.name]));
+  const rows = rowsInOrder(db);
+  const rowName = new Map(rows.map((r) => [r.id, r.name]));
   const away = eventsBetween(db, from, to).filter((e) => e.away);
   const isAway = (date: string) => away.some((e) => e.from <= date && date <= e.to);
   // In day order, then by row order, so "for which meals" reads Sun → Sat.
-  const rowPos = new Map(rowsInOrder(db).map((r, i) => [r.id, i]));
+  const rowPos = new Map(rows.map((r, i) => [r.id, i]));
   const entries = entriesBetween(db, from, to)
     .filter((e) => !e.eatingOut && !isAway(e.date))
     .sort((a, b) => a.date.localeCompare(b.date) || (rowPos.get(a.rowId) ?? 0) - (rowPos.get(b.rowId) ?? 0) || a.position - b.position);
@@ -82,6 +84,8 @@ export function setStaple(db: Db, name: string, staple: boolean): string[] {
     const key = shoppingKey(name);
     const others = current.staples.filter((s) => shoppingKey(s) !== key);
     const next = staple ? [...others, name.trim()] : others;
+    // Past the settings limit the whole settings record would fail to load: refuse instead.
+    if (next.length > MAX_STAPLES) throw new HttpError(400, `You can mark at most ${MAX_STAPLES} items as usually at home`);
     saveSettings(db, { ...current, staples: next });
     return next;
   });

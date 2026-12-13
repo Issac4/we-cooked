@@ -72,6 +72,14 @@ describe('shopping list', () => {
     expect((await member.get('/api/settings')).json.staples).toEqual(['Salt']);
     expect((await member.request('PUT', '/api/plan/staples', { name: 'SALT', staple: false })).json).toEqual({ staples: [] });
     expect((await member.request('PUT', '/api/plan/staples', { name: '', staple: true })).status).toBe(400);
+
+    // At the limit, a new staple is refused rather than breaking the settings; unmarking still works.
+    const full = Array.from({ length: 1000 }, (_, i) => `item ${i}`);
+    expect((await member.patch('/api/settings', { staples: full })).status).toBe(200);
+    expect((await member.request('PUT', '/api/plan/staples', { name: 'one more', staple: true })).status).toBe(400);
+    expect((await member.request('PUT', '/api/plan/staples', { name: 'item 0', staple: true })).status).toBe(200);
+    expect((await member.request('PUT', '/api/plan/staples', { name: 'item 1', staple: false })).json.staples).toHaveLength(999);
+    expect((await member.get('/api/settings')).json.weekStart).toBe('monday');
   });
 
   it('is empty for a week with nothing planned, and refuses bad ranges', async () => {

@@ -64,6 +64,13 @@ test('shopping list: counts meals, keeps staples unticked, copies ticked items',
   await expect(toBuy.getByRole('checkbox', { name: '生抽 × 2' })).toBeChecked();
   await expect(check).toHaveCount(0);
 
+  // A mistyped week in the address falls back to this week instead of breaking the page.
+  await page.goto('/plan/shopping?week=foo');
+  await expect(page.getByRole('heading', { name: 'Shopping list' })).toBeVisible();
+  await page.goto('/plan?week=2027-13-45');
+  await expect(page.getByRole('heading', { name: 'Meal plan' })).toBeVisible();
+  await page.goto(`/plan/shopping?week=${WED}`);
+
   // A week with nothing planned says so.
   await page.getByRole('button', { name: 'Next week' }).click();
   await expect(page.getByText('Nothing to shop for this week yet.')).toBeVisible();

@@ -249,6 +249,9 @@ export const ShoppingList = z.object({
 });
 export type ShoppingList = z.infer<typeof ShoppingList>;
 
+/** Most ingredients that can be marked "usually at home". */
+export const MAX_STAPLES = 1000;
+
 export const StapleInput = z.object({ name: z.string().trim().min(1).max(120), staple: z.boolean() });
 
 /** Never on a shopping list: nobody buys water. */
@@ -270,7 +273,7 @@ export const HouseholdSettings = z.object({
   aiRules: z.string().max(4000),
   eventColorNames: EventColorNames,
   /** Ingredients usually at home (生抽, 鹽): they start unticked on the shopping list. */
-  staples: z.array(z.string().trim().min(1).max(120)).max(1000),
+  staples: z.array(z.string().trim().min(1).max(120)).max(MAX_STAPLES),
 });
 export type HouseholdSettings = z.infer<typeof HouseholdSettings>;
 

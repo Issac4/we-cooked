@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { ChevronLeft, ChevronRight, Copy, Share2 } from 'lucide-react';
-import { addDays, startOfWeek, type ShoppingItem, type ShoppingTyped } from '@wecooked/shared';
+import { addDays, shoppingKey, startOfWeek, type ShoppingItem, type ShoppingTyped } from '@wecooked/shared';
 import { formError } from '../../lib/api';
-import { dayInfo, planApi, rangeLabel, settingsKey, todayIso, usePlanMutation, useSettings, useShoppingList } from '../../lib/plan';
+import { dayInfo, planApi, rangeLabel, settingsKey, usePlanMutation, useSettings, useShoppingList, weekFromUrl } from '../../lib/plan';
 import { RequireMember } from '../../components/RequireMember';
 import { Alert, Button } from '../../components/ui';
 import { useQueryClient } from '@tanstack/react-query';
@@ -44,9 +44,11 @@ function saveTicks(start: string, ticks: Record<string, boolean>) {
   }
 }
 
-async function copyText(text: string) {
+/** Copies to the clipboard; false when the browser refused. */
+async function copyText(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
+    return true;
   } catch {
     // Older browsers, or a page not served over https.
     const area = document.createElement('textarea');
@@ -55,8 +57,14 @@ async function copyText(text: string) {
     area.style.opacity = '0';
     document.body.append(area);
     area.select();
-    document.execCommand('copy');
+    let ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch {
+      ok = false;
+    }
     area.remove();
+    return ok;
   }
 }
 
@@ -91,7 +99,7 @@ function Shopping() {
   const [params, setParams] = useSearchParams();
   const settings = useSettings();
   const weekStart = settings.data?.weekStart ?? 'monday';
-  const start = settings.data ? startOfWeek(params.get('week') ?? todayIso(), weekStart) : null;
+  const start = settings.data ? startOfWeek(weekFromUrl(params.get('week')), weekStart) : null;
   const list = useShoppingList(start);
   const qc = useQueryClient();
   const staple = usePlanMutation(planApi.setStaple);
@@ -113,13 +121,17 @@ function Shopping() {
   }, []);
 
   if (!start || !list.data) {
-    return list.isError ? <Alert>{formError(list.error)}</Alert> : <p className="text-muted">Loading…</p>;
+    const error = settings.error ?? list.error;
+    return error ? <Alert>{formError(error) ?? 'Could not load the shopping list'}</Alert> : <p className="text-muted">Loading…</p>;
   }
   const data = list.data;
   const goWeek = (week: string) => setParams({ week }, { replace: true });
 
-  const itemTicked = (i: ShoppingItem) => ticks.map[`i:${i.name}`] ?? !(i.staple || i.optional);
-  const typedTicked = (t: ShoppingTyped) => ticks.map[`t:${t.name}`] ?? false;
+  // Keyed like the server groups names, so "Onion" and "onion" share a tick.
+  const itemKey = (i: ShoppingItem) => `i:${shoppingKey(i.name)}`;
+  const typedKey = (t: ShoppingTyped) => `t:${shoppingKey(t.name)}`;
+  const itemTicked = (i: ShoppingItem) => ticks.map[itemKey(i)] ?? !(i.staple || i.optional);
+  const typedTicked = (t: ShoppingTyped) => ticks.map[typedKey(t)] ?? false;
   const tick = (key: string, v: boolean) => setTicks((t) => ({ ...t, map: { ...t.map, [key]: v } }));
   const toBuy = data.items.filter((i) => !i.staple);
   const staples = data.items.filter((i) => i.staple);
@@ -127,22 +139,28 @@ function Shopping() {
   const text = lines.join('\n');
 
   /** Mark or unmark as usually at home; the notice offers Undo, which puts it back the way it was. */
-  const setStaple = (i: ShoppingItem, to: boolean, undoable = true) =>
+  const setStaple = (i: ShoppingItem, to: boolean, undoable = true, origin = start) =>
     staple.mutate(
       { name: i.name, staple: to },
       {
         onSuccess: () => {
-          // Back to the new default for this item.
+          // Back to the new default for this item, in the week it was changed from (Undo may come after switching weeks).
           setTicks((t) => {
+            if (t.week !== origin) {
+              const saved = loadTicks(origin);
+              delete saved[itemKey(i)];
+              saveTicks(origin, saved);
+              return t;
+            }
             const map = { ...t.map };
-            delete map[`i:${i.name}`];
+            delete map[itemKey(i)];
             return { ...t, map };
           });
           qc.invalidateQueries({ queryKey: settingsKey });
           if (undoable) {
             toast.success(to ? `${i.name} will start unticked from now on` : `${i.name} is back under “To buy”`, {
               duration: 8000,
-              action: { label: 'Undo', onClick: () => setStaple(i, !to, false) },
+              action: { label: 'Undo', onClick: () => setStaple(i, !to, false, origin) },
             });
           }
         },
@@ -197,7 +215,7 @@ function Shopping() {
       {toBuy.length > 0 && (
         <Section title="To buy" hint="Untick anything you already have. Ticked items are copied." count={`${toBuy.filter(itemTicked).length} of ${toBuy.length}`}>
           {toBuy.map((i) => (
-            <Row key={i.name} name={i.name} count={i.uses.length} ticked={itemTicked(i)} onTick={(v) => tick(`i:${i.name}`, v)} action={stapleButton(i)}>
+            <Row key={i.name} name={i.name} count={i.uses.length} ticked={itemTicked(i)} onTick={(v) => tick(itemKey(i), v)} action={stapleButton(i)}>
               {i.optional && <span className="ml-1.5 text-[13px] text-muted">optional</span>}
               <div className="mt-0.5 text-[13px] text-muted">{usesLine(i)}</div>
             </Row>
@@ -208,7 +226,7 @@ function Shopping() {
       {staples.length > 0 && (
         <Section title="Check you still have" hint="Things you usually have at home, used this week. Tick any that are running low to add them to the list." count={`${staples.filter(itemTicked).length} of ${staples.length} added`}>
           {staples.map((i) => (
-            <Row key={i.name} name={i.name} count={i.uses.length} ticked={itemTicked(i)} onTick={(v) => tick(`i:${i.name}`, v)} action={stapleButton(i)}>
+            <Row key={i.name} name={i.name} count={i.uses.length} ticked={itemTicked(i)} onTick={(v) => tick(itemKey(i), v)} action={stapleButton(i)}>
               <details className="mt-0.5 text-[13px] text-muted">
                 <summary className="w-max cursor-pointer">
                   Used in {i.uses.length} {i.uses.length === 1 ? 'meal' : 'meals'}
@@ -223,7 +241,7 @@ function Shopping() {
       {data.typed.length > 0 && (
         <Section title="Meals without a recipe" hint="Typed meals, grouped when repeated. Tick any you need to buy for, like 菜 or Toast, and they are copied too.">
           {data.typed.map((t) => (
-            <Row key={t.name} name={t.name} count={t.slots.length} ticked={typedTicked(t)} onTick={(v) => tick(`t:${t.name}`, v)}>
+            <Row key={t.name} name={t.name} count={t.slots.length} ticked={typedTicked(t)} onTick={(v) => tick(typedKey(t), v)}>
               <div className="mt-0.5 text-[13px] text-muted">{slotsLabel(t.slots)}</div>
             </Row>
           ))}
@@ -245,8 +263,8 @@ function Shopping() {
             className="flex-1 sm:flex-none"
             disabled={!lines.length}
             onClick={async () => {
-              await copyText(text);
-              toast.success(`Copied ${lines.length} ${lines.length === 1 ? 'item' : 'items'}. Paste them into your shopping list app.`);
+              if (await copyText(text)) toast.success(`Copied ${lines.length} ${lines.length === 1 ? 'item' : 'items'}. Paste them into your shopping list app.`);
+              else toast.error(canShare ? 'This browser would not copy. Try Share instead.' : 'This browser would not copy the list.');
             }}
           >
             <Copy size={16} aria-hidden="true" /> Copy list ({lines.length})

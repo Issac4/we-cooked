@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { BookOpen, CalendarClock, Check, ChevronLeft, ChevronRight, Pencil, Plane, Plus, ShoppingCart, Store } from 'lucide-react';
 import { addDays, EVENT_COLORS, eventTimeLabel, startOfWeek, type PlanEntry, type PlanEvent, type PlanRow, type PlanView } from '@wecooked/shared';
 import { formError } from '../../lib/api';
-import { dayInfo, planApi, rangeLabel, todayIso, usePlan, usePlanMutation, useSettings, weekDays, type DayInfo } from '../../lib/plan';
+import { dayInfo, planApi, rangeLabel, todayIso, usePlan, usePlanMutation, useSettings, weekDays, weekFromUrl, type DayInfo } from '../../lib/plan';
 import { Menu } from '../../components/Menu';
 import { byTime, EVENT_LOOK } from '../../lib/eventColors';
 import { useIsDesktop } from '../../lib/media';
@@ -516,7 +516,7 @@ function Planner() {
   const settings = useSettings();
   const [params, setParams] = useSearchParams();
   const weekStart = settings.data?.weekStart ?? 'monday';
-  const start = settings.data ? startOfWeek(params.get('week') ?? todayIso(), weekStart) : null;
+  const start = settings.data ? startOfWeek(weekFromUrl(params.get('week')), weekStart) : null;
   const plan = usePlan(start);
   const days = useMemo(() => (start ? weekDays(start) : []), [start]);
   const desktop = useIsDesktop();

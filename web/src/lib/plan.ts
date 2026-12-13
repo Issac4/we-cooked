@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   addDays,
   HouseholdSettings,
+  IsoDate,
   PlanView,
   RecentItem,
   ShoppingList,
@@ -22,6 +23,11 @@ export const settingsKey = ['settings'] as const;
 export function todayIso(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** The ?week= date if it is a real date, else today (a typo in the address must not break the page). */
+export function weekFromUrl(value: string | null): string {
+  return IsoDate.safeParse(value).success ? value! : todayIso();
 }
 
 const SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
