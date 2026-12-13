@@ -2,10 +2,10 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { DndContext, MeasuringStrategy, MouseSensor, pointerWithin, rectIntersection, type CollisionDetection, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core';
 import { toast } from 'sonner';
-import { BookOpen, CalendarClock, Check, ChevronLeft, ChevronRight, Pencil, Plane, Plus, Store } from 'lucide-react';
+import { BookOpen, CalendarClock, Check, ChevronLeft, ChevronRight, Pencil, Plane, Plus, ShoppingCart, Store } from 'lucide-react';
 import { addDays, EVENT_COLORS, eventTimeLabel, startOfWeek, type PlanEntry, type PlanEvent, type PlanRow, type PlanView } from '@wecooked/shared';
 import { formError } from '../../lib/api';
-import { dayInfo, planApi, rangeLabel, todayIso, usePlan, usePlanMutation, useSettings, weekDays, type DayInfo } from '../../lib/plan';
+import { dayInfo, planApi, rangeLabel, todayIso, usePlan, usePlanMutation, useSettings, weekDays, weekFromUrl, type DayInfo } from '../../lib/plan';
 import { Menu } from '../../components/Menu';
 import { byTime, EVENT_LOOK } from '../../lib/eventColors';
 import { useIsDesktop } from '../../lib/media';
@@ -516,7 +516,7 @@ function Planner() {
   const settings = useSettings();
   const [params, setParams] = useSearchParams();
   const weekStart = settings.data?.weekStart ?? 'monday';
-  const start = settings.data ? startOfWeek(params.get('week') ?? todayIso(), weekStart) : null;
+  const start = settings.data ? startOfWeek(weekFromUrl(params.get('week')), weekStart) : null;
   const plan = usePlan(start);
   const days = useMemo(() => (start ? weekDays(start) : []), [start]);
   const desktop = useIsDesktop();
@@ -600,6 +600,9 @@ function Planner() {
           )}
         </div>
         <div className="flex flex-wrap gap-2.5">
+          <Link to={`/plan/shopping?week=${start}`} className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-line-strong bg-surface px-[18px] font-semibold text-ink no-underline transition hover:bg-sidebar">
+            <ShoppingCart size={16} aria-hidden="true" /> Shopping list
+          </Link>
           <Button variant="secondary" onClick={() => setEventDialog({ open: true })}>
             Add event
           </Button>

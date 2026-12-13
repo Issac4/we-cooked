@@ -13,6 +13,7 @@ import {
   RestoreEntry,
   RowInput,
   RowOrder,
+  StapleInput,
   toTime,
   type PlanEntry,
   type PlanEvent,
@@ -26,6 +27,7 @@ import type { AppEnv } from '../env.js';
 import { HttpError, humanOnly, parseBody, requireMember } from '../http.js';
 import { findOrCreatePlace, getPlace } from './places.js';
 import { getSettings, holidaysBetween } from './settings.js';
+import { setStaple, shoppingList } from './shopping.js';
 
 const MAX_RANGE_DAYS = 62;
 
@@ -81,7 +83,7 @@ const EVENT_COLUMNS = {
   color: sql<PlanEvent['color']>`${planEvents.color}`,
 };
 
-function eventsBetween(db: Db, from: string, to: string): PlanEvent[] {
+export function eventsBetween(db: Db, from: string, to: string): PlanEvent[] {
   return db
     .select(EVENT_COLUMNS)
     .from(planEvents)
@@ -90,12 +92,16 @@ function eventsBetween(db: Db, from: string, to: string): PlanEvent[] {
     .all();
 }
 
+export function rowsInOrder(db: Db) {
+  return db.select().from(planRows).orderBy(asc(planRows.position), asc(planRows.id)).all();
+}
+
 export function planView(db: Db, from: string, to: string): PlanView {
   const s = getSettings(db);
   return {
     from,
     to,
-    rows: db.select().from(planRows).orderBy(asc(planRows.position), asc(planRows.id)).all(),
+    rows: rowsInOrder(db),
     entries: entriesBetween(db, from, to),
     events: eventsBetween(db, from, to),
     holidays: holidaysBetween(s, from, to),
@@ -173,6 +179,18 @@ export function planRoutes() {
   app.get('/', (c) => {
     const { from, to } = checkRange(c.req.query('from'), c.req.query('to'));
     return c.json(planView(c.var.db, from, to));
+  });
+
+  // ---- Shopping list ----
+
+  app.get('/shopping', (c) => {
+    const { from, to } = checkRange(c.req.query('from'), c.req.query('to'));
+    return c.json(shoppingList(c.var.db, from, to));
+  });
+
+  app.put('/staples', async (c) => {
+    const { name, staple } = await parseBody(c, StapleInput);
+    return c.json({ staples: setStaple(c.var.db, name, staple) });
   });
 
   // ---- Entries ----
