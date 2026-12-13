@@ -5,6 +5,7 @@ import {
   HouseholdSettings,
   PlanView,
   RecentItem,
+  ShoppingList,
   weekday,
   type AddEntries,
   type EditEntry,
@@ -76,6 +77,16 @@ export function usePlan(start: string | null) {
   });
 }
 
+/** What to buy for one week's meals. Under the plan key so any plan change refreshes it. */
+export function useShoppingList(start: string | null) {
+  return useQuery({
+    queryKey: [...planKey, 'shopping', start],
+    queryFn: () => api.get(`/plan/shopping?from=${start}&to=${addDays(start!, 6)}`, ShoppingList),
+    enabled: !!start,
+    placeholderData: (prev) => prev,
+  });
+}
+
 export function useRecent(enabled: boolean) {
   return useQuery({ queryKey: [...planKey, 'recent'], queryFn: () => api.get('/plan/recent', z.array(RecentItem)), enabled });
 }
@@ -109,5 +120,6 @@ export const planApi = {
   removeRow: (id: number) => api.del(`/plan/rows/${id}`),
   saveEvent: ({ id, ...e }: EventInput & { id?: number }) => (id ? api.patch(`/plan/events/${id}`, e) : api.post('/plan/events', e)),
   removeEvent: (id: number) => api.del(`/plan/events/${id}`),
+  setStaple: ({ name, staple }: { name: string; staple: boolean }) => api.put<{ staples: string[] }>('/plan/staples', { name, staple }),
   moveEvent: ({ id, date, afterRowId }: { id: number; date: string; afterRowId: number | null }) => api.put(`/plan/events/${id}/position`, { date, afterRowId }),
 };

@@ -1,0 +1,266 @@
+import { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
+import { toast } from 'sonner';
+import { ChevronLeft, ChevronRight, Copy, Share2 } from 'lucide-react';
+import { addDays, startOfWeek, type ShoppingItem, type ShoppingTyped } from '@wecooked/shared';
+import { formError } from '../../lib/api';
+import { dayInfo, planApi, rangeLabel, settingsKey, todayIso, usePlanMutation, useSettings, useShoppingList } from '../../lib/plan';
+import { RequireMember } from '../../components/RequireMember';
+import { Alert, Button } from '../../components/ui';
+import { useQueryClient } from '@tanstack/react-query';
+
+/** "Tue dinner" */
+const slot = (date: string, row: string) => `${dayInfo(date).dow} ${row.toLowerCase()}`;
+
+/** "Wed, Thu, Fri dinner" when one row; "Every day breakfast" for all 7; else "Mon lunch, Tue dinner". */
+function slotsLabel(slots: ShoppingTyped['slots']): string {
+  const rows = new Set(slots.map((s) => s.row));
+  if (rows.size === 1) {
+    const days = new Set(slots.map((s) => s.date));
+    const row = slots[0]!.row.toLowerCase();
+    return days.size === 7 ? `Every day ${row}` : `${[...days].map((d) => dayInfo(d).dow).join(', ')} ${row}`;
+  }
+  return slots.map((s) => slot(s.date, s.row)).join(', ');
+}
+
+const line = (name: string, n: number) => (n > 1 ? `${name} × ${n}` : name);
+
+/** Ticks are kept in this browser per week, so leaving and coming back keeps them. Old weeks are tidied away. */
+const TICKS = 'wc-shopping:';
+function loadTicks(start: string): Record<string, boolean> {
+  try {
+    return JSON.parse(localStorage.getItem(TICKS + start) ?? '{}') as Record<string, boolean>;
+  } catch {
+    return {};
+  }
+}
+function saveTicks(start: string, ticks: Record<string, boolean>) {
+  try {
+    localStorage.setItem(TICKS + start, JSON.stringify(ticks));
+    const oldest = addDays(start, -56);
+    for (const k of Object.keys(localStorage)) if (k.startsWith(TICKS) && k.slice(TICKS.length) < oldest) localStorage.removeItem(k);
+  } catch {
+    // Private mode or full storage: ticks just are not remembered.
+  }
+}
+
+async function copyText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    // Older browsers, or a page not served over https.
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.append(area);
+    area.select();
+    document.execCommand('copy');
+    area.remove();
+  }
+}
+
+function Row({ name, count, children, ticked, onTick, action }: { name: string; count: number; children?: React.ReactNode; ticked: boolean; onTick: (v: boolean) => void; action?: React.ReactNode }) {
+  return (
+    <li className="flex items-start gap-3 border-t border-line px-4 py-2.5">
+      <input type="checkbox" checked={ticked} onChange={(e) => onTick(e.target.checked)} aria-label={line(name, count)} className="mt-[3px] size-[19px] shrink-0 cursor-pointer accent-accent" />
+      <div className="min-w-0 flex-1">
+        <span className={`font-semibold ${ticked ? '' : 'text-muted line-through decoration-line-strong'}`}>{name}</span>
+        {count > 1 && <span className="ml-1.5 rounded-full bg-accent-soft px-2 py-px text-[13px] font-semibold text-accent-ink">× {count}</span>}
+        {children}
+        {action}
+      </div>
+    </li>
+  );
+}
+
+function Section({ title, hint, count, children }: { title: string; hint: string; count?: string; children: React.ReactNode }) {
+  return (
+    <section aria-label={title} className="overflow-hidden rounded-2xl border border-line bg-surface">
+      <h2 className="flex justify-between px-4 pt-3.5 pb-1 text-[13px] font-semibold tracking-[0.06em] text-muted uppercase">
+        <span>{title}</span>
+        {count && <span>{count}</span>}
+      </h2>
+      <p className="px-4 pb-2.5 text-[13px] text-muted">{hint}</p>
+      <ul>{children}</ul>
+    </section>
+  );
+}
+
+function Shopping() {
+  const [params, setParams] = useSearchParams();
+  const settings = useSettings();
+  const weekStart = settings.data?.weekStart ?? 'monday';
+  const start = settings.data ? startOfWeek(params.get('week') ?? todayIso(), weekStart) : null;
+  const list = useShoppingList(start);
+  const qc = useQueryClient();
+  const staple = usePlanMutation(planApi.setStaple);
+  const [ticks, setTicks] = useState<{ week: string | null; map: Record<string, boolean> }>({ week: null, map: {} });
+  if (start && ticks.week !== start) setTicks({ week: start, map: loadTicks(start) });
+  useEffect(() => {
+    if (ticks.week) saveTicks(ticks.week, ticks.map);
+  }, [ticks]);
+  const canShare = typeof navigator !== 'undefined' && 'share' in navigator;
+  // Notices appear above the sticky Copy bar instead of on top of it.
+  useEffect(() => {
+    const root = document.documentElement.style;
+    root.setProperty('--wc-toast-bottom', '112px');
+    root.setProperty('--wc-toast-bottom-mobile', '160px');
+    return () => {
+      root.removeProperty('--wc-toast-bottom');
+      root.removeProperty('--wc-toast-bottom-mobile');
+    };
+  }, []);
+
+  if (!start || !list.data) {
+    return list.isError ? <Alert>{formError(list.error)}</Alert> : <p className="text-muted">Loading…</p>;
+  }
+  const data = list.data;
+  const goWeek = (week: string) => setParams({ week }, { replace: true });
+
+  const itemTicked = (i: ShoppingItem) => ticks.map[`i:${i.name}`] ?? !(i.staple || i.optional);
+  const typedTicked = (t: ShoppingTyped) => ticks.map[`t:${t.name}`] ?? false;
+  const tick = (key: string, v: boolean) => setTicks((t) => ({ ...t, map: { ...t.map, [key]: v } }));
+  const toBuy = data.items.filter((i) => !i.staple);
+  const staples = data.items.filter((i) => i.staple);
+  const lines = [...data.items.filter(itemTicked).map((i) => line(i.name, i.uses.length)), ...data.typed.filter(typedTicked).map((t) => line(t.name, t.slots.length))];
+  const text = lines.join('\n');
+
+  /** Mark or unmark as usually at home; the notice offers Undo, which puts it back the way it was. */
+  const setStaple = (i: ShoppingItem, to: boolean, undoable = true) =>
+    staple.mutate(
+      { name: i.name, staple: to },
+      {
+        onSuccess: () => {
+          // Back to the new default for this item.
+          setTicks((t) => {
+            const map = { ...t.map };
+            delete map[`i:${i.name}`];
+            return { ...t, map };
+          });
+          qc.invalidateQueries({ queryKey: settingsKey });
+          if (undoable) {
+            toast.success(to ? `${i.name} will start unticked from now on` : `${i.name} is back under “To buy”`, {
+              duration: 8000,
+              action: { label: 'Undo', onClick: () => setStaple(i, !to, false) },
+            });
+          }
+        },
+        onError: (err) => toast.error(formError(err) ?? 'Could not save'),
+      },
+    );
+
+  const usesLine = (i: ShoppingItem) => i.uses.map((u) => `${slot(u.date, u.row)} ${u.title}${u.amount ? ` (${u.amount})` : ''}`).join(', ');
+  const stapleButton = (i: ShoppingItem) => (
+    <button type="button" onClick={() => setStaple(i, !i.staple)} disabled={staple.isPending} className="-ml-1.5 block cursor-pointer rounded-lg px-1.5 py-0.5 text-[12px] font-medium text-muted underline decoration-line-strong underline-offset-2 hover:bg-sidebar hover:text-ink disabled:opacity-50">
+      {i.staple ? 'Not usually at home' : 'Usually at home'}
+    </button>
+  );
+  const empty = data.items.length === 0 && data.typed.length === 0;
+
+  return (
+    <div className="mx-auto flex w-full max-w-[760px] flex-col gap-[18px]">
+      <Link to={`/plan?week=${start}`} className="flex items-center gap-1 self-start font-semibold text-muted no-underline hover:text-ink">
+        <ChevronLeft size={16} aria-hidden="true" /> Meal plan
+      </Link>
+      <header className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1.5">
+          <h1 className="text-[28px] leading-9 font-bold tracking-tight">Shopping list</h1>
+          <div className="flex items-center gap-1 self-start rounded-xl border border-line-strong bg-surface p-[3px]">
+            <button type="button" aria-label="Previous week" onClick={() => goWeek(addDays(start, -7))} className="flex size-8 cursor-pointer items-center justify-center rounded-[9px] hover:bg-sidebar">
+              <ChevronLeft size={16} />
+            </button>
+            <span className="min-w-[150px] px-2 text-center font-semibold" aria-live="polite">
+              {rangeLabel(start)}
+            </span>
+            <button type="button" aria-label="Next week" onClick={() => goWeek(addDays(start, 7))} className="flex size-8 cursor-pointer items-center justify-center rounded-[9px] hover:bg-sidebar">
+              <ChevronRight size={16} />
+            </button>
+          </div>
+          {!empty && (
+            <span className="text-muted">
+              From {data.meals} planned {data.meals === 1 ? 'meal' : 'meals'} with a recipe. Eating out and away days are left out.
+            </span>
+          )}
+        </div>
+      </header>
+
+      {empty && (
+        <div className="rounded-2xl border border-dashed border-line-strong p-6 text-center text-muted">
+          Nothing to shop for this week yet. Plan some meals with recipes, then come back.{' '}
+          <Link to={`/plan?week=${start}`} className="font-semibold text-accent">
+            Go to the meal plan
+          </Link>
+        </div>
+      )}
+
+      {toBuy.length > 0 && (
+        <Section title="To buy" hint="Untick anything you already have. Ticked items are copied." count={`${toBuy.filter(itemTicked).length} of ${toBuy.length}`}>
+          {toBuy.map((i) => (
+            <Row key={i.name} name={i.name} count={i.uses.length} ticked={itemTicked(i)} onTick={(v) => tick(`i:${i.name}`, v)} action={stapleButton(i)}>
+              {i.optional && <span className="ml-1.5 text-[13px] text-muted">optional</span>}
+              <div className="mt-0.5 text-[13px] text-muted">{usesLine(i)}</div>
+            </Row>
+          ))}
+        </Section>
+      )}
+
+      {staples.length > 0 && (
+        <Section title="Check you still have" hint="Things you usually have at home, used this week. Tick any that are running low to add them to the list." count={`${staples.filter(itemTicked).length} of ${staples.length} added`}>
+          {staples.map((i) => (
+            <Row key={i.name} name={i.name} count={i.uses.length} ticked={itemTicked(i)} onTick={(v) => tick(`i:${i.name}`, v)} action={stapleButton(i)}>
+              <details className="mt-0.5 text-[13px] text-muted">
+                <summary className="w-max cursor-pointer">
+                  Used in {i.uses.length} {i.uses.length === 1 ? 'meal' : 'meals'}
+                </summary>
+                {usesLine(i)}
+              </details>
+            </Row>
+          ))}
+        </Section>
+      )}
+
+      {data.typed.length > 0 && (
+        <Section title="Meals without a recipe" hint="Typed meals, grouped when repeated. Tick any you need to buy for, like 菜 or Toast, and they are copied too.">
+          {data.typed.map((t) => (
+            <Row key={t.name} name={t.name} count={t.slots.length} ticked={typedTicked(t)} onTick={(v) => tick(`t:${t.name}`, v)}>
+              <div className="mt-0.5 text-[13px] text-muted">{slotsLabel(t.slots)}</div>
+            </Row>
+          ))}
+        </Section>
+      )}
+
+      {!empty && (
+        // Stays at the bottom of the screen (above the phone's menu bar) while the list scrolls.
+        <div role="group" aria-label="Copy or share the list" className="sticky bottom-[84px] z-10 flex items-center gap-2 rounded-2xl border border-line bg-surface/95 p-2.5 shadow-lg backdrop-blur md:bottom-5">
+          <span className="hidden flex-1 pl-1.5 text-[13px] text-muted sm:block">
+            {lines.length ? `${lines.length} ticked ${lines.length === 1 ? 'item' : 'items'}, one per line` : 'Nothing ticked'}
+          </span>
+          {canShare && (
+            <Button variant="secondary" className="flex-1 sm:flex-none" disabled={!lines.length} onClick={() => navigator.share({ title: `Shopping list · ${rangeLabel(start)}`, text }).catch(() => {})}>
+              <Share2 size={16} aria-hidden="true" /> Share
+            </Button>
+          )}
+          <Button
+            className="flex-1 sm:flex-none"
+            disabled={!lines.length}
+            onClick={async () => {
+              await copyText(text);
+              toast.success(`Copied ${lines.length} ${lines.length === 1 ? 'item' : 'items'}. Paste them into your shopping list app.`);
+            }}
+          >
+            <Copy size={16} aria-hidden="true" /> Copy list ({lines.length})
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function ShoppingPage() {
+  return (
+    <RequireMember what="The shopping list">
+      <Shopping />
+    </RequireMember>
+  );
+}

@@ -218,6 +218,45 @@ export const RecipeHistory = z.object({
 });
 export type RecipeHistory = z.infer<typeof RecipeHistory>;
 
+// ---------- Shopping list ----------
+
+/** One planned meal that uses an ingredient. amount is "200 g", or "" when not measured. */
+export const ShoppingUse = z.object({ date: z.string(), row: z.string(), title: z.string(), amount: z.string() });
+export type ShoppingUse = z.infer<typeof ShoppingUse>;
+
+/** An ingredient needed this week, counted once per meal that uses it. */
+export const ShoppingItem = z.object({
+  name: z.string(),
+  /** Marked "usually at home": listed under "Check you still have", unticked. */
+  staple: z.boolean(),
+  /** Every recipe marks it optional ("可選", "optional"): starts unticked. */
+  optional: z.boolean(),
+  uses: z.array(ShoppingUse),
+});
+export type ShoppingItem = z.infer<typeof ShoppingItem>;
+
+/** A typed meal with no recipe ("菜", "Toast"), grouped by its text. */
+export const ShoppingTyped = z.object({ name: z.string(), slots: z.array(z.object({ date: z.string(), row: z.string() })) });
+export type ShoppingTyped = z.infer<typeof ShoppingTyped>;
+
+export const ShoppingList = z.object({
+  from: z.string(),
+  to: z.string(),
+  /** Planned meals with a recipe that were counted. */
+  meals: z.number(),
+  items: z.array(ShoppingItem),
+  typed: z.array(ShoppingTyped),
+});
+export type ShoppingList = z.infer<typeof ShoppingList>;
+
+export const StapleInput = z.object({ name: z.string().trim().min(1).max(120), staple: z.boolean() });
+
+/** Never on a shopping list: nobody buys water. */
+export const NEVER_SHOPPED = ['水', '熱水', '冷水', '清水', '開水', '凍開水', '冰水', '滾水', 'water', 'hot water', 'cold water', 'warm water', 'ice water', 'boiling water'];
+
+/** Same ingredient whatever the spacing or letter case ("Onion" = "onion "). */
+export const shoppingKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
+
 // ---------- Household settings ----------
 
 /** A holiday calendar: "CA-ON", "US", "HK". */
@@ -230,6 +269,8 @@ export const HouseholdSettings = z.object({
   extraHolidays: z.array(z.object({ date: IsoDate, name: z.string().trim().min(1).max(60) })).max(200),
   aiRules: z.string().max(4000),
   eventColorNames: EventColorNames,
+  /** Ingredients usually at home (生抽, 鹽): they start unticked on the shopping list. */
+  staples: z.array(z.string().trim().min(1).max(120)).max(1000),
 });
 export type HouseholdSettings = z.infer<typeof HouseholdSettings>;
 
@@ -240,6 +281,7 @@ export const DEFAULT_SETTINGS: HouseholdSettings = {
   extraHolidays: [],
   aiRules: '',
   eventColorNames: {},
+  staples: [],
 };
 
 export const CalendarOption = z.object({ code: z.string(), name: z.string(), regions: z.array(z.object({ code: z.string(), name: z.string() })) });

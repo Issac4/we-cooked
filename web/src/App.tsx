@@ -6,6 +6,7 @@ import { JoinPage, LoginPage, ResetPage } from './pages/AuthPages';
 import { MePage } from './pages/MePage';
 import { NotFound } from './pages/Placeholders';
 import { PlanPage } from './pages/plan/PlanPage';
+import { ShoppingPage } from './pages/plan/ShoppingPage';
 import { CollectionsPage } from './pages/CollectionsPage';
 import { RecipePage } from './pages/RecipePage';
 import { RecipesPage } from './pages/RecipesPage';
@@ -26,6 +27,7 @@ export const router = createBrowserRouter([
       { path: 'recipes/:id', element: <RecipePage /> },
       { path: 'recipes/:id/edit', element: members('Editing recipes', <EditRecipePage />) },
       { path: 'plan', element: <PlanPage /> },
+      { path: 'plan/shopping', element: <ShoppingPage /> },
       { path: 'settings', element: members('Household settings', <SettingsPage />) },
       { path: 'settings/places', element: members('Places we eat out', <PlacesPage />) },
       { path: 'trash', element: members('The Trash', <TrashPage />) },
