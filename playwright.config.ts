@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 8799;
+export const BASE_URL = `http://localhost:${PORT}`;
 export const ADMIN_PASSWORD = 'e2e-admin-password-1234';
 
 /**
@@ -14,7 +15,7 @@ export default defineConfig({
   // On CI, failures also become annotations on the GitHub run.
   reporter: process.env.CI ? [['list'], ['github']] : [['list']],
   use: {
-    baseURL: `http://localhost:${PORT}`,
+    baseURL: BASE_URL,
     trace: 'retain-on-failure',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
@@ -29,7 +30,7 @@ export default defineConfig({
       WEB_DIR: 'web/dist',
       MIGRATIONS_DIR: 'server/drizzle',
       ADMIN_PASSWORD,
-      PUBLIC_URL: `http://localhost:${PORT}`,
+      PUBLIC_URL: BASE_URL,
     },
   },
 });

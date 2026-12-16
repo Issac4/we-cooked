@@ -11,12 +11,11 @@ import {
 } from '@wecooked/shared';
 import { randomToken, safeEqual, sha256 } from '../auth/crypto.js';
 import { FailureLimiter } from '../auth/rate-limit.js';
-import { signOutAllDevices } from '../auth/sessions.js';
+import { ADMIN_COOKIE, signOutAllDevices } from '../auth/sessions.js';
 import { adminLog, invites, resetTokens, sessions, users } from '../db/schema.js';
 import type { AppEnv } from '../env.js';
 import { clientIp, HttpError, parseBody } from '../http.js';
 
-const ADMIN_COOKIE = 'wc_admin';
 const ADMIN_TTL = 30 * 60 * 1000;
 const INVITE_TTL = 7 * 24 * 60 * 60 * 1000;
 const RESET_TTL = 24 * 60 * 60 * 1000;
@@ -71,7 +70,9 @@ export function adminRoutes() {
     }
     byIp.reset(ip);
     const token = randomToken();
-    const expiresAt = Date.now() + ADMIN_TTL;
+    const now = Date.now();
+    for (const [key, expires] of adminSessions) if (expires <= now) adminSessions.delete(key);
+    const expiresAt = now + ADMIN_TTL;
     adminSessions.set(sha256(token), expiresAt);
     setCookie(c, ADMIN_COOKIE, token, {
       path: '/api/admin',

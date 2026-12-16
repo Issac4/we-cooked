@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { newMember, shot } from './helpers';
+import { newMember, shot, SAME_ORIGIN } from './helpers';
 
 test('notes: post, edit own, others cannot, guests read only', async ({ browser }) => {
   const a = (await newMember(browser, 'Ah Ma')).page;
-  const res = await a.request.post('/api/recipes', { data: { title: 'Steamed Egg', steps: [{ section: 'cooking', text: 'Steam 10 minutes.' }] } });
+  const res = await a.request.post('/api/recipes', { headers: SAME_ORIGIN, data: { title: 'Steamed Egg', steps: [{ section: 'cooking', text: 'Steam 10 minutes.' }] } });
   const { id } = await res.json();
 
   await a.goto(`/recipes/${id}`);
@@ -44,7 +44,7 @@ test('notes: post, edit own, others cannot, guests read only', async ({ browser 
 
 test('notes: bold, lists and line breaks are formatted, not shown as symbols', async ({ browser }) => {
   const a = (await newMember(browser, 'Formatter')).page;
-  const res = await a.request.post('/api/recipes', { data: { title: 'Sloppy Joe 肉醬', steps: [{ section: 'cooking', text: 'Simmer 30 minutes.' }] } });
+  const res = await a.request.post('/api/recipes', { headers: SAME_ORIGIN, data: { title: 'Sloppy Joe 肉醬', steps: [{ section: 'cooking', text: 'Simmer 30 minutes.' }] } });
   const { id } = await res.json();
   const body = [
     '整體都係好食的！',
@@ -57,7 +57,7 @@ test('notes: bold, lists and line breaks are formatted, not shown as symbols', a
     '   * **炒香番茄膏**：貼鑊底炒 2–3 分鐘。',
     '3. **收汁／隔夜**：開蓋收汁。',
   ].join('\n');
-  await a.request.post(`/api/recipes/${id}/comments`, { data: { body, rating: 4 } });
+  await a.request.post(`/api/recipes/${id}/comments`, { headers: SAME_ORIGIN, data: { body, rating: 4 } });
 
   await a.goto(`/recipes/${id}`);
   const note = a.getByRole('region', { name: /Notes from the kitchen/ }).getByRole('article').first();
@@ -72,7 +72,7 @@ test('notes: bold, lists and line breaks are formatted, not shown as symbols', a
 
 test('ratings: hearts on a note, one vote per member in the score', async ({ browser }) => {
   const a = (await newMember(browser, 'Rater A')).page;
-  const res = await a.request.post('/api/recipes', { data: { title: 'Butter Mochi Cake', steps: [{ section: 'cooking', text: 'Bake 30 minutes.' }] } });
+  const res = await a.request.post('/api/recipes', { headers: SAME_ORIGIN, data: { title: 'Butter Mochi Cake', steps: [{ section: 'cooking', text: 'Bake 30 minutes.' }] } });
   const { id } = await res.json();
 
   await a.goto(`/recipes/${id}`);

@@ -1,5 +1,8 @@
 import { expect, type Browser, type Page } from '@playwright/test';
-import { ADMIN_PASSWORD } from '../playwright.config';
+import { ADMIN_PASSWORD, BASE_URL } from '../playwright.config';
+
+/** For page.request writes: a real browser adds this by itself, and the server requires it. */
+export const SAME_ORIGIN = { origin: BASE_URL };
 
 const shots = process.env.E2E_SCREENSHOTS;
 

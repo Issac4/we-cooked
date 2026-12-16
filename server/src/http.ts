@@ -1,14 +1,17 @@
+import net from 'node:net';
 import type { Context, MiddlewareHandler } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+import { getCookie } from 'hono/cookie';
 import { getConnInfo } from '@hono/node-server/conninfo';
 import type { z } from 'zod';
 import type { ApiError } from '@wecooked/shared';
 import type { AppEnv } from './env.js';
-import { readSession } from './auth/sessions.js';
+import { ADMIN_COOKIE, readSession, SESSION_COOKIE } from './auth/sessions.js';
 import { readApiKey } from './auth/api-keys.js';
 
 export class HttpError extends Error {
   constructor(
-    readonly status: 400 | 401 | 403 | 404 | 409 | 410 | 429,
+    readonly status: 400 | 401 | 403 | 404 | 409 | 410 | 413 | 429,
     message: string,
     readonly fields?: Record<string, string>,
   ) {
@@ -41,10 +44,16 @@ export function errorResponse(c: Context, err: HttpError) {
   return c.json(body, err.status);
 }
 
-/** Best guess at the visitor's IP (Cloudflare Tunnel sets cf-connecting-ip). */
-export function clientIp(c: Context): string {
-  const forwarded = c.req.header('cf-connecting-ip') ?? c.req.header('x-forwarded-for')?.split(',')[0];
-  if (forwarded) return forwarded.trim();
+/**
+ * The visitor's IP. Behind a proxy (TRUST_PROXY) that is the address the proxy
+ * reports; otherwise those headers could be made up, so only the connection counts.
+ */
+export function clientIp(c: Context<AppEnv>): string {
+  if (c.var.config.trustProxy) {
+    // Cloudflare sets cf-connecting-ip. Other proxies add the address they saw to the end of x-forwarded-for.
+    const reported = (c.req.header('cf-connecting-ip') ?? c.req.header('x-forwarded-for')?.split(',').at(-1))?.trim();
+    if (reported && net.isIP(reported)) return reported;
+  }
   try {
     return getConnInfo(c).remote.address ?? 'unknown';
   } catch {
@@ -77,13 +86,13 @@ export const loadSession: MiddlewareHandler<AppEnv> = async (c, next) => {
 export const requireMember: MiddlewareHandler<AppEnv> = async (c, next) => {
   if (!c.var.user) throw new HttpError(401, 'Please sign in first');
   const writing = !['GET', 'HEAD', 'OPTIONS'].includes(c.req.method);
-  if (writing && c.var.apiKey?.scope === 'read') throw new HttpError(403, 'This API key is read-only');
+  if (writing && c.var.apiKey && c.var.apiKey.scope !== 'write') throw new HttpError(403, 'This API key is read-only');
   await next();
 };
 
 /**
  * Only a person in a browser, never an API key: account and key management,
- * household settings, and anything that deletes recipes or collections.
+ * household settings, and anything that deletes or removes something.
  */
 export const humanOnly: MiddlewareHandler<AppEnv> = async (c, next) => {
   if (c.var.apiKey) throw new HttpError(403, 'API keys cannot do this. Sign in on the website instead.');
@@ -92,23 +101,37 @@ export const humanOnly: MiddlewareHandler<AppEnv> = async (c, next) => {
 };
 
 /**
- * Cross-site request protection for cookie-authenticated writes: a browser
- * always sends Origin on POST/PATCH/DELETE, and it must match this site.
+ * Cross-site request protection for writes. A browser says where a write comes
+ * from, and that must be this site: PUBLIC_URL, down to http/https and the port.
+ * Without that information a request may not use a sign-in cookie. (API keys and
+ * one-time upload links are not cookies: a browser never sends them by itself.)
  */
 export const sameOrigin: MiddlewareHandler<AppEnv> = async (c, next) => {
-  const method = c.req.method;
-  if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
-    const origin = c.req.header('origin');
-    if (origin) {
-      let originHost = '';
-      try {
-        originHost = new URL(origin).host;
-      } catch {
-        /* invalid origin falls through to the check below */
-      }
-      const allowed = new Set([c.req.header('host'), new URL(c.var.config.publicUrl).host]);
-      if (!allowed.has(originHost)) throw new HttpError(403, 'Request from another site was blocked');
-    }
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(c.req.method) && !fromThisSite(c)) {
+    throw new HttpError(403, `This request did not come from ${c.var.config.publicUrl}, so it was blocked. Open We Cooked at that address and try again.`);
   }
   await next();
 };
+
+function fromThisSite(c: Context<AppEnv>): boolean {
+  const { production, publicUrl } = c.var.config;
+  const origin = c.req.header('origin');
+  if (origin) {
+    if (origin === publicUrl) return true;
+    // While developing, the web app runs on its own port in front of this server.
+    return !production && URL.canParse(origin) && new URL(origin).host === c.req.header('host');
+  }
+  const site = c.req.header('sec-fetch-site');
+  if (site) return site === 'same-origin';
+  return !getCookie(c, SESSION_COOKIE) && !getCookie(c, ADMIN_COOKIE);
+}
+
+/** Largest JSON request; photos have their own, higher limit. */
+const MAX_BODY_BYTES = 1024 * 1024;
+
+export const jsonBodyLimit = bodyLimit({
+  maxSize: MAX_BODY_BYTES,
+  onError: () => {
+    throw new HttpError(413, 'That is too much to save at once. The limit is 1 MB.');
+  },
+});

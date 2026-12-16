@@ -19,7 +19,7 @@ export function usernameKey(username: string): string {
 }
 
 export const LoginRequest = z.object({
-  username: z.string().trim().min(1, 'Enter your username'),
+  username: z.string().trim().min(1, 'Enter your username').max(200, 'That username is too long'),
   password: z.string().min(1, 'Enter your password'),
 });
 export type LoginRequest = z.infer<typeof LoginRequest>;

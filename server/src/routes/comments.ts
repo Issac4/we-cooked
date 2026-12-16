@@ -4,7 +4,7 @@ import { CommentInput, type Comment, type RatingSummary } from '@wecooked/shared
 import type { Db } from '../db/index.js';
 import { comments, recipes, users } from '../db/schema.js';
 import type { AppEnv } from '../env.js';
-import { HttpError, parseBody, requireMember } from '../http.js';
+import { HttpError, humanOnly, parseBody, requireMember } from '../http.js';
 
 export function listComments(db: Db, recipeId: number, viewerId: number | null): Comment[] {
   return db
@@ -56,13 +56,18 @@ export function ratingsFor(db: Db, recipeIds: number[]): Map<number, RatingSumma
   return out;
 }
 
-export function addComment(db: Db, recipeId: number, authorId: number, input: CommentInput): Comment {
+/** Notes follow their recipe: none on one that is missing or in Trash. */
+function requireRecipe(db: Db, id: number): void {
   const recipe = db
     .select({ id: recipes.id })
     .from(recipes)
-    .where(and(eq(recipes.id, recipeId), isNull(recipes.deletedAt)))
+    .where(and(eq(recipes.id, id), isNull(recipes.deletedAt)))
     .get();
   if (!recipe) throw new HttpError(404, 'Recipe not found');
+}
+
+export function addComment(db: Db, recipeId: number, authorId: number, input: CommentInput): Comment {
+  requireRecipe(db, recipeId);
   const { body, rating } = CommentInput.parse(input);
   const row = db.insert(comments).values({ recipeId, authorId, body, rating, createdAt: Date.now() }).returning({ id: comments.id }).get();
   return listComments(db, recipeId, authorId).find((c) => c.id === row.id)!;
@@ -79,7 +84,11 @@ function ownComment(db: Db, id: number, userId: number) {
 /** Mounted under /api/recipes/:id/comments. */
 export function recipeCommentRoutes() {
   const app = new Hono<AppEnv>();
-  app.get('/', (c) => c.json(listComments(c.var.db, Number(c.req.param('id')), c.var.user?.id ?? null)));
+  app.get('/', (c) => {
+    const recipeId = Number(c.req.param('id'));
+    requireRecipe(c.var.db, recipeId);
+    return c.json(listComments(c.var.db, recipeId, c.var.user?.id ?? null));
+  });
   app.post('/', requireMember, async (c) => {
     const input = await parseBody(c, CommentInput);
     return c.json(addComment(c.var.db, Number(c.req.param('id')), c.var.user!.id, input), 201);
@@ -99,7 +108,7 @@ export function commentRoutes() {
     return c.json(listComments(c.var.db, row.recipeId, c.var.user!.id).find((x) => x.id === row.id));
   });
 
-  app.delete('/:id{[0-9]+}', (c) => {
+  app.delete('/:id{[0-9]+}', humanOnly, (c) => {
     const row = ownComment(c.var.db, Number(c.req.param('id')), c.var.user!.id);
     c.var.db.delete(comments).where(eq(comments.id, row.id)).run();
     return c.json({ ok: true });

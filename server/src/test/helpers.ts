@@ -9,8 +9,8 @@ import { seedDefaultRows } from '../routes/plan.js';
 
 export const ADMIN_PASSWORD = 'test-admin-password-1234';
 
-/** A fresh app on an in-memory database with its own temporary photo folder. */
-export function makeTestApp() {
+/** A fresh app on an in-memory database with its own temporary photo folder. `env` overrides settings. */
+export function makeTestApp(env: Record<string, string> = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wecooked-test-'));
   const config = loadConfig({
     NODE_ENV: 'test',
@@ -19,6 +19,7 @@ export function makeTestApp() {
     MIGRATIONS_DIR: 'drizzle',
     ADMIN_PASSWORD,
     PUBLIC_URL: 'https://wecooked.test',
+    ...env,
   });
   const db = openDb(':memory:', config.migrationsDir);
   seedDefaultTags(db);

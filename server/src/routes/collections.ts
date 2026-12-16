@@ -131,7 +131,7 @@ export function collectionRoutes() {
     return c.json({ added });
   });
 
-  app.delete('/:id{[0-9]+}/recipes/:recipeId{[0-9]+}', requireMember, (c) => {
+  app.delete('/:id{[0-9]+}/recipes/:recipeId{[0-9]+}', humanOnly, (c) => {
     c.var.db
       .delete(recipeCollections)
       .where(and(eq(recipeCollections.collectionId, Number(c.req.param('id'))), eq(recipeCollections.recipeId, Number(c.req.param('recipeId')))))

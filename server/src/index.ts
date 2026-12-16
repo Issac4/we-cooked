@@ -17,6 +17,8 @@ try {
   process.exit(1);
 }
 
+for (const warning of config.warnings) console.warn(`Warning: ${warning}`);
+
 const db = openDb(path.join(config.dataDir, 'wecooked.db'), config.migrationsDir);
 seedDefaultTags(db);
 seedDefaultRows(db);
