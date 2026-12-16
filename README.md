@@ -86,6 +86,20 @@ Then ask, for example: *"Add this recipe to We Cooked: https://…"*. The server
 - What an agent adds or edits shows **Added by AI · needs review** until someone clicks **Looks good**.
 - Photos: an agent can set a recipe's cover from a public web link (e.g. a YouTube thumbnail), or upload a file from your computer through a one-time link (works once, expires in 10 minutes). Links to private or local addresses are refused.
 
+## Sending the shopping list to Sprout
+
+Sprout is the household's grocery list app. Once connected, the shopping list page has a **Send to Sprout** button. Ticked items go to a Sprout list's inbox with their quantity and one line per dish (dish and amount), and someone reviews them there before they reach a store.
+
+1. In Sprout, the list's owner opens the list menu (•••) → **Connect an app** → **Make a key**.
+2. Add both values to the server's `.env`, then run `docker compose up -d`:
+
+```bash
+SPROUT_URL=https://<your Sprout address>/api/connect/items
+SPROUT_KEY=sprout_…
+```
+
+The key stays on the server and can only add to that one inbox. Sending a week again updates it instead of adding twice: items still waiting in the inbox that are no longer ticked are withdrawn. Ticks are kept per browser, so the last person to send decides. Remove both lines to disconnect.
+
 ## Developing
 
 Requires Node 24.

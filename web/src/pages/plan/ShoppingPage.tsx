@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
-import { ChevronLeft, ChevronRight, Copy, Share2 } from 'lucide-react';
-import { addDays, shoppingKey, startOfWeek, type ShoppingItem, type ShoppingTyped } from '@wecooked/shared';
+import { ChevronLeft, ChevronRight, Copy, Send, Share2 } from 'lucide-react';
+import { addDays, shoppingKey, startOfWeek, type ShoppingItem, type ShoppingTyped, type SproutResult } from '@wecooked/shared';
 import { formError } from '../../lib/api';
-import { dayInfo, planApi, rangeLabel, settingsKey, usePlanMutation, useSettings, useShoppingList, weekFromUrl } from '../../lib/plan';
+import { dayInfo, planApi, rangeLabel, settingsKey, usePlanMutation, useSettings, useShoppingList, useSprout, weekFromUrl } from '../../lib/plan';
 import { RequireMember } from '../../components/RequireMember';
 import { Alert, Button } from '../../components/ui';
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 /** "Tue dinner" */
 const slot = (date: string, row: string) => `${dayInfo(date).dow} ${row.toLowerCase()}`;
@@ -24,6 +24,12 @@ function slotsLabel(slots: ShoppingTyped['slots']): string {
 }
 
 const line = (name: string, n: number) => (n > 1 ? `${name} × ${n}` : name);
+
+/** "Sent to Home in Sprout: 4 new, 1 updated. Review them in its inbox." */
+function sentMessage({ list, added, updated, removed }: SproutResult): string {
+  const changes = [added && `${added} new`, updated && `${updated} updated`, removed && `${removed} removed`].filter(Boolean);
+  return changes.length ? `Sent to ${list} in Sprout: ${changes.join(', ')}. Review them in its inbox.` : `${list} in Sprout already has everything on this list.`;
+}
 
 /** Ticks are kept in this browser per week, so leaving and coming back keeps them. Old weeks are tidied away. */
 const TICKS = 'wc-shopping:';
@@ -103,6 +109,8 @@ function Shopping() {
   const list = useShoppingList(start);
   const qc = useQueryClient();
   const staple = usePlanMutation(planApi.setStaple);
+  const sproutUrl = useSprout().data?.url ?? null;
+  const send = useMutation({ mutationFn: planApi.sendToSprout });
   const [ticks, setTicks] = useState<{ week: string | null; map: Record<string, boolean> }>({ week: null, map: {} });
   if (start && ticks.week !== start) setTicks({ week: start, map: loadTicks(start) });
   useEffect(() => {
@@ -113,12 +121,12 @@ function Shopping() {
   useEffect(() => {
     const root = document.documentElement.style;
     root.setProperty('--wc-toast-bottom', '112px');
-    root.setProperty('--wc-toast-bottom-mobile', '160px');
+    root.setProperty('--wc-toast-bottom-mobile', sproutUrl ? '228px' : '160px');
     return () => {
       root.removeProperty('--wc-toast-bottom');
       root.removeProperty('--wc-toast-bottom-mobile');
     };
-  }, []);
+  }, [sproutUrl]);
 
   if (!start || !list.data) {
     const error = settings.error ?? list.error;
@@ -137,6 +145,15 @@ function Shopping() {
   const staples = data.items.filter((i) => i.staple);
   const lines = [...data.items.filter(itemTicked).map((i) => line(i.name, i.uses.length)), ...data.typed.filter(typedTicked).map((t) => line(t.name, t.slots.length))];
   const text = lines.join('\n');
+
+  const sendList = () =>
+    send.mutate(
+      { from: start, items: data.items.filter(itemTicked).map((i) => i.name), typed: data.typed.filter(typedTicked).map((t) => t.name) },
+      {
+        onSuccess: (result) => toast.success(sentMessage(result), { duration: 8000, action: { label: 'Open Sprout', onClick: () => window.open(sproutUrl!, '_blank', 'noopener') } }),
+        onError: (err) => toast.error(formError(err) ?? 'Could not send the list'),
+      },
+    );
 
   /** Mark or unmark as usually at home; the notice offers Undo, which puts it back the way it was. */
   const setStaple = (i: ShoppingItem, to: boolean, undoable = true, origin = start) =>
@@ -250,7 +267,7 @@ function Shopping() {
 
       {!empty && (
         // Stays at the bottom of the screen (above the phone's menu bar) while the list scrolls.
-        <div role="group" aria-label="Copy or share the list" className="sticky bottom-[84px] z-10 flex items-center gap-2 rounded-2xl border border-line bg-surface/95 p-2.5 shadow-lg backdrop-blur md:bottom-5">
+        <div role="group" aria-label="Copy or share the list" className="sticky bottom-[84px] z-10 flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-surface/95 p-2.5 shadow-lg backdrop-blur md:bottom-5">
           <span className="hidden flex-1 pl-1.5 text-[13px] text-muted sm:block">
             {lines.length ? `${lines.length} ticked ${lines.length === 1 ? 'item' : 'items'}, one per line` : 'Nothing ticked'}
           </span>
@@ -260,6 +277,7 @@ function Shopping() {
             </Button>
           )}
           <Button
+            variant={sproutUrl ? 'secondary' : 'primary'}
             className="flex-1 sm:flex-none"
             disabled={!lines.length}
             onClick={async () => {
@@ -269,6 +287,12 @@ function Shopping() {
           >
             <Copy size={16} aria-hidden="true" /> Copy list ({lines.length})
           </Button>
+          {sproutUrl && (
+            // While the week is changing the old week is still shown: wait, so the right one is sent.
+            <Button className="w-full sm:w-auto" disabled={!lines.length || list.isPlaceholderData} busy={send.isPending} onClick={sendList}>
+              <Send size={16} aria-hidden="true" /> {send.isPending ? 'Sending…' : `Send to Sprout (${lines.length})`}
+            </Button>
+          )}
         </div>
       )}
     </div>

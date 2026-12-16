@@ -249,6 +249,22 @@ export const ShoppingList = z.object({
 });
 export type ShoppingList = z.infer<typeof ShoppingList>;
 
+/** The Sprout site when this household has connected it, else null. */
+export const SproutStatus = z.object({ url: z.string().nullable() });
+export type SproutStatus = z.infer<typeof SproutStatus>;
+
+/** Names of the ticked items for the week starting on from. */
+export const SendToSprout = z.object({
+  from: IsoDate,
+  items: z.array(z.string().max(200)).max(1000),
+  typed: z.array(z.string().max(1000)).max(1000),
+});
+export type SendToSprout = z.infer<typeof SendToSprout>;
+
+/** Sprout's answer: the list it went to and what changed in its inbox. */
+export const SproutResult = z.object({ list: z.string(), added: z.number(), updated: z.number(), unchanged: z.number(), removed: z.number() });
+export type SproutResult = z.infer<typeof SproutResult>;
+
 /** Most ingredients that can be marked "usually at home". */
 export const MAX_STAPLES = 1000;
 
