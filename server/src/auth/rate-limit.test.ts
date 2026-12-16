@@ -31,4 +31,25 @@ describe('FailureLimiter', () => {
     expect(limiter.size).toBe(3);
     expect(['a', 'b', 'c', 'd'].filter((k) => limiter.isBlocked(k))).toEqual(['a', 'c', 'd']);
   });
+
+  it('keeps a blocked key while there are others to drop', () => {
+    const limiter = new FailureLimiter(2, 1000, { now: () => 0, maxKeys: 3 });
+    limiter.fail('victim');
+    limiter.fail('victim');
+    for (let i = 0; i < 20; i++) limiter.fail(`noise-${i}`);
+    expect(limiter.isBlocked('victim')).toBe(true);
+    expect(limiter.size).toBe(3);
+  });
+
+  it('forgives only the latest failure', () => {
+    const limiter = new FailureLimiter(2, 1000, { now: () => 0 });
+    limiter.fail('a');
+    limiter.fail('a');
+    limiter.forgive('a');
+    expect(limiter.isBlocked('a')).toBe(false);
+    limiter.fail('a');
+    expect(limiter.isBlocked('a')).toBe(true);
+    limiter.forgive('unknown');
+    expect(limiter.size).toBe(1);
+  });
 });

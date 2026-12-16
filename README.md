@@ -34,7 +34,7 @@ Then open `https://<your site>/admin`, unlock it with the `ADMIN_PASSWORD` from 
 |---|---|
 | `ADMIN_PASSWORD` | Required, at least 16 characters. Unlocks `/admin`. |
 | `PUBLIC_URL` | The address people use, e.g. `https://recipes.example.com`. Goes into invite links, share previews and the MCP setup shown to members. Signing in and saving only work from this exact address. |
-| `TRUST_PROXY` | `true` when visitors come through Cloudflare Tunnel or another proxy, so wrong passwords are counted per visitor. Without it, all visitors behind the proxy count as one. Leave it out (or `false`) if people connect to the server directly. |
+| `TRUST_PROXY` | `true` when visitors come through Cloudflare Tunnel, or `x-forwarded-for` behind another proxy (nginx, Caddy, Traefik), so wrong passwords are counted per visitor. Without it, all visitors behind the proxy count as one. Leave it out (or `false`) if people connect to the server directly. |
 
 ### Updating from v1 (FastAPI + Postgres)
 

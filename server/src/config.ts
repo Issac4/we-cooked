@@ -12,8 +12,8 @@ export interface Config {
   adminPassword: string;
   /** Public address without a trailing slash. Used in links, and the only site that may send writes. */
   publicUrl: string;
-  /** Believe the visitor address reported by the proxy in front (Cloudflare Tunnel). */
-  trustProxy: boolean;
+  /** Which proxy header to believe for the visitor's address; false = none, people connect directly. */
+  trustProxy: false | 'cloudflare' | 'x-forwarded-for';
   version: string;
   /** Things worth fixing that do not stop the app from starting. */
   warnings: string[];
@@ -36,10 +36,11 @@ function readPublicUrl(value: string | undefined, port: number): string {
   return url.origin;
 }
 
-function readSwitch(name: string, value: string | undefined): boolean {
+function readTrustProxy(value: string | undefined): Config['trustProxy'] {
   if (!value || value === 'false') return false;
-  if (value === 'true') return true;
-  throw new Error(`${name} must be true or false, not "${value}"`);
+  if (value === 'true' || value === 'cloudflare') return 'cloudflare';
+  if (value === 'x-forwarded-for') return value;
+  throw new Error(`TRUST_PROXY must be true (Cloudflare), x-forwarded-for (another proxy) or false, not "${value}"`);
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -59,7 +60,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const warnings: string[] = [];
   if (production && !env.TRUST_PROXY && publicUrl.startsWith('https://')) {
     warnings.push(
-      'TRUST_PROXY is not set. Behind Cloudflare Tunnel or another proxy, set TRUST_PROXY=true; ' +
+      'TRUST_PROXY is not set. Behind Cloudflare Tunnel set TRUST_PROXY=true, behind another proxy TRUST_PROXY=x-forwarded-for; ' +
         'otherwise all visitors count as one and a few wrong passwords block everyone. Set it to false to hide this message.',
     );
   }
@@ -72,7 +73,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     migrationsDir: path.resolve(env.MIGRATIONS_DIR ?? path.join(cwd, 'drizzle')),
     adminPassword: adminPassword || 'dev-admin-password',
     publicUrl,
-    trustProxy: readSwitch('TRUST_PROXY', env.TRUST_PROXY),
+    trustProxy: readTrustProxy(env.TRUST_PROXY),
     version: env.APP_VERSION ?? 'dev',
     warnings,
   };

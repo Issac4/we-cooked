@@ -188,7 +188,7 @@ export function planRoutes() {
     return c.json(shoppingList(c.var.db, from, to));
   });
 
-  app.put('/staples', async (c) => {
+  app.put('/staples', humanOnly, async (c) => {
     const { name, staple } = await parseBody(c, StapleInput);
     return c.json({ staples: setStaple(c.var.db, name, staple) });
   });

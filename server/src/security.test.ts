@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from './app.js';
 import * as crypto from './auth/crypto.js';
 import { loadConfig } from './config.js';
+import { createPhotoDrop } from './photos/photo-drop.js';
 import { ADMIN_PASSWORD, Client, createMember, makeTestApp, recipeBody } from './test/helpers.js';
 
 vi.mock('./auth/crypto.js', async (original) => {
@@ -43,6 +44,7 @@ describe('API keys can never delete anything', () => {
       ['DELETE', `/api/plan/entries/${entry}`],
       ['DELETE', `/api/plan/events/${event.json.id}`],
       ['DELETE', `/api/collections/${collection}/recipes/${recipe}`],
+      ['PUT', '/api/plan/staples', { name: '生抽', staple: false }],
     ];
     for (const [method, url, body] of routes) expect((await asKey(method, url, body)).status, `${method} ${url}`).toBe(403);
     expect((await member.get('/api/places')).json).toHaveLength(2);
@@ -87,6 +89,28 @@ describe('invite and reset links', () => {
   });
 });
 
+describe('signing in', () => {
+  it('tries no more than 10 passwords for a username, even when all are sent at once', async () => {
+    const { app } = makeTestApp();
+    await createMember(app, 'Issac');
+    const tries = await Promise.all(Array.from({ length: 25 }, (_, i) => new Client(app).post('/api/auth/login', { username: 'Issac', password: `wrong-${i}` })));
+    expect(tries.filter((r) => r.status === 401)).toHaveLength(10);
+    expect(tries.filter((r) => r.status === 429)).toHaveLength(15);
+  });
+
+  it('does not count right passwords', async () => {
+    const { app } = makeTestApp();
+    await createMember(app, 'Issac', 'correct-horse');
+    for (let i = 0; i < 35; i++) expect((await new Client(app).post('/api/auth/login', { username: 'Issac', password: 'correct-horse' })).status).toBe(200);
+  });
+
+  it('refuses a password longer than any real one', async () => {
+    const { app } = makeTestApp();
+    const res = await new Client(app).post('/api/auth/login', { username: 'Issac', password: 'x'.repeat(201) });
+    expect(res.status).toBe(400);
+  });
+});
+
 describe('TRUST_PROXY', () => {
   /** Six wrong admin passwords, each claiming to come from a different address; the limit is 5 per address. */
   async function sixTries(env: Record<string, string>, header: string) {
@@ -100,11 +124,16 @@ describe('TRUST_PROXY', () => {
     expect(await sixTries({}, 'cf-connecting-ip')).toBe(429);
     expect(await sixTries({}, 'x-forwarded-for')).toBe(429);
     expect(await sixTries({ TRUST_PROXY: 'true' }, 'cf-connecting-ip')).toBe(401);
-    expect(await sixTries({ TRUST_PROXY: 'true' }, 'x-forwarded-for')).toBe(401);
+    expect(await sixTries({ TRUST_PROXY: 'x-forwarded-for' }, 'x-forwarded-for')).toBe(401);
+  });
+
+  it('believes only the header of the chosen proxy; the other one may be made up', async () => {
+    expect(await sixTries({ TRUST_PROXY: 'true' }, 'x-forwarded-for')).toBe(429);
+    expect(await sixTries({ TRUST_PROXY: 'x-forwarded-for' }, 'cf-connecting-ip')).toBe(429);
   });
 
   it('uses the address the proxy added, not the ones the visitor sent', async () => {
-    const { app } = makeTestApp({ TRUST_PROXY: 'true' });
+    const { app } = makeTestApp({ TRUST_PROXY: 'x-forwarded-for' });
     let last = 0;
     for (let i = 1; i <= 6; i++) {
       last = (await new Client(app).request('POST', '/api/admin/unlock', { password: 'wrong' }, { 'x-forwarded-for': `203.0.113.${i}, 198.51.100.7` })).status;
@@ -193,10 +222,14 @@ describe('request size', () => {
 
   it('still lets larger photos through to the photo check', async () => {
     const { app } = makeTestApp();
-    const { member } = await createMember(app, 'Issac');
-    const res = await member.upload('/api/uploads', new Uint8Array(2 * 1024 * 1024));
-    expect(res.status).toBe(400);
-    expect(res.json.error).toMatch(/not a photo/);
+    const { member, id } = await createMember(app, 'Issac');
+    const recipe = (await member.post('/api/recipes', recipeBody())).json.id;
+    const { token } = createPhotoDrop(recipe, { userId: id, apiKeyName: 'Claude' });
+    for (const url of ['/api/uploads', `/api/photo-drop/${token}`]) {
+      const res = await member.upload(url, new Uint8Array(2 * 1024 * 1024));
+      expect(res.status, url).toBe(400);
+      expect(res.json.error, url).toMatch(/not a photo/);
+    }
   });
 });
 
@@ -252,7 +285,9 @@ describe('settings checked at startup', () => {
   it('TRUST_PROXY is off unless turned on, and typos are refused', () => {
     expect(load({}).trustProxy).toBe(false);
     expect(load({ TRUST_PROXY: 'false' }).trustProxy).toBe(false);
-    expect(load({ TRUST_PROXY: 'true' }).trustProxy).toBe(true);
+    expect(load({ TRUST_PROXY: 'true' }).trustProxy).toBe('cloudflare');
+    expect(load({ TRUST_PROXY: 'cloudflare' }).trustProxy).toBe('cloudflare');
+    expect(load({ TRUST_PROXY: 'x-forwarded-for' }).trustProxy).toBe('x-forwarded-for');
     expect(() => load({ TRUST_PROXY: 'ture' })).toThrow(/TRUST_PROXY/);
   });
 

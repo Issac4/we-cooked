@@ -35,19 +35,39 @@ export class FailureLimiter {
     const list = [...this.recent(key), this.now()].slice(-this.max);
     this.hits.delete(key);
     this.hits.set(key, list);
-    this.evict();
+    this.evict(key);
   }
 
   reset(key: string): void {
     this.hits.delete(key);
   }
 
-  /** Forgets keys whose window has passed, then the oldest ones above the cap. */
-  private evict(): void {
+  /** Takes back the latest failure, for a try that was counted up front and turned out fine. */
+  forgive(key: string): void {
+    const list = this.hits.get(key);
+    list?.pop();
+    if (!list?.length) this.hits.delete(key);
+  }
+
+  /**
+   * Forgets keys whose window has passed. Above the cap one more has to go: the
+   * oldest that is not blocked, so a flood of new keys cannot lift a block.
+   */
+  private evict(added: string): void {
     const cutoff = this.now() - this.windowMs;
     for (const [key, list] of this.hits) {
-      if (this.hits.size <= this.maxKeys && list.at(-1)! > cutoff) break;
+      if (list.at(-1)! > cutoff) break;
       this.hits.delete(key);
     }
+    if (this.hits.size <= this.maxKeys) return;
+    let oldest: string | undefined;
+    for (const key of this.hits.keys()) {
+      if (key === added) continue;
+      oldest ??= key;
+      if (this.isBlocked(key)) continue;
+      oldest = key;
+      break;
+    }
+    if (oldest !== undefined) this.hits.delete(oldest);
   }
 }

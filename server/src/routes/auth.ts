@@ -51,14 +51,15 @@ export function authRoutes() {
       throw new HttpError(429, 'Too many wrong passwords. Wait 15 minutes and try again.');
     }
 
+    // Counted before the slow check, so many tries sent at once cannot all get in under the limit.
+    byUser.fail(key);
+    byIp.fail(ip);
+
     const user = c.var.db.select().from(users).where(eq(users.usernameKey, key)).get();
     const ok = await verifyPassword(user?.passwordHash, password);
-    if (!user || !ok) {
-      byUser.fail(key);
-      byIp.fail(ip);
-      throw new HttpError(401, 'Wrong username or password');
-    }
+    if (!user || !ok) throw new HttpError(401, 'Wrong username or password');
     byUser.reset(key);
+    byIp.forgive(ip);
 
     startSession(c, user.id);
     const body: MeResponse = {

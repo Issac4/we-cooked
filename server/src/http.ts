@@ -45,13 +45,15 @@ export function errorResponse(c: Context, err: HttpError) {
 }
 
 /**
- * The visitor's IP. Behind a proxy (TRUST_PROXY) that is the address the proxy
- * reports; otherwise those headers could be made up, so only the connection counts.
+ * The visitor's IP. Behind a proxy (TRUST_PROXY) that is the address in the header
+ * that proxy sets itself. Any other header may come from the visitor, so it is ignored.
  */
 export function clientIp(c: Context<AppEnv>): string {
-  if (c.var.config.trustProxy) {
-    // Cloudflare sets cf-connecting-ip. Other proxies add the address they saw to the end of x-forwarded-for.
-    const reported = (c.req.header('cf-connecting-ip') ?? c.req.header('x-forwarded-for')?.split(',').at(-1))?.trim();
+  const { trustProxy } = c.var.config;
+  if (trustProxy) {
+    // Cloudflare replaces cf-connecting-ip. Other proxies add the address they saw to the end of x-forwarded-for.
+    const header = trustProxy === 'cloudflare' ? c.req.header('cf-connecting-ip') : c.req.header('x-forwarded-for')?.split(',').at(-1);
+    const reported = header?.trim();
     if (reported && net.isIP(reported)) return reported;
   }
   try {
