@@ -98,7 +98,9 @@ SPROUT_URL=https://<your Sprout address>/api/connect/items
 SPROUT_KEY=sprout_…
 ```
 
-The key stays on the server and can only add to that one inbox. Sending a week again updates it instead of adding twice: items still waiting in the inbox that are no longer ticked are withdrawn. Ticks are kept per browser, so the last person to send decides. Remove both lines to disconnect.
+The key stays on the server and can only add to that one inbox. Sending a week again updates it instead of adding twice: items still waiting in the inbox that are no longer ticked are withdrawn. At least one item must be ticked, so a stray tap can never empty the inbox: to drop everything from a week, remove the items in Sprout's inbox. Ticks are kept per browser, so the last person to send decides. Failed sends are logged on the server with a short reason (never the key). Remove both lines to disconnect.
+
+`SPROUT_URL` must be the exact address Sprout shows, ending in `/api/connect/items`; the server will not start with a list page link or plain `http` (except `localhost` outside production).
 
 ## Developing
 

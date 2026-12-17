@@ -1,10 +1,43 @@
-import { addDays, shoppingKey, type SendToSprout, type SproutResult, SproutResult as SproutResultSchema } from '@wecooked/shared';
+import { addDays, shoppingKey, startOfWeek, type SendToSprout, type SproutResult, SproutResult as SproutResultSchema } from '@wecooked/shared';
 import type { Config } from './config.js';
 import type { Db } from './db/index.js';
 import { HttpError } from './http.js';
+import { getSettings } from './routes/settings.js';
 import { shoppingList } from './routes/shopping.js';
 
 const TIMEOUT_MS = 15_000;
+/** Sprout takes names of up to 120 characters (counted as JavaScript does). */
+const NAME_MAX = 120;
+const UNREACHABLE = 'Could not reach Sprout. Try again in a moment; sending twice never adds items twice.';
+
+/** Cuts a name to Sprout's limit without splitting a character or emoji. */
+export function fitName(name: string): string {
+  if (name.length <= NAME_MAX) return name;
+  let out = '';
+  for (const { segment } of new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(name)) {
+    if (out.length + segment.length > NAME_MAX) break;
+    out += segment;
+  }
+  return out.trimEnd();
+}
+
+/** Joins entries whose names became the same once cut, so Sprout gets each name once. */
+function mergeByName<T extends { name: string }>(entries: T[], merge: (a: T, b: T) => T): T[] {
+  const byName = new Map<string, T>();
+  for (const e of entries) {
+    const entry = { ...e, name: fitName(e.name) };
+    const key = shoppingKey(entry.name);
+    const seen = byName.get(key);
+    byName.set(key, seen ? merge(seen, entry) : entry);
+  }
+  return [...byName.values()];
+}
+
+/** A short reason in the server log. Never includes the key. */
+function fail(message: string, reason: string): HttpError {
+  console.warn(`Send to Sprout failed: ${reason}`);
+  return new HttpError(409, message);
+}
 
 /**
  * Sends one week's ticked items to the household's Sprout inbox, with every meal they are for.
@@ -15,18 +48,29 @@ const TIMEOUT_MS = 15_000;
  */
 export async function sendToSprout(db: Db, sprout: Config['sprout'], { from, items, typed }: SendToSprout): Promise<SproutResult> {
   if (!sprout) throw new HttpError(409, 'Sprout is not connected. Add SPROUT_URL and SPROUT_KEY to the server settings.');
+  // The week's first day names the batch in Sprout. A page opened before "Week starts on" changed
+  // would name it differently, and Sprout would add the same groceries again.
+  if (startOfWeek(from, getSettings(db).weekStart) !== from) {
+    throw new HttpError(409, 'The day the week starts on has changed. Reload the page and send again.');
+  }
   const list = shoppingList(db, from, addDays(from, 6));
   const ticked = new Set(items.map(shoppingKey));
   const tickedTyped = new Set(typed.map(shoppingKey));
   const body = {
     batch: from,
-    items: list.items.filter((i) => ticked.has(shoppingKey(i.name))).map(({ name, optional, uses }) => ({ name, optional, uses })),
-    typed: list.typed.filter((t) => tickedTyped.has(shoppingKey(t.name))).map(({ name, slots }) => ({ name: name.slice(0, 120), slots })),
+    items: mergeByName(
+      list.items.filter((i) => ticked.has(shoppingKey(i.name))).map(({ name, optional, uses }) => ({ name, optional, uses })),
+      (a, b) => ({ ...a, optional: a.optional && b.optional, uses: [...a.uses, ...b.uses] }),
+    ),
+    typed: mergeByName(
+      list.typed.filter((t) => tickedTyped.has(shoppingKey(t.name))).map(({ name, slots }) => ({ name, slots })),
+      (a, b) => ({ ...a, slots: [...a.slots, ...b.slots] }),
+    ),
   };
   if (!body.items.length && !body.typed.length) throw new HttpError(409, 'The meal plan has changed and none of these items are on it now. Reload the page and try again.');
 
   let res: Response;
-  let data: unknown;
+  let text: string;
   try {
     res = await fetch(sprout.url, {
       method: 'POST',
@@ -36,16 +80,25 @@ export async function sendToSprout(db: Db, sprout: Config['sprout'], { from, ite
       redirect: 'error',
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    data = await res.json().catch(() => null);
-  } catch {
-    throw new HttpError(409, 'Could not reach Sprout. Try again in a moment; sending twice never adds items twice.');
+    // Inside the try: the connection can also drop or time out while the answer is arriving,
+    // after Sprout may already have taken the items.
+    text = await res.text();
+  } catch (err) {
+    throw fail(UNREACHABLE, err instanceof Error ? `${err.name}: ${err.message}` : 'network error');
   }
-  if (res.status === 401) throw new HttpError(409, 'Sprout did not accept the key. It may have been disconnected: make a new one in Sprout and update SPROUT_KEY.');
-  if (res.status === 429) throw new HttpError(409, 'Sprout has had too many requests. Try again later.');
+  let data: unknown = null;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    // Not JSON, such as an error page in front of Sprout.
+  }
+  if (res.status === 401) throw fail('Sprout did not accept the key. It may have been disconnected: make a new one in Sprout and update SPROUT_KEY.', 'key not accepted (401)');
+  if (res.status === 429) throw fail('Sprout has had too many requests. Try again later.', 'too many requests (429)');
   const result = SproutResultSchema.safeParse(data);
   if (!res.ok || !result.success) {
     const reason = (data as { error?: unknown } | null)?.error;
-    throw new HttpError(409, typeof reason === 'string' && reason ? `Sprout said: ${reason.slice(0, 200)}` : 'Sprout could not take the list. Try again later.');
+    const said = typeof reason === 'string' && reason ? reason.slice(0, 200) : '';
+    throw fail(said ? `Sprout said: ${said}` : 'Sprout could not take the list. Try again later.', `HTTP ${res.status}${said ? `: ${said}` : res.ok ? ', unexpected answer' : ''}`);
   }
   return result.data;
 }

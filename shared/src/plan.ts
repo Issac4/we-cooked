@@ -258,7 +258,7 @@ export const SendToSprout = z.object({
   from: IsoDate,
   items: z.array(z.string().max(200)).max(1000),
   typed: z.array(z.string().max(1000)).max(1000),
-});
+}).refine((b) => b.items.length + b.typed.length > 0, { message: 'Tick at least one item to send' });
 export type SendToSprout = z.infer<typeof SendToSprout>;
 
 /** Sprout's answer: the list it went to and what changed in its inbox. */
