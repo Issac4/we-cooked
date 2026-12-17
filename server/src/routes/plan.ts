@@ -188,7 +188,7 @@ export function planRoutes() {
     return c.json(shoppingList(c.var.db, from, to));
   });
 
-  app.put('/staples', async (c) => {
+  app.put('/staples', humanOnly, async (c) => {
     const { name, staple } = await parseBody(c, StapleInput);
     return c.json({ staples: setStaple(c.var.db, name, staple) });
   });
@@ -267,7 +267,7 @@ export function planRoutes() {
     return c.json({ ok: true });
   });
 
-  app.delete('/entries/:id{[0-9]+}', (c) => {
+  app.delete('/entries/:id{[0-9]+}', humanOnly, (c) => {
     // Removing something already gone is fine (two people tidying up at once).
     c.var.db.delete(planEntries).where(eq(planEntries.id, Number(c.req.param('id')))).run();
     return c.json({ ok: true });
@@ -416,7 +416,7 @@ export function planRoutes() {
     return c.json({ ok: true });
   });
 
-  app.delete('/events/:id{[0-9]+}', (c) => {
+  app.delete('/events/:id{[0-9]+}', humanOnly, (c) => {
     c.var.db.delete(planEvents).where(eq(planEvents.id, Number(c.req.param('id')))).run();
     return c.json({ ok: true });
   });

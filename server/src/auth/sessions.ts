@@ -8,6 +8,8 @@ import { randomToken, sha256 } from './crypto.js';
 import { describeDevice } from './device.js';
 
 export const SESSION_COOKIE = 'wc_session';
+/** Set while /admin is unlocked. */
+export const ADMIN_COOKIE = 'wc_admin';
 const DAY = 24 * 60 * 60 * 1000;
 export const SESSION_TTL = 365 * DAY;
 /** How often a visit pushes the expiry forward again. */

@@ -28,5 +28,6 @@ export function withRecipePreview(indexHtml: string, recipe: Recipe, publicUrl: 
       ? [`<meta property="og:image" content="${escape(publicUrl + photoUrl(recipe.coverPhoto))}" />`, `<meta name="twitter:card" content="summary_large_image" />`]
       : []),
   ].join('\n    ');
-  return indexHtml.replace(/<title>[^<]*<\/title>/, '').replace('</head>', `    ${tags}\n  </head>`);
+  // A function, because in a plain replacement text $` and $& have a special meaning.
+  return indexHtml.replace(/<title>[^<]*<\/title>/, '').replace('</head>', () => `    ${tags}\n  </head>`);
 }

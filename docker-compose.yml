@@ -11,6 +11,10 @@ services:
       args:
         APP_VERSION: local
     env_file: .env
+    environment:
+      # Opened directly on this computer, whatever .env says about the real site.
+      PUBLIC_URL: http://localhost:8000
+      TRUST_PROXY: "false"
     ports:
       - "8000:8000"
     volumes:

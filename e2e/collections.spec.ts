@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { newMember, shot } from './helpers';
+import { newMember, shot, SAME_ORIGIN } from './helpers';
 
 /** Quick recipe through the API (shares the page's sign-in cookie). */
 async function addRecipe(page: Page, title: string, tagIds: number[] = []) {
   const res = await page.request.post('/api/recipes', {
+    headers: SAME_ORIGIN,
     data: { title, steps: [{ section: 'cooking', text: 'Cook it.' }], tagIds },
   });
   expect(res.status()).toBe(201);

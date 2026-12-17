@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { newMember, shot } from './helpers';
+import { newMember, shot, SAME_ORIGIN } from './helpers';
 
 // Wed–Fri, so they sit in one week whether it starts on Sunday or Monday.
 const WED = '2027-06-09';
@@ -9,14 +9,14 @@ test('shopping list: counts meals, keeps staples unticked, copies ticked items',
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   const ing = (name: string, quantity: number | null, unit: string, note = '') => ({ name, quantity, unit, note });
   const recipe = async (title: string, items: ReturnType<typeof ing>[]) =>
-    (await (await page.request.post('/api/recipes', { data: { title, ingredients: [{ name: '', items }], steps: [{ section: 'cooking', text: 'Cook.' }] } })).json()).id as number;
+    (await (await page.request.post('/api/recipes', { headers: SAME_ORIGIN, data: { title, ingredients: [{ name: '', items }], steps: [{ section: 'cooking', text: 'Cook.' }] } })).json()).id as number;
   const tacos = await recipe('牛肉夾餅', [ing('牛肉', 200, 'g'), ing('生抽', 15, 'ml'), ing('車打芝士碎', 140, 'g', '可選'), ing('水', 160, 'ml')]);
   const stirFry = await recipe('黑椒牛肉', [ing('牛肉', null, '適量'), ing('生抽', 15, 'ml'), ing('青紅椒', null, '適量')]);
   const rows: { id: number; name: string }[] = (await (await page.request.get(`/api/plan?from=${WED}&to=${WED}`)).json()).rows;
   const dinner = rows.find((r) => r.name === 'Dinner')!.id;
-  await page.request.post('/api/plan/entries', { data: { dates: [WED], rowId: dinner, recipeId: tacos } });
-  await page.request.post('/api/plan/entries', { data: { dates: ['2027-06-10'], rowId: dinner, recipeId: stirFry } });
-  await page.request.post('/api/plan/entries', { data: { dates: [WED, '2027-06-10', '2027-06-11'], rowId: dinner, text: '菜' } });
+  await page.request.post('/api/plan/entries', { headers: SAME_ORIGIN, data: { dates: [WED], rowId: dinner, recipeId: tacos } });
+  await page.request.post('/api/plan/entries', { headers: SAME_ORIGIN, data: { dates: ['2027-06-10'], rowId: dinner, recipeId: stirFry } });
+  await page.request.post('/api/plan/entries', { headers: SAME_ORIGIN, data: { dates: [WED, '2027-06-10', '2027-06-11'], rowId: dinner, text: '菜' } });
 
   await page.goto(`/plan?week=${WED}`);
   await page.getByRole('link', { name: 'Shopping list' }).click();

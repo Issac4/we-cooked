@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { newMember, shot } from './helpers';
+import { newMember, shot, SAME_ORIGIN } from './helpers';
 
 test('the left column collapses to icons, is remembered, and expands again', async ({ browser }) => {
   const page = (await newMember(browser, 'Narrow screen', 'member-password-1', { viewport: { width: 1280, height: 800 } })).page;
-  await page.request.post('/api/plan/entries', { data: { dates: ['2026-12-01'], rowId: 1, text: 'Toast' } });
+  await page.request.post('/api/plan/entries', { headers: SAME_ORIGIN, data: { dates: ['2026-12-01'], rowId: 1, text: 'Toast' } });
   await page.goto('/plan?week=2026-11-30');
   const sidebar = page.getByRole('complementary', { name: 'Sidebar' });
   await expect(sidebar.getByRole('heading', { name: 'Filters' })).toBeVisible();
