@@ -66,10 +66,12 @@ export function clientIp(c: Context<AppEnv>): string {
 /**
  * Puts the signed-in member (or null for guests) on the context. An
  * "Authorization: Bearer wc_…" header signs the request in as the key's owner.
+ * Other Authorization headers (a proxy's login, another service's token) are
+ * not ours and are ignored.
  */
 export const loadSession: MiddlewareHandler<AppEnv> = async (c, next) => {
   const auth = c.req.header('authorization');
-  if (auth) {
+  if (auth && /^Bearer\s+wc_/i.test(auth)) {
     const found = readApiKey(c.var.db, auth);
     if (!found) throw new HttpError(401, 'That API key is not valid (it may have been revoked)');
     c.set('user', found.user);

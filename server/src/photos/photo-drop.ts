@@ -3,7 +3,7 @@ import { randomToken } from '../auth/crypto.js';
 import type { AppEnv } from '../env.js';
 import { HttpError } from '../http.js';
 import { setCoverPhoto, type Actor } from '../recipes/service.js';
-import { photoBodyLimit, readPhotoField, saveImage } from '../routes/uploads.js';
+import { discardUpload, photoBodyLimit, readPhotoField, saveImage } from '../routes/uploads.js';
 
 const TTL_MS = 10 * 60 * 1000;
 
@@ -20,6 +20,8 @@ interface Drop {
  * restart simply cancels open links.
  */
 const drops = new Map<string, Drop>();
+/** Links with an upload in progress. */
+const busy = new Set<string>();
 
 export function createPhotoDrop(recipeId: number, actor: Actor): { token: string; expiresAt: number } {
   const now = Date.now();
@@ -40,10 +42,24 @@ export function photoDropRoutes() {
       drops.delete(token);
       throw new HttpError(410, 'This upload link has expired or was already used. Ask for a new one.');
     }
-    const upload = await saveImage(c.var.db, c.var.config.dataDir, await readPhotoField(c), drop.actor.userId);
-    setCoverPhoto(c.var.db, drop.recipeId, upload.id, drop.actor);
-    drops.delete(token);
-    return c.json({ ok: true, message: 'Photo added to the recipe.', recipeId: drop.recipeId, width: upload.width, height: upload.height });
+    // One upload at a time per link, so two at once cannot both succeed. A
+    // failed one (not a photo, too large) frees the link for another try.
+    if (busy.has(token)) throw new HttpError(409, 'A photo is already being uploaded with this link.');
+    busy.add(token);
+    try {
+      const { db, config } = c.var;
+      const upload = await saveImage(db, config.dataDir, await readPhotoField(c), drop.actor.userId);
+      try {
+        setCoverPhoto(db, drop.recipeId, upload.id, drop.actor);
+      } catch (err) {
+        await discardUpload(db, config.dataDir, upload.id);
+        throw err;
+      }
+      drops.delete(token);
+      return c.json({ ok: true, message: 'Photo added to the recipe.', recipeId: drop.recipeId, width: upload.width, height: upload.height });
+    } finally {
+      busy.delete(token);
+    }
   });
   return app;
 }

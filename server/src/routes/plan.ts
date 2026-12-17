@@ -49,7 +49,7 @@ function checkRange(from: string | undefined, to: string | undefined): { from: s
 }
 
 /** Entries with the recipe's or place's current name; a trashed recipe shows as plain text. */
-export function entriesBetween(db: Db, from: string, to: string): PlanEntry[] {
+export function entriesBetween(db: Db | Tx, from: string, to: string): PlanEntry[] {
   return db
     .select({
       id: planEntries.id,
@@ -275,19 +275,20 @@ export function planRoutes() {
 
   app.post('/copy-week', async (c) => {
     const { from, to } = await parseBody(c, CopyWeek);
-    const db = c.var.db;
-    if (entriesBetween(db, to, addDays(to, 6)).length) {
-      throw new HttpError(409, 'This week already has meals planned. Clear it first, or add to it by hand.');
-    }
-    const source = db.select().from(planEntries).where(and(gte(planEntries.date, from), lte(planEntries.date, addDays(from, 6)))).all();
-    if (!source.length) throw new HttpError(400, 'That week has nothing to copy');
     const shift = (toTime(to) - toTime(from)) / 86_400_000;
-    db.transaction((tx) => {
+    // Checked and copied in one transaction, so two copies at once cannot both land.
+    const source = c.var.db.transaction((tx) => {
+      if (entriesBetween(tx, to, addDays(to, 6)).length) {
+        throw new HttpError(409, 'This week already has meals planned. Clear it first, or add to it by hand.');
+      }
+      const source = tx.select().from(planEntries).where(and(gte(planEntries.date, from), lte(planEntries.date, addDays(from, 6)))).all();
+      if (!source.length) throw new HttpError(400, 'That week has nothing to copy');
       for (const e of source) {
         tx.insert(planEntries)
           .values({ date: addDays(e.date, shift), rowId: e.rowId, recipeId: e.recipeId, placeId: e.placeId, label: e.label, position: e.position, createdBy: c.var.user!.id, createdAt: Date.now() })
           .run();
       }
+      return source;
     });
     return c.json({ copied: source.length });
   });
@@ -321,7 +322,9 @@ export function planRoutes() {
   });
 
   app.get('/history/:recipeId{[0-9]+}', (c) => {
-    const today = c.req.query('today') ?? new Date().toISOString().slice(0, 10);
+    const asked = IsoDate.safeParse(c.req.query('today') ?? new Date().toISOString().slice(0, 10));
+    if (!asked.success) throw new HttpError(400, 'Use today as YYYY-MM-DD');
+    const today = asked.data;
     const from = addDays(today, -371);
     const to = addDays(today, 60);
     const days = c.var.db

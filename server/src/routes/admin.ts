@@ -116,7 +116,7 @@ export function adminRoutes() {
     return c.json(body);
   });
 
-  gated.post('/members/:id/reset-link', (c) => {
+  gated.post('/members/:id{[0-9]+}/reset-link', (c) => {
     const id = Number(c.req.param('id'));
     const db = c.var.db;
     const user = db.select({ username: users.username }).from(users).where(eq(users.id, id)).get();
@@ -138,7 +138,7 @@ export function adminRoutes() {
     return c.json(body, 201);
   });
 
-  gated.post('/members/:id/sign-out', (c) => {
+  gated.post('/members/:id{[0-9]+}/sign-out', (c) => {
     const id = Number(c.req.param('id'));
     const user = c.var.db.select({ username: users.username }).from(users).where(eq(users.id, id)).get();
     if (!user) throw new HttpError(404, 'Member not found');
@@ -147,7 +147,7 @@ export function adminRoutes() {
     return c.json({ ok: true, signedOut: count });
   });
 
-  gated.delete('/members/:id', (c) => {
+  gated.delete('/members/:id{[0-9]+}', (c) => {
     const id = Number(c.req.param('id'));
     const db = c.var.db;
     const user = db.select({ username: users.username }).from(users).where(eq(users.id, id)).get();
@@ -192,7 +192,7 @@ export function adminRoutes() {
     return c.json(body, 201);
   });
 
-  gated.delete('/invites/:id', (c) => {
+  gated.delete('/invites/:id{[0-9]+}', (c) => {
     const removed = c.var.db
       .delete(invites)
       .where(and(eq(invites.id, Number(c.req.param('id'))), isNull(invites.usedAt)))

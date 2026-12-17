@@ -26,6 +26,9 @@ export function listComments(db: Db, recipeId: number, viewerId: number | null):
     .map(({ authorId, ...c }) => ({ ...c, mine: viewerId !== null && authorId === viewerId }));
 }
 
+/** Removed members can no longer be told apart, so their ratings count as one voice. Same words as the notes. */
+const FORMER_MEMBER = 'A former member';
+
 /**
  * Household rating per recipe: each member's most recent rating counts once, so someone
  * who rates a dish every time they cook it doesn't outweigh everyone else.
@@ -36,7 +39,8 @@ export function ratingsFor(db: Db, recipeIds: number[]): Map<number, RatingSumma
   const rows = db
     .select({ recipeId: comments.recipeId, authorId: comments.authorId, name: users.username, rating: comments.rating })
     .from(comments)
-    .innerJoin(users, eq(users.id, comments.authorId))
+    // Left join: a removed member's hearts still count, like their notes still show.
+    .leftJoin(users, eq(users.id, comments.authorId))
     .where(and(inArray(comments.recipeId, recipeIds), isNotNull(comments.rating)))
     .orderBy(desc(comments.createdAt), desc(comments.id))
     .all();
@@ -46,7 +50,7 @@ export function ratingsFor(db: Db, recipeIds: number[]): Map<number, RatingSumma
     const key = `${r.recipeId}:${r.authorId}`;
     if (seen.has(key)) continue; // an older rating by the same member
     seen.add(key);
-    people.set(r.recipeId, [...(people.get(r.recipeId) ?? []), { name: r.name, rating: r.rating! }]);
+    people.set(r.recipeId, [...(people.get(r.recipeId) ?? []), { name: r.name ?? FORMER_MEMBER, rating: r.rating! }]);
   }
   for (const [recipeId, list] of people) {
     list.sort((a, b) => a.name.localeCompare(b.name));

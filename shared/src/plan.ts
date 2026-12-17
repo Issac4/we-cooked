@@ -123,7 +123,7 @@ export const RestoreEntry = z.object({
   recipeId: z.number().int().positive().nullable(),
   placeId: z.number().int().positive().nullable(),
   label: z.string().trim().min(1).max(120),
-});
+}).refine((e) => e.recipeId === null || e.placeId === null, { message: 'A meal is either a recipe or a place, not both', path: ['placeId'] });
 export type RestoreEntry = z.infer<typeof RestoreEntry>;
 
 /** Mark a typed meal as eaten out (or takeaway), or back to cooked at home. */

@@ -22,7 +22,7 @@ export function parseQuantity(input: string): number | null {
   }
   if (!s) return total || null;
   const mixed = s.match(/^(\d+)\s+(\d+)\/(\d+)$/);
-  if (mixed) return total + Number(mixed[1]) + Number(mixed[2]) / Number(mixed[3]);
+  if (mixed) return Number(mixed[3]) ? total + Number(mixed[1]) + Number(mixed[2]) / Number(mixed[3]) : null;
   const frac = s.match(/^(\d+)\/(\d+)$/);
   if (frac) return Number(frac[2]) ? total + Number(frac[1]) / Number(frac[2]) : null;
   const n = Number(s.replace(',', '.'));

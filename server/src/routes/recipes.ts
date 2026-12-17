@@ -36,7 +36,9 @@ export function recipeRoutes() {
       .split(',')
       .map(Number)
       .filter((n) => Number.isInteger(n) && n > 0);
-    const collection = Number(c.req.query('collection') ?? 0);
+    const collectionParam = c.req.query('collection') ?? '';
+    if (collectionParam && !/^[0-9]+$/.test(collectionParam)) throw new HttpError(400, 'collection must be a collection id');
+    const collection = Number(collectionParam);
     let recipeIds: number[] | undefined;
     if (collection) {
       const ids = recipeIdsIn(c.var.db, collection);
