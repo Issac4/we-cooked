@@ -1,5 +1,5 @@
 import { and, eq, gt, isNull } from 'drizzle-orm';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import {
   JoinRequest,
   LoginRequest,
@@ -17,6 +17,10 @@ import { clientIp, HttpError, parseBody } from '../http.js';
 
 const MINUTES_15 = 15 * 60 * 1000;
 
+const inviteGone = () => new HttpError(410, 'This invite link has expired or was already used. Ask for a new one.');
+const resetGone = () => new HttpError(410, 'This reset link has expired or was already used. Ask for a new one.');
+const usernameTaken = () => new HttpError(409, 'That username is taken', { username: 'That username is taken' });
+
 export function toMe(user: CurrentUser): NonNullable<MeResponse['user']> {
   return { id: user.id, username: user.username, passwordResetAt: user.passwordResetAt };
 }
@@ -26,6 +30,12 @@ export function authRoutes() {
   // Wrong passwords: 10 per username and 30 per IP every 15 minutes.
   const byUser = new FailureLimiter(10, MINUTES_15);
   const byIp = new FailureLimiter(30, MINUTES_15);
+  // Invite and reset links that do not work: 30 per IP every 15 minutes.
+  const badLinks = new FailureLimiter(30, MINUTES_15);
+
+  function checkLinkLimit(c: Context<AppEnv>) {
+    if (badLinks.isBlocked(clientIp(c))) throw new HttpError(429, 'Too many tries with links that do not work. Wait 15 minutes and try again.');
+  }
 
   app.get('/me', (c) => {
     const user = c.var.user;
@@ -41,14 +51,15 @@ export function authRoutes() {
       throw new HttpError(429, 'Too many wrong passwords. Wait 15 minutes and try again.');
     }
 
+    // Counted before the slow check, so many tries sent at once cannot all get in under the limit.
+    byUser.fail(key);
+    byIp.fail(ip);
+
     const user = c.var.db.select().from(users).where(eq(users.usernameKey, key)).get();
     const ok = await verifyPassword(user?.passwordHash, password);
-    if (!user || !ok) {
-      byUser.fail(key);
-      byIp.fail(ip);
-      throw new HttpError(401, 'Wrong username or password');
-    }
+    if (!user || !ok) throw new HttpError(401, 'Wrong username or password');
     byUser.reset(key);
+    byIp.forgive(ip);
 
     startSession(c, user.id);
     const body: MeResponse = {
@@ -66,7 +77,7 @@ export function authRoutes() {
 
   app.get('/join/:token', (c) => {
     const invite = findOpenInvite(c.var.db, c.req.param('token'));
-    if (!invite) throw new HttpError(410, 'This invite link has expired or was already used. Ask for a new one.');
+    if (!invite) throw inviteGone();
     const body: TokenStatus = { valid: true };
     return c.json(body);
   });
@@ -74,15 +85,21 @@ export function authRoutes() {
   app.post('/join', async (c) => {
     const { token, username, password } = await parseBody(c, JoinRequest);
     const db = c.var.db;
+    const key = usernameKey(username);
+    // Hashing a password is slow on purpose, so only do it for a link that works.
+    checkLinkLimit(c);
+    if (!findOpenInvite(db, token)) {
+      badLinks.fail(clientIp(c));
+      throw inviteGone();
+    }
+    if (usernameExists(db, key)) throw usernameTaken();
     const passwordHash = await hashPassword(password);
 
     const user = db.transaction((tx) => {
+      // Checked again: the link or the name may have been used in the meantime.
       const invite = findOpenInvite(tx, token);
-      if (!invite) throw new HttpError(410, 'This invite link has expired or was already used. Ask for a new one.');
-      const key = usernameKey(username);
-      if (tx.select({ id: users.id }).from(users).where(eq(users.usernameKey, key)).get()) {
-        throw new HttpError(409, 'That username is taken', { username: 'That username is taken' });
-      }
+      if (!invite) throw inviteGone();
+      if (usernameExists(tx, key)) throw usernameTaken();
       const now = Date.now();
       const created = tx
         .insert(users)
@@ -103,7 +120,7 @@ export function authRoutes() {
 
   app.get('/reset/:token', (c) => {
     const found = findOpenReset(c.var.db, c.req.param('token'));
-    if (!found) throw new HttpError(410, 'This reset link has expired or was already used. Ask for a new one.');
+    if (!found) throw resetGone();
     const body: TokenStatus = { valid: true, username: found.username };
     return c.json(body);
   });
@@ -111,11 +128,16 @@ export function authRoutes() {
   app.post('/reset', async (c) => {
     const { token, password } = await parseBody(c, ResetRequest);
     const db = c.var.db;
+    checkLinkLimit(c);
+    if (!findOpenReset(db, token)) {
+      badLinks.fail(clientIp(c));
+      throw resetGone();
+    }
     const passwordHash = await hashPassword(password);
 
     const user = db.transaction((tx) => {
       const found = findOpenReset(tx, token);
-      if (!found) throw new HttpError(410, 'This reset link has expired or was already used. Ask for a new one.');
+      if (!found) throw resetGone();
       const now = Date.now();
       tx.update(users).set({ passwordHash, passwordResetAt: now }).where(eq(users.id, found.userId)).run();
       tx.update(resetTokens).set({ usedAt: now }).where(eq(resetTokens.id, found.id)).run();
@@ -135,6 +157,10 @@ export function authRoutes() {
 
 type Tx = Parameters<Parameters<AppEnv['Variables']['db']['transaction']>[0]>[0];
 type DbLike = AppEnv['Variables']['db'] | Tx;
+
+function usernameExists(db: DbLike, key: string): boolean {
+  return !!db.select({ id: users.id }).from(users).where(eq(users.usernameKey, key)).get();
+}
 
 function findOpenInvite(db: DbLike, token: string) {
   return db

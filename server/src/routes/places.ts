@@ -4,7 +4,7 @@ import { MergePlace, PlaceInput, placeKey, type Place } from '@wecooked/shared';
 import type { Db } from '../db/index.js';
 import { planEntries, places } from '../db/schema.js';
 import type { AppEnv } from '../env.js';
-import { HttpError, parseBody, requireMember } from '../http.js';
+import { HttpError, humanOnly, parseBody, requireMember } from '../http.js';
 
 type Tx = Db | Parameters<Parameters<Db['transaction']>[0]>[0];
 
@@ -79,7 +79,7 @@ export function placeRoutes() {
   });
 
   /** Move every meal from this place to another, then drop this one. */
-  app.post('/:id{[0-9]+}/merge', async (c) => {
+  app.post('/:id{[0-9]+}/merge', humanOnly, async (c) => {
     const { into } = await parseBody(c, MergePlace);
     const db = c.var.db;
     const id = Number(c.req.param('id'));
@@ -94,7 +94,7 @@ export function placeRoutes() {
     return c.json({ moved });
   });
 
-  app.delete('/:id{[0-9]+}', (c) => {
+  app.delete('/:id{[0-9]+}', humanOnly, (c) => {
     const db = c.var.db;
     const id = Number(c.req.param('id'));
     const used = db.select({ n: sql<number>`count(*)` }).from(planEntries).where(eq(planEntries.placeId, id)).get()!.n;

@@ -22,6 +22,7 @@ curl -fsSLO https://raw.githubusercontent.com/Issac4/we-cooked/main/deploy/docke
 cat > .env <<EOF
 ADMIN_PASSWORD=$(openssl rand -base64 24)
 PUBLIC_URL=https://wecooked.issacbeth.com
+TRUST_PROXY=true
 EOF
 chmod 600 .env
 docker compose pull && docker compose up -d
@@ -32,7 +33,8 @@ Then open `https://<your site>/admin`, unlock it with the `ADMIN_PASSWORD` from 
 | Setting | What it is |
 |---|---|
 | `ADMIN_PASSWORD` | Required, at least 16 characters. Unlocks `/admin`. |
-| `PUBLIC_URL` | The address people use. Goes into invite links, share previews and the MCP setup shown to members. |
+| `PUBLIC_URL` | The address people use, e.g. `https://recipes.example.com`. Goes into invite links, share previews and the MCP setup shown to members. Signing in and saving only work from this exact address. |
+| `TRUST_PROXY` | `true` when visitors come through Cloudflare Tunnel, or `x-forwarded-for` behind another proxy (nginx, Caddy, Traefik), so wrong passwords are counted per visitor. Without it, all visitors behind the proxy count as one. Leave it out (or `false`) if people connect to the server directly. |
 
 ### Updating from v1 (FastAPI + Postgres)
 
@@ -82,7 +84,7 @@ Then ask, for example: *"Add this recipe to We Cooked: https://…"*. The server
 - Steps must be marked `preparation` or `cooking`. Quantities are numbers.
 - Only existing tag ids are accepted (an unknown id is refused with the list of valid tags). New tags and recipes that look like existing ones are refused unless the agent explicitly confirms they are different.
 - The household's own rules (**Household settings → Rules for AI agents**) are sent to the agent when it connects.
-- Agents can never delete anything or touch accounts, keys, `/admin` or settings.
+- Agents can never delete or remove anything (recipes, notes, meals, events, places, recipes in a collection) or touch accounts, keys, `/admin` or settings.
 - What an agent adds or edits shows **Added by AI · needs review** until someone clicks **Looks good**.
 - Photos: an agent can set a recipe's cover from a public web link (e.g. a YouTube thumbnail), or upload a file from your computer through a one-time link (works once, expires in 10 minutes). Links to private or local addresses are refused.
 

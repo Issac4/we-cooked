@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { newMember, shot } from './helpers';
+import { newMember, shot, SAME_ORIGIN } from './helpers';
 
 /** Tuesday 17 Nov 2026 in the browser, so weeks and "today" are stable. */
 const NOW = new Date('2026-11-17T10:00:00');
@@ -31,7 +31,7 @@ test.describe.serial('meal plan', () => {
   test('add a recipe to three days at once, and plain text', async ({ browser }) => {
     page = (await newMember(browser, 'Chef', 'member-password-1', { viewport: { width: 1440, height: 1000 } })).page;
     await page.clock.setFixedTime(NOW);
-    const res = await page.request.post('/api/recipes', { data: { title: 'Braised Pork Belly', steps: [{ section: 'cooking', text: 'Simmer.' }] } });
+    const res = await page.request.post('/api/recipes', { headers: SAME_ORIGIN, data: { title: 'Braised Pork Belly', steps: [{ section: 'cooking', text: 'Simmer.' }] } });
     recipeId = (await res.json()).id;
 
     await page.goto('/plan');

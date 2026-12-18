@@ -7,7 +7,7 @@ import type { HealthResponse } from '@wecooked/shared';
 import type { Config } from './config.js';
 import type { Db } from './db/index.js';
 import type { AppEnv } from './env.js';
-import { errorResponse, HttpError, loadSession, sameOrigin } from './http.js';
+import { errorResponse, HttpError, jsonBodyLimit, loadSession, sameOrigin } from './http.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { readApiKey } from './auth/api-keys.js';
 import { buildMcpServer } from './mcp/server.js';
@@ -49,7 +49,10 @@ export function createApp({ config, db }: AppDeps) {
   });
 
   const api = new Hono<AppEnv>();
-  api.use(sameOrigin, loadSession);
+  api.use(sameOrigin);
+  // The two photo routes set their own limit.
+  api.use((c, next) => (/^\/api\/(uploads|photo-drop)(\/|$)/.test(c.req.path) ? next() : jsonBodyLimit(c, next)));
+  api.use(loadSession);
 
   api.get('/health', (c) => {
     db.$client.prepare('select 1').get();
@@ -80,7 +83,7 @@ export function createApp({ config, db }: AppDeps) {
   app.route('/api', api);
 
   // MCP for AI agents: one stateless server per request, signed in by API key.
-  app.all('/mcp', async (c) => {
+  app.all('/mcp', jsonBodyLimit, async (c) => {
     const found = readApiKey(db, c.req.header('authorization'));
     if (!found) {
       return c.json({ error: 'Missing or invalid API key. Create one on your Me page in We Cooked.' }, 401, { 'WWW-Authenticate': 'Bearer' });
