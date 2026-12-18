@@ -1,11 +1,19 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { openDb, type Db } from './index.js';
 
 const MIGRATIONS = 'drizzle';
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'wecooked-migrate-'));
+const dirs: string[] = [];
+const tmp = () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wecooked-migrate-'));
+  dirs.push(dir);
+  return dir;
+};
+afterAll(() => {
+  for (const dir of dirs) fs.rmSync(dir, { recursive: true, force: true });
+});
 
 /** A copy of the migrations folder that stops after the given one, like an older release. */
 function migrationsUpTo(tag: string): string {

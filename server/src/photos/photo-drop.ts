@@ -2,8 +2,9 @@ import { Hono } from 'hono';
 import { randomToken } from '../auth/crypto.js';
 import type { AppEnv } from '../env.js';
 import { HttpError } from '../http.js';
-import { setCoverPhoto, type Actor } from '../recipes/service.js';
-import { discardUpload, photoBodyLimit, readPhotoField, saveImage } from '../routes/uploads.js';
+import type { Actor } from '../recipes/service.js';
+import { photoBodyLimit, readPhotoField, saveImage } from '../routes/uploads.js';
+import { useAsCover } from './cover.js';
 
 const TTL_MS = 10 * 60 * 1000;
 
@@ -49,12 +50,7 @@ export function photoDropRoutes() {
     try {
       const { db, config } = c.var;
       const upload = await saveImage(db, config.dataDir, await readPhotoField(c), drop.actor.userId);
-      try {
-        setCoverPhoto(db, drop.recipeId, upload.id, drop.actor);
-      } catch (err) {
-        await discardUpload(db, config.dataDir, upload.id);
-        throw err;
-      }
+      await useAsCover(db, config.dataDir, drop.recipeId, upload.id, drop.actor);
       drops.delete(token);
       return c.json({ ok: true, message: 'Photo added to the recipe.', recipeId: drop.recipeId, width: upload.width, height: upload.height });
     } finally {

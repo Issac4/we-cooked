@@ -5,6 +5,7 @@ import sharp from 'sharp';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseQuantity } from '@wecooked/shared';
 import { createPhotoDrop } from './photos/photo-drop.js';
+import { useAsCover } from './photos/cover.js';
 import { cleanOrphanUploads, saveImage } from './routes/uploads.js';
 import { Client, createMember, makeTestApp, recipeBody } from './test/helpers.js';
 
@@ -96,6 +97,17 @@ describe('saving photos', () => {
     expect(fs.existsSync(path.join(config.dataDir, 'uploads', `${cover}.webp`))).toBe(true);
     expect(uploadCount(db)).toBe(1);
   });
+
+  it('removes a new photo again when its recipe went to the Trash in the meantime', async () => {
+    const { app, db, config } = makeTestApp();
+    const { member, id } = await createMember(app, 'Issac');
+    const recipe = (await member.post('/api/recipes', recipeBody())).json.id;
+    const saved = await saveImage(db, config.dataDir, await photo(), id);
+    await member.del(`/api/recipes/${recipe}`);
+    await expect(useAsCover(db, config.dataDir, recipe, saved.id, { userId: id, apiKeyName: 'Claude' })).rejects.toMatchObject({ status: 404 });
+    expect(uploadCount(db)).toBe(0);
+    expect(filesIn(config.dataDir)).toEqual([]);
+  });
 });
 
 describe('meal plan checks', () => {
@@ -136,6 +148,27 @@ describe('meal plan checks', () => {
     ]);
     expect(await week('2026-11-23', '2026-11-29')).toEqual(await week('2026-11-16', '2026-11-22'));
   });
+
+  it('lets a meal whose recipe is in the Trash be marked as eating out, like any plain-text meal', async () => {
+    const { member, dinner } = await planSetup();
+    const recipe = (await member.post('/api/recipes', recipeBody({ title: 'Soy Sauce Chicken' }))).json.id;
+    await member.post('/api/plan/entries', { dates: ['2026-11-17'], rowId: dinner, recipeId: recipe });
+    await member.del(`/api/recipes/${recipe}`);
+    const entry = (await member.get(`/api/plan?${WEEK}`)).json.entries[0];
+    expect(entry).toMatchObject({ label: 'Soy Sauce Chicken', recipeId: null, eatingOut: false });
+
+    expect((await member.put(`/api/plan/entries/${entry.id}/eating-out`, { eatingOut: true })).status).toBe(200);
+    expect((await member.get(`/api/plan?${WEEK}`)).json.entries[0]).toMatchObject({ label: 'Soy Sauce Chicken', recipeId: null, eatingOut: true });
+    // It is a restaurant now: bringing the recipe back does not turn it into home cooking again.
+    await member.post(`/api/trash/${recipe}/restore`);
+    expect((await member.get(`/api/plan?${WEEK}`)).json.entries[0]).toMatchObject({ recipeId: null, eatingOut: true });
+  });
+
+  it('says which way round a date range should be', async () => {
+    const { member } = await planSetup();
+    expect((await member.get('/api/plan?from=2026-11-22&to=2026-11-16')).json.error).toBe('from must be on or before to');
+    expect((await member.get('/api/settings/holidays?from=2026-11-22&to=2026-11-16')).json.error).toBe('from must be on or before to');
+  });
 });
 
 describe('holidays', () => {
@@ -175,6 +208,11 @@ describe('ingredient amounts', () => {
     expect(parseQuantity('1 1/0')).toBeNull();
     expect(parseQuantity('1 1/2')).toBe(1.5);
   });
+
+  it('does not read a number too long to hold as infinity', () => {
+    const huge = '9'.repeat(400);
+    for (const s of [huge, `${huge}/1`, `${huge} 1/2`, `1 ${huge}/1`]) expect(parseQuantity(s)).toBeNull();
+  });
 });
 
 describe('page addresses', () => {
@@ -199,6 +237,9 @@ describe('page addresses', () => {
     const { member } = await planSetup();
     expect((await member.get('/api/recipes?collection=abc')).status).toBe(400);
     expect((await member.get('/api/recipes?collection=')).status).toBe(200);
+    for (const bad of ['0', '000', '-1', '1.5', '99999999999999999999']) {
+      expect((await member.get(`/api/recipes?collection=${bad}`)).status).toBe(400);
+    }
   });
 });
 
@@ -231,5 +272,20 @@ describe('Authorization headers that are not ours', () => {
     expect((await guest.request('GET', '/api/recipes', undefined, { authorization: 'Basic dXNlcjpwYXNz' })).status).toBe(200);
     expect((await member.request('GET', '/api/me/sessions', undefined, { authorization: 'Bearer some-other-token' })).status).toBe(200);
     expect((await guest.request('GET', '/api/recipes', undefined, { authorization: 'Bearer wc_notARealKey' })).status).toBe(401);
+    // Another service's token that merely starts with WC_ is not ours either.
+    expect((await guest.request('GET', '/api/recipes', undefined, { authorization: 'Bearer WC_other_service_token' })).status).toBe(200);
+  });
+
+  it('accept the word Bearer in any case, as the standard allows', async () => {
+    const { app } = makeTestApp();
+    const { member } = await createMember(app, 'Issac');
+    const key = (await member.post('/api/me/keys', { name: 'Claude', scope: 'write' })).json.key as string;
+    const guest = new Client(app);
+    for (const scheme of ['Bearer', 'bearer', 'BEARER']) {
+      const res = await guest.request('POST', '/api/recipes', recipeBody(), { authorization: `${scheme} ${key}` });
+      expect(res.status).toBe(201);
+    }
+    // The key itself is exact.
+    expect((await guest.request('POST', '/api/recipes', recipeBody(), { authorization: `Bearer ${key.toUpperCase()}` })).status).not.toBe(201);
   });
 });

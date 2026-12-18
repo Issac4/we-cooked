@@ -7,7 +7,7 @@ import type { z } from 'zod';
 import type { ApiError } from '@wecooked/shared';
 import type { AppEnv } from './env.js';
 import { ADMIN_COOKIE, readSession, SESSION_COOKIE } from './auth/sessions.js';
-import { readApiKey } from './auth/api-keys.js';
+import { isApiKeyHeader, readApiKey } from './auth/api-keys.js';
 
 export class HttpError extends Error {
   constructor(
@@ -71,7 +71,7 @@ export function clientIp(c: Context<AppEnv>): string {
  */
 export const loadSession: MiddlewareHandler<AppEnv> = async (c, next) => {
   const auth = c.req.header('authorization');
-  if (auth && /^Bearer\s+wc_/i.test(auth)) {
+  if (isApiKeyHeader(auth)) {
     const found = readApiKey(c.var.db, auth);
     if (!found) throw new HttpError(401, 'That API key is not valid (it may have been revoked)');
     c.set('user', found.user);

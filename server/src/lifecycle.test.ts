@@ -75,12 +75,45 @@ describe('onceShutdown', () => {
     expect(steps.log).toHaveBeenCalledTimes(1);
   });
 
-  it('exits with an error if a step fails', async () => {
-    const { steps, shutdown } = setup();
+  it('still finishes housekeeping and closes the database if the server fails to close', async () => {
+    const { steps, housekeeping, shutdown } = setup();
     steps.closeServer.mockRejectedValueOnce(new Error('stuck'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     shutdown('SIGTERM');
     await tick();
     expect(steps.closeDb).not.toHaveBeenCalled();
+    housekeeping.resolve();
+    await tick();
+    expect(steps.closeDb).toHaveBeenCalledTimes(1);
+    expect(steps.exit).toHaveBeenCalledTimes(1);
     expect(steps.exit).toHaveBeenCalledWith(1);
+  });
+
+  it('does not fire the time limit after a clean shutdown', async () => {
+    vi.useFakeTimers();
+    try {
+      const { steps, housekeeping, shutdown } = setup();
+      shutdown('SIGTERM');
+      housekeeping.resolve();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(steps.exit).toHaveBeenCalledWith(0);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(steps.exit).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('exits with an error when shutting down takes too long', async () => {
+    vi.useFakeTimers();
+    try {
+      const { steps, shutdown } = setup(); // housekeeping never finishes
+      shutdown('SIGTERM');
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(steps.exit).toHaveBeenCalledWith(1);
+      expect(steps.closeDb).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

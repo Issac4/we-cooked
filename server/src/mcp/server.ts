@@ -7,10 +7,11 @@ import type { Db } from '../db/index.js';
 import { planEntries, planRows, recipes, tagGroups, tags } from '../db/schema.js';
 import type { CurrentApiKey, CurrentUser } from '../env.js';
 import { HttpError } from '../http.js';
-import { createRecipe, getRecipe, listRecipes, setCoverPhoto, updateRecipe } from '../recipes/service.js';
+import { createRecipe, getRecipe, listRecipes, updateRecipe } from '../recipes/service.js';
 import { fetchImage } from '../photos/fetch-image.js';
 import { createPhotoDrop } from '../photos/photo-drop.js';
 import { saveImage } from '../routes/uploads.js';
+import { useAsCover } from '../photos/cover.js';
 import { addToCollection, listCollections, recipeIdsIn } from '../routes/collections.js';
 import { addComment, listComments } from '../routes/comments.js';
 import { addEntries, planView } from '../routes/plan.js';
@@ -250,7 +251,7 @@ export function buildMcpServer({ db, user, apiKey, publicUrl, dataDir, version }
         if (!canWrite) return readOnly();
         if (!getRecipe(db, recipeId)) return fail('Recipe not found.');
         const upload = await saveImage(db, dataDir, await fetchImage(url), user.id);
-        setCoverPhoto(db, recipeId, upload.id, actor);
+        await useAsCover(db, dataDir, recipeId, upload.id, actor);
         return ok({ recipeId, url: recipeUrl(recipeId), message: `Photo set (${upload.width}×${upload.height}).` });
       }),
   );

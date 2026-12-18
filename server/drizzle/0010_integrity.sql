@@ -1,4 +1,6 @@
-PRAGMA foreign_keys=OFF;--> statement-breakpoint
+-- The migrator runs this inside a transaction, where PRAGMA foreign_keys has no
+-- effect, so there is none here. No other table references the four rebuilt
+-- tables, so dropping and renaming them breaks no link.
 CREATE TABLE `__new_api_keys` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`user_id` integer NOT NULL,
@@ -15,7 +17,6 @@ CREATE TABLE `__new_api_keys` (
 INSERT INTO `__new_api_keys`("id", "user_id", "name", "prefix", "key_hash", "scope", "created_at", "last_used_at") SELECT "id", "user_id", "name", "prefix", "key_hash", "scope", "created_at", "last_used_at" FROM `api_keys`;--> statement-breakpoint
 DROP TABLE `api_keys`;--> statement-breakpoint
 ALTER TABLE `__new_api_keys` RENAME TO `api_keys`;--> statement-breakpoint
-PRAGMA foreign_keys=ON;--> statement-breakpoint
 CREATE UNIQUE INDEX `api_keys_key_hash_unique` ON `api_keys` (`key_hash`);--> statement-breakpoint
 CREATE INDEX `api_keys_user_idx` ON `api_keys` (`user_id`);--> statement-breakpoint
 CREATE INDEX `recipes_cover_photo_idx` ON `recipes` (`cover_photo`);--> statement-breakpoint

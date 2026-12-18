@@ -123,7 +123,8 @@ export function settingsRoutes() {
     const to = IsoDate.safeParse(c.req.query('to'));
     if (!from.success || !to.success) throw new HttpError(400, 'Use from and to as YYYY-MM-DD');
     const days = (toTime(to.data) - toTime(from.data)) / 86_400_000;
-    if (days < 0 || days > MAX_HOLIDAY_DAYS) throw new HttpError(400, 'Ask for at most 3 years of holidays at a time');
+    if (days < 0) throw new HttpError(400, 'from must be on or before to');
+    if (days > MAX_HOLIDAY_DAYS) throw new HttpError(400, 'Ask for at most 3 years of holidays at a time');
     return c.json(holidaysBetween(getSettings(c.var.db), from.data, to.data));
   });
 

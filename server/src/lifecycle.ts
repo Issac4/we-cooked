@@ -40,17 +40,26 @@ export function onceShutdown({ closeServer, idle, closeDb, exit, log = console.l
     if (started) return;
     started = true;
     log(`${signal} received, shutting down`);
-    setTimeout(() => exit(1), timeoutMs).unref();
+    const timer = setTimeout(() => exit(1), timeoutMs);
+    timer.unref?.();
     void (async () => {
+      let code = 0;
       try {
         await closeServer();
+      } catch (err) {
+        // Still let housekeeping finish and close the database properly.
+        console.error('Shutdown failed:', err);
+        code = 1;
+      }
+      try {
         await idle();
         closeDb();
-        exit(0);
       } catch (err) {
         console.error('Shutdown failed:', err);
-        exit(1);
+        code = 1;
       }
+      clearTimeout(timer);
+      exit(code);
     })();
   };
 }

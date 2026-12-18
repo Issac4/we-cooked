@@ -37,8 +37,10 @@ export function recipeRoutes() {
       .map(Number)
       .filter((n) => Number.isInteger(n) && n > 0);
     const collectionParam = c.req.query('collection') ?? '';
-    if (collectionParam && !/^[0-9]+$/.test(collectionParam)) throw new HttpError(400, 'collection must be a collection id');
     const collection = Number(collectionParam);
+    if (collectionParam && (!/^[1-9][0-9]*$/.test(collectionParam) || !Number.isSafeInteger(collection))) {
+      throw new HttpError(400, 'collection must be a collection id');
+    }
     let recipeIds: number[] | undefined;
     if (collection) {
       const ids = recipeIdsIn(c.var.db, collection);
