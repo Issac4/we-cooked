@@ -4,6 +4,8 @@ import Holidays from 'date-holidays';
 import {
   DEFAULT_SETTINGS,
   HouseholdSettings,
+  IsoDate,
+  toTime,
   type CalendarOption,
   type Holiday,
 } from '@wecooked/shared';
@@ -13,11 +15,23 @@ import type { AppEnv } from '../env.js';
 import { HttpError, humanOnly, parseBody, requireMember } from '../http.js';
 
 const KEY = 'household';
+const MAX_HOLIDAY_DAYS = 3 * 366;
 
+/**
+ * The stored settings, each one checked on its own: a value that no longer
+ * passes (written by an older or newer version) falls back to its default
+ * without taking the others with it.
+ */
 export function getSettings(db: Db): HouseholdSettings {
   const row = db.select().from(settings).where(eq(settings.key, KEY)).get();
-  const parsed = HouseholdSettings.partial().safeParse(row?.value ?? {});
-  return { ...DEFAULT_SETTINGS, ...(parsed.success ? parsed.data : {}) };
+  const stored = row?.value && typeof row.value === 'object' ? (row.value as Record<string, unknown>) : {};
+  const out: Record<string, unknown> = { ...DEFAULT_SETTINGS };
+  for (const [key, schema] of Object.entries(HouseholdSettings.shape)) {
+    if (!(key in stored)) continue;
+    const parsed = schema.safeParse(stored[key]);
+    if (parsed.success) out[key] = parsed.data;
+  }
+  return out as HouseholdSettings;
 }
 
 export function saveSettings(db: Db, next: HouseholdSettings): void {
@@ -46,7 +60,8 @@ export function isKnownCalendar(code: string): boolean {
 /** Public holidays between two dates for the household's calendars, minus hidden ones, plus one-offs. */
 export function holidaysBetween(s: HouseholdSettings, from: string, to: string): Holiday[] {
   const out = new Map<string, Holiday>();
-  const years = new Set([Number(from.slice(0, 4)), Number(to.slice(0, 4))]);
+  const years: number[] = [];
+  for (let y = Number(from.slice(0, 4)); y <= Number(to.slice(0, 4)); y++) years.push(y);
   for (const code of s.holidayCalendars) {
     const hd = calendar(code);
     if (!hd) continue;
@@ -104,10 +119,13 @@ export function settingsRoutes() {
   app.get('/calendars', (c) => c.json(calendarOptions()));
 
   app.get('/holidays', (c) => {
-    const from = c.req.query('from') ?? '';
-    const to = c.req.query('to') ?? '';
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) throw new HttpError(400, 'Use from and to as YYYY-MM-DD');
-    return c.json(holidaysBetween(getSettings(c.var.db), from, to));
+    const from = IsoDate.safeParse(c.req.query('from'));
+    const to = IsoDate.safeParse(c.req.query('to'));
+    if (!from.success || !to.success) throw new HttpError(400, 'Use from and to as YYYY-MM-DD');
+    const days = (toTime(to.data) - toTime(from.data)) / 86_400_000;
+    if (days < 0) throw new HttpError(400, 'from must be on or before to');
+    if (days > MAX_HOLIDAY_DAYS) throw new HttpError(400, 'Ask for at most 3 years of holidays at a time');
+    return c.json(holidaysBetween(getSettings(c.var.db), from.data, to.data));
   });
 
   return app;

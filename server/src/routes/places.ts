@@ -99,7 +99,7 @@ export function placeRoutes() {
     const id = Number(c.req.param('id'));
     const used = db.select({ n: sql<number>`count(*)` }).from(planEntries).where(eq(planEntries.placeId, id)).get()!.n;
     if (used) throw new HttpError(409, `This place is on the meal plan ${used === 1 ? 'once' : `${used} times`}. Merge it into another place instead.`);
-    db.delete(places).where(eq(places.id, id)).run();
+    if (!db.delete(places).where(eq(places.id, id)).run().changes) throw new HttpError(404, 'Place not found');
     return c.json({ ok: true });
   });
 

@@ -21,12 +21,14 @@ export function parseQuantity(input: string): number | null {
     }
   }
   if (!s) return total || null;
+  // Only a finite amount counts: "1/0", or digits too long to hold, would be infinity.
+  const finite = (n: number) => (Number.isFinite(n) ? n : null);
   const mixed = s.match(/^(\d+)\s+(\d+)\/(\d+)$/);
-  if (mixed) return total + Number(mixed[1]) + Number(mixed[2]) / Number(mixed[3]);
+  if (mixed) return finite(total + Number(mixed[1]) + Number(mixed[2]) / Number(mixed[3]));
   const frac = s.match(/^(\d+)\/(\d+)$/);
-  if (frac) return Number(frac[2]) ? total + Number(frac[1]) / Number(frac[2]) : null;
+  if (frac) return finite(total + Number(frac[1]) / Number(frac[2]));
   const n = Number(s.replace(',', '.'));
-  return Number.isFinite(n) && n >= 0 ? total + n : null;
+  return n >= 0 ? finite(total + n) : null;
 }
 
 /** 0.5 -> "½", 1.5 -> "1½", 2.333 -> "2⅓", 2.4 -> "2.4". */

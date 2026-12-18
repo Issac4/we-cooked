@@ -56,7 +56,7 @@ export function tagRoutes() {
     return c.json({ id: g.id, name: g.name, tags: [] } satisfies TagGroup, 201);
   });
 
-  app.patch('/groups/:id', requireMember, async (c) => {
+  app.patch('/groups/:id{[0-9]+}', requireMember, async (c) => {
     const id = Number(c.req.param('id'));
     const { name } = await parseBody(c, RenameInput);
     const db = c.var.db;
@@ -68,7 +68,7 @@ export function tagRoutes() {
     return c.json({ ok: true });
   });
 
-  app.delete('/groups/:id', humanOnly, (c) => {
+  app.delete('/groups/:id{[0-9]+}', humanOnly, (c) => {
     const removed = c.var.db.delete(tagGroups).where(eq(tagGroups.id, Number(c.req.param('id')))).run().changes;
     if (!removed) throw new HttpError(404, 'Group not found');
     return c.json({ ok: true });
@@ -91,7 +91,7 @@ export function tagRoutes() {
     return c.json({ id: t.id, groupId: t.groupId, name: t.name }, 201);
   });
 
-  app.patch('/:id', requireMember, async (c) => {
+  app.patch('/:id{[0-9]+}', requireMember, async (c) => {
     const id = Number(c.req.param('id'));
     const { name } = await parseBody(c, RenameInput);
     const db = c.var.db;
@@ -107,7 +107,7 @@ export function tagRoutes() {
     return c.json({ ok: true });
   });
 
-  app.delete('/:id', humanOnly, (c) => {
+  app.delete('/:id{[0-9]+}', humanOnly, (c) => {
     const removed = c.var.db.delete(tags).where(eq(tags.id, Number(c.req.param('id')))).run().changes;
     if (!removed) throw new HttpError(404, 'Tag not found');
     return c.json({ ok: true });

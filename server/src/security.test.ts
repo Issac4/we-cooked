@@ -54,7 +54,10 @@ describe('API keys can never delete anything', () => {
   it('treats a key with an unknown scope as read-only', async () => {
     const { db, asKey } = await setup();
     expect((await asKey('POST', '/api/recipes', recipeBody())).status).toBe(201);
+    // The database refuses unknown scopes now; switch that off to check the code's own fallback too.
+    db.$client.pragma('ignore_check_constraints = ON');
     db.$client.prepare("update api_keys set scope = 'something-else'").run();
+    db.$client.pragma('ignore_check_constraints = OFF');
     expect((await asKey('POST', '/api/recipes', recipeBody({ title: 'Other' }))).status).toBe(403);
     expect((await asKey('GET', '/api/recipes')).status).toBe(200);
   });
