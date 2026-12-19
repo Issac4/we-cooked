@@ -20,21 +20,27 @@ export type OfferUndo = (message: string, undo: () => Promise<unknown>) => void;
 /** A notice with an Undo button for a few seconds after a change to the plan. */
 export function useOfferUndo(): OfferUndo {
   const qc = useQueryClient();
-  return (message, undo) =>
+  return (message, undo) => {
+    // Sonner keeps the button clickable while the notice slides away; a second click must not undo twice.
+    let done = false;
     toast(message, {
       duration: 8000,
       action: {
         label: 'Undo',
-        onClick: () =>
-          undo()
+        onClick: () => {
+          if (done) return;
+          done = true;
+          void undo()
             .catch((err) => toast.error(formError(err) ?? 'Could not undo that'))
             .finally(() => {
               qc.invalidateQueries({ queryKey: planKey });
               qc.invalidateQueries({ queryKey: ['history'] });
               qc.invalidateQueries({ queryKey: ['places'] });
-            }),
+            });
+        },
       },
     });
+  };
 }
 
 /** After a move or copy: undo puts it back exactly, or takes the copy away. */

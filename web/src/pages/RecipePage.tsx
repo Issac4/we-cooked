@@ -174,10 +174,14 @@ function RecipeView({ id }: { id: number }) {
       qc.invalidateQueries({ queryKey: collectionsKey });
       qc.removeQueries({ queryKey: recipeKey(id) });
       navigate('/');
+      // The Undo button stays clickable while the notice slides away: restore only once.
+      let undone = false;
       toast(`Moved “${recipe.data?.title}” to the Trash`, {
         action: {
           label: 'Undo',
-          onClick: () =>
+          onClick: () => {
+            if (undone) return;
+            undone = true;
             api
               .post(`/trash/${id}/restore`)
               .then(() => {
@@ -185,7 +189,8 @@ function RecipeView({ id }: { id: number }) {
                 qc.invalidateQueries({ queryKey: collectionsKey });
                 navigate(`/recipes/${id}`);
               })
-              .catch((err) => toast.error(formError(err) ?? 'Could not bring it back. Try from the Trash.')),
+              .catch((err) => toast.error(formError(err) ?? 'Could not bring it back. Try from the Trash.'));
+          },
         },
       });
     },

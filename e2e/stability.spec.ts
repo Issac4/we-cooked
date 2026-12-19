@@ -99,6 +99,23 @@ test.describe.serial('stability', () => {
     await page.unroute(`**/api/trash/${id}/restore`);
   });
 
+  test('pressing Undo twice brings a recipe back from the Trash once, without an error', async () => {
+    const id = await addRecipe(page, 'Twice Tart');
+    await page.goto(`/recipes/${id}`);
+    page.once('dialog', (d) => d.accept());
+    await page.getByRole('button', { name: 'Move to Trash' }).click();
+    let restores = 0;
+    page.on('request', (r) => r.url().endsWith(`/api/trash/${id}/restore`) && restores++);
+    // The button stays focused while the notice slides away, so a quick second Enter reaches it too.
+    await page.locator('[data-sonner-toast]', { hasText: 'Moved “Twice Tart” to the Trash' }).getByRole('button', { name: 'Undo' }).focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { level: 1, name: 'Twice Tart' })).toBeVisible();
+    await page.waitForTimeout(500);
+    expect(restores).toBe(1);
+    await expect(page.getByText('Could not bring it back')).toHaveCount(0);
+  });
+
   test('a corrupted draft on this device is ignored instead of breaking the form', async () => {
     await page.goto('/');
     await page.evaluate(() => localStorage.setItem('wc-draft:new', JSON.stringify({ savedAt: 'yesterday', form: { title: 5, ingredients: 'none' } })));
@@ -107,6 +124,35 @@ test.describe.serial('stability', () => {
     await expect(page.getByText('You have unsaved changes')).toHaveCount(0);
     await page.getByLabel('Name', { exact: true }).fill('Fresh start');
     await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Fresh start');
+
+    // Not JSON at all: dropped, not kept to fail again next time.
+    await page.goto('/');
+    await page.evaluate(() => localStorage.setItem('wc-draft:new', '{not json'));
+    await page.goto('/recipes/new');
+    await expect(page.getByRole('heading', { name: 'New recipe' })).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem('wc-draft:new'))).toBeNull();
+
+    // A save time no date can hold.
+    const form = { title: 'From the future', otherName: '', description: '', coverPhoto: null, servings: '', prepMins: '', cookMins: '', ingredients: [], steps: [], links: [], tagIds: [] };
+    await page.goto('/');
+    await page.evaluate((f) => localStorage.setItem('wc-draft:new', JSON.stringify({ savedAt: 1e20, baseUpdatedAt: null, form: f })), form);
+    await page.goto('/recipes/new');
+    await expect(page.getByRole('heading', { name: 'New recipe' })).toBeVisible();
+    await expect(page.getByText('You have unsaved changes')).toHaveCount(0);
+  });
+
+  test('changes typed just before a save that finds the sign-in expired are kept as a draft', async ({ browser }) => {
+    const other = (await newMember(browser, 'Drafty')).page;
+    await other.goto('/recipes/new');
+    await expect(other.getByRole('heading', { name: 'New recipe' })).toBeVisible();
+    await other.context().clearCookies();
+    // Save at once, before the draft would be written on its own.
+    await other.getByLabel('Name', { exact: true }).fill('Last-second Laksa');
+    await other.getByRole('button', { name: 'Save recipe' }).click();
+    await expect(other.getByRole('link', { name: 'Sign in' }).first()).toBeVisible();
+    const draft = await other.evaluate(() => localStorage.getItem('wc-draft:new'));
+    expect(JSON.parse(draft ?? '{}').form?.title).toBe('Last-second Laksa');
+    await other.context().close();
   });
 
   test('removing a photo while a new one is still uploading keeps it removed', async () => {
@@ -146,6 +192,21 @@ test.describe.serial('stability', () => {
     await page.unroute(/\/api\/link-preview/);
   });
 
+  test('leaving a video link that already has a title does not count as a change', async () => {
+    const id = await addRecipe(page, 'Titled Tacos', { links: [{ url: 'https://www.youtube.com/watch?v=bbbbbbbbbbb', title: 'Our own title' }] });
+    await page.route(/\/api\/link-preview/, (route) => route.fulfill({ json: { title: 'Their title' } }));
+    await page.goto(`/recipes/${id}/edit`);
+    await page.getByLabel('Link', { exact: true }).focus();
+    await page.getByLabel('Link', { exact: true }).blur();
+    await page.waitForTimeout(500);
+    let asked = false;
+    page.once('dialog', (d) => ((asked = true), d.accept()));
+    await page.getByRole('complementary').getByRole('link', { name: 'Trash' }).click();
+    await expect(page).toHaveURL(/\/trash$/);
+    expect(asked).toBe(false);
+    await page.unroute(/\/api\/link-preview/);
+  });
+
   test('dragging the mouse from inside a dialog onto the backdrop does not close it', async () => {
     await page.goto('/');
     await page.getByRole('complementary').getByRole('button', { name: 'New collection' }).click();
@@ -174,6 +235,38 @@ test.describe.serial('stability', () => {
     await expect(page.getByText('Saving collections is broken')).toBeVisible();
     await expect(box).not.toBeChecked();
     await page.unroute('**/api/collections/*/recipes');
+  });
+
+  test('a failed collection tick is shown and put back even when another tick came after it', async () => {
+    const id = await addRecipe(page, 'Overlap Omelette');
+    const first = await (await page.request.post('/api/collections', { headers: SAME_ORIGIN, data: { name: 'Overlap one' } })).json();
+    await page.request.post('/api/collections', { headers: SAME_ORIGIN, data: { name: 'Overlap two' } });
+    await page.goto(`/recipes/${id}`);
+    // The first tick's save is held, then fails; the second goes through meanwhile.
+    let fail!: () => void;
+    const gate = new Promise<void>((r) => (fail = r));
+    await page.route(`**/api/collections/${first.id}/recipes`, async (route) => {
+      await gate;
+      await route.fulfill({ status: 500, json: { error: 'Overlap one is broken' } });
+    });
+    await page.getByRole('button', { name: 'Collection', exact: true }).click();
+    await page.getByRole('checkbox', { name: 'Overlap one' }).click();
+    await page.getByRole('checkbox', { name: 'Overlap two' }).click();
+    await expect(page.getByRole('checkbox', { name: 'Overlap two' })).toBeChecked();
+    fail();
+    await expect(page.getByText('Overlap one is broken')).toBeVisible();
+    await expect(page.getByRole('checkbox', { name: 'Overlap one' })).not.toBeChecked();
+    await expect(page.getByRole('checkbox', { name: 'Overlap two' })).toBeChecked();
+    await page.unroute(`**/api/collections/${first.id}/recipes`);
+  });
+
+  test('the AI rules box waits for the saved rules before taking typing', async () => {
+    const settings = await holdRequests(page, '**/api/settings');
+    await page.goto('/settings');
+    await expect(page.getByLabel('Rules for AI agents')).toBeDisabled();
+    settings.release();
+    await expect(page.getByLabel('Rules for AI agents')).toBeEnabled();
+    await page.unroute('**/api/settings');
   });
 
   test('unsaved AI rules survive another setting being saved', async () => {
@@ -228,7 +321,36 @@ test.describe.serial('stability', () => {
       await page.unroute(/\/api\/plan\?from=2026-11-23/);
     });
 
-    test('clicking Undo twice restores a removed meal once', async () => {
+    test('on a phone too, events from the week being left do not spill into the next one', async () => {
+      await page.setViewportSize({ width: 390, height: 900 });
+      await page.goto('/plan');
+      await expect(page.getByRole('button', { name: /Spill trip/ })).toBeVisible();
+      const next = await holdRequests(page, /\/api\/plan\?from=2026-11-23/);
+      await page.getByRole('button', { name: 'Next week' }).click();
+      await expect(page.getByText('23 – 29 Nov 2026')).toBeVisible();
+      await expect(page.getByRole('button', { name: /Spill trip/ })).toHaveCount(0);
+      next.release();
+      await page.unroute(/\/api\/plan\?from=2026-11-23/);
+      await page.setViewportSize({ width: 1440, height: 1000 });
+    });
+
+    test('a failed delete of an event is not shown again when the next event is opened', async () => {
+      await page.goto('/plan');
+      await page.route('**/api/plan/events/*', (route) => (route.request().method() === 'DELETE' ? route.fulfill({ status: 500, json: { error: 'Deleting events is broken' } }) : route.fallback()));
+      await page.getByRole('button', { name: /Spill trip/ }).click();
+      const dialog = page.getByRole('dialog', { name: 'Edit event' });
+      await dialog.getByRole('button', { name: 'Delete event' }).click();
+      await expect(dialog.getByText('Deleting events is broken')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      await page.getByRole('button', { name: 'Add event' }).click();
+      await expect(page.getByRole('dialog', { name: 'Add event' })).toBeVisible();
+      await expect(page.getByText('Deleting events is broken')).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await page.unroute('**/api/plan/events/*');
+    });
+
+    test('pressing Undo twice restores a removed meal once', async () => {
       const lunch = await rowId(page, 'Lunch');
       await page.request.post('/api/plan/entries', { headers: SAME_ORIGIN, data: { dates: ['2026-11-16'], rowId: lunch, recipeId: null, placeId: null, text: 'Double Dumplings' } });
       await page.goto('/plan');
@@ -236,7 +358,10 @@ test.describe.serial('stability', () => {
       await page.getByRole('button', { name: 'Options for Double Dumplings' }).click();
       await page.getByRole('menuitem', { name: 'Remove' }).click();
       await expect(page.getByRole('group', { name: 'Double Dumplings' })).toHaveCount(0);
-      await page.locator('[data-sonner-toast]', { hasText: 'Removed “Double Dumplings”' }).getByRole('button', { name: 'Undo' }).dblclick();
+      // The button stays focused while the notice slides away, so a quick second Enter reaches it too.
+      await page.locator('[data-sonner-toast]', { hasText: 'Removed “Double Dumplings”' }).getByRole('button', { name: 'Undo' }).focus();
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Enter');
       await expect(page.getByRole('group', { name: 'Double Dumplings' })).toHaveCount(1);
       await page.waitForTimeout(500);
       const view = await (await page.request.get('/api/plan?from=2026-11-16&to=2026-11-22')).json();

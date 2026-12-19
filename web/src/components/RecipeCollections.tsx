@@ -77,30 +77,33 @@ export function RecipeCollections({ recipe }: { recipe: Recipe }) {
                       const add = e.target.checked;
                       setPending((p) => ({ ...p, [c.id]: add }));
                       inFlight.current[c.id] = (inFlight.current[c.id] ?? 0) + 1;
-                      // Show the change at once (a refresh already on its way must not undo it); a failed save puts it back.
-                      void qc.cancelQueries({ queryKey: recipeKey(recipe.id) });
-                      qc.setQueryData<Recipe>(recipeKey(recipe.id), (r) => {
-                        if (!r) return r;
-                        const others = r.collections.filter((x) => x.id !== c.id);
-                        return { ...r, collections: add ? [...others, { id: c.id, name: c.name, color: c.color }] : others };
-                      });
-                      membership.mutate(
-                        { collectionId: c.id, recipeIds: [recipe.id], add },
-                        {
-                          onError: (err) => {
-                            toast.error(formError(err) ?? `Could not ${add ? 'add it to' : 'remove it from'} ${c.name}`);
-                            qc.invalidateQueries({ queryKey: recipeKey(recipe.id) });
-                          },
-                          onSettled: () => {
-                            inFlight.current[c.id] = (inFlight.current[c.id] ?? 1) - 1;
-                            if (inFlight.current[c.id]! > 0) return;
-                            setPending((p) => {
-                              const { [c.id]: _done, ...rest } = p;
-                              return rest;
-                            });
-                          },
-                        },
-                      );
+                      // Show the change at once (a refresh already on its way must not undo it); a failed save puts it back at once.
+                      const show = (inIt: boolean) => {
+                        void qc.cancelQueries({ queryKey: recipeKey(recipe.id) });
+                        qc.setQueryData<Recipe>(recipeKey(recipe.id), (r) => {
+                          if (!r) return r;
+                          const others = r.collections.filter((x) => x.id !== c.id);
+                          return { ...r, collections: inIt ? [...others, { id: c.id, name: c.name, color: c.color }] : others };
+                        });
+                      };
+                      show(add);
+                      // mutateAsync, not mutate with callbacks: when ticks overlap, mutate only reports back on the last one.
+                      membership
+                        .mutateAsync({ collectionId: c.id, recipeIds: [recipe.id], add })
+                        .catch((err) => {
+                          toast.error(formError(err) ?? `Could not ${add ? 'add it to' : 'remove it from'} ${c.name}`);
+                          show(!add);
+                          setPending((p) => ({ ...p, [c.id]: !add }));
+                          qc.invalidateQueries({ queryKey: recipeKey(recipe.id) });
+                        })
+                        .finally(() => {
+                          inFlight.current[c.id] = (inFlight.current[c.id] ?? 1) - 1;
+                          if (inFlight.current[c.id]! > 0) return;
+                          setPending((p) => {
+                            const { [c.id]: _done, ...rest } = p;
+                            return rest;
+                          });
+                        });
                     }}
                   />
                   <span className="size-2.5 shrink-0 rounded-[3px]" style={{ background: colorHex(c.color) }} aria-hidden="true" />

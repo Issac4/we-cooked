@@ -21,7 +21,8 @@ const draftKey = (id: number | null) => `wc-draft:${id ?? 'new'}`;
 const text = z.string();
 /** A saved draft must still fit this form; one from an older version (or damaged) is dropped. */
 const DraftSchema: z.ZodType<Draft> = z.object({
-  savedAt: z.number(),
+  // The range a date can hold, so "saved 3 days ago" can always be written.
+  savedAt: z.number().min(-8.64e15).max(8.64e15),
   baseUpdatedAt: z.number().nullable(),
   form: z.object({
     title: text,
@@ -42,7 +43,13 @@ function readDraft(id: number | null): Draft | null {
   try {
     const raw = localStorage.getItem(draftKey(id));
     if (!raw) return null;
-    const draft = DraftSchema.safeParse(JSON.parse(raw));
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      parsed = null;
+    }
+    const draft = DraftSchema.safeParse(parsed);
     if (draft.success) return draft.data;
     localStorage.removeItem(draftKey(id));
     return null;
@@ -78,11 +85,24 @@ function Form({ recipe }: { recipe: Recipe | null }) {
   };
 
   // Keep an unsaved copy on this device so a closed tab or lost connection loses nothing.
+  // Changes not written yet: written at once if the form closes first (e.g. a lost sign-in swaps it for "Sign in").
+  const unwritten = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (!dirty) return;
-    const t = setTimeout(() => writeDraft(id, { savedAt: Date.now(), baseUpdatedAt, form }), 400);
+    const write = () => {
+      unwritten.current = null;
+      writeDraft(id, { savedAt: Date.now(), baseUpdatedAt, form });
+    };
+    unwritten.current = write;
+    const t = setTimeout(write, 400);
     return () => clearTimeout(t);
   }, [form, dirty, id, baseUpdatedAt]);
+  useEffect(
+    () => () => {
+      if (!saved.current) unwritten.current?.();
+    },
+    [],
+  );
 
   const save = useMutation({
     mutationFn: async () => {
@@ -107,6 +127,7 @@ function Form({ recipe }: { recipe: Recipe | null }) {
     },
     onSuccess: (r) => {
       saved.current = true;
+      unwritten.current = null;
       writeDraft(id, null);
       qc.setQueryData(recipeKey(r.id), r);
       qc.invalidateQueries({ queryKey: ['recipes'] });

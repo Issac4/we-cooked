@@ -396,11 +396,16 @@ export function StepsEditor({ steps, setForm, errors }: { steps: StepRow[]; setF
 export function LinksEditor({ links, setForm, errors }: { links: FormState['links']; setForm: SetForm; errors: FormErrors }) {
   const update = (key: string, patch: Partial<FormState['links'][number]>) =>
     setForm((f) => ({ ...f, links: f.links.map((l) => (l.key === key ? { ...l, ...patch } : l)) }));
+  // The links as last shown, so a late answer can tell whether it still fits.
+  const latest = useRef(links);
+  latest.current = links;
+  const untitled = (key: string, url: string) => latest.current.some((l) => l.key === key && l.url === url && !l.title);
   const fetchTitle = async (key: string, url: string) => {
-    if (!/youtu\.?be/.test(url)) return;
+    if (!/youtu\.?be/.test(url) || !untitled(key, url)) return;
     try {
       const { title } = await api.get(`/link-preview?url=${encodeURIComponent(url)}`, LinkPreview);
-      // Only if the link is still the one we looked up.
+      // Only if the link is still the one we looked up and still has no title (a no-op must not mark the form changed).
+      if (!untitled(key, url)) return;
       setForm((f) => ({ ...f, links: f.links.map((l) => (l.key === key && l.url === url && !l.title ? { ...l, title } : l)) }));
     } catch {
       /* no title is fine */

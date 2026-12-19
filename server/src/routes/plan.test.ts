@@ -341,6 +341,10 @@ describe('household settings and holidays', () => {
       ['2026-12-25', 'Christmas Day'],
       ['2026-12-31', 'Family reunion'],
     ]);
+
+    // The same holiday hidden twice is stored once.
+    const twice = await member.patch('/api/settings', { hiddenHolidays: ['2026-12-26', '2026-12-26'], holidayCalendars: ['HK', 'HK'] });
+    expect(twice.json).toMatchObject({ hiddenHolidays: ['2026-12-26'], holidayCalendars: ['HK'] });
   });
 
   it('names event colours; blank names are dropped, and the plan carries them', async () => {

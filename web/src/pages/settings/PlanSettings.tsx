@@ -215,7 +215,7 @@ export function PlanSettings() {
                 onClick={() =>
                   h.calendar === 'Household'
                     ? save.mutate({ extraHolidays: s.extraHolidays.filter((x) => x.date !== h.date) })
-                    : save.mutate({ hiddenHolidays: [...s.hiddenHolidays, h.date] })
+                    : save.mutate({ hiddenHolidays: [...new Set([...s.hiddenHolidays, h.date])] })
                 }
               >
                 {h.calendar === 'Household' ? 'Remove' : 'Hide'}

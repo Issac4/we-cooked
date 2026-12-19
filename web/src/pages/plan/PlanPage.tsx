@@ -266,11 +266,9 @@ function betweenSlot(e: PlanEvent, rows: PlanRow[]): number | null {
   return e.afterRowId !== null && rows.some((r) => r.id === e.afterRowId) ? e.afterRowId : null;
 }
 
-function EventBars({ events: all, days, onEdit, onAdd }: { events: PlanEvent[]; days: DayInfo[]; onEdit: (e: PlanEvent) => void; onAdd: () => void }) {
+function EventBars({ events, days, onEdit, onAdd }: { events: PlanEvent[]; days: DayInfo[]; onEdit: (e: PlanEvent) => void; onAdd: () => void }) {
   const first = days[0]!.iso;
   const last = days[6]!.iso;
-  // While the next week loads, the previous week's events are still at hand: show only this week's.
-  const events = all.filter((e) => e.from <= last && e.to >= first);
   return (
     <div className="grid grid-cols-[116px_repeat(7,minmax(126px,1fr))] gap-y-1 border-b border-line py-1.5">
       <div className="row-span-full flex items-center px-4 text-xs font-semibold tracking-[0.06em] text-muted uppercase" style={{ gridRow: `1 / span ${Math.max(1, events.length)}` }}>
@@ -589,7 +587,8 @@ function Planner() {
   if (!start || !plan.data) {
     return plan.isError || settings.isError ? <Alert>{formError(plan.error ?? settings.error)}</Alert> : null;
   }
-  const view = plan.data;
+  // While the next week loads, the last one's answer is still shown: keep only events that touch this week.
+  const view = { ...plan.data, events: plan.data.events.filter((e) => e.from <= days[6]!.iso && e.to >= days[0]!.iso) };
   const awayDates = new Set(days.filter((d) => view.events.some((e) => e.away && e.from <= d.iso && d.iso <= e.to)).map((d) => d.iso));
   const redDates = new Set(view.holidays.map((h) => h.date));
   const isThisWeek = start === startOfWeek(todayIso(), weekStart);
