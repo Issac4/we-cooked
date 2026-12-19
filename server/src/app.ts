@@ -25,7 +25,7 @@ import { settingsRoutes } from './routes/settings.js';
 import { linkPreviewRoutes, recipeRoutes, trashRoutes } from './routes/recipes.js';
 import { tagRoutes } from './routes/tags.js';
 import { servePhotos, uploadRoutes } from './routes/uploads.js';
-import { photoDropRoutes } from './photos/photo-drop.js';
+import { photoDropRoutes } from './routes/photo-drop.js';
 
 export interface AppDeps {
   config: Config;

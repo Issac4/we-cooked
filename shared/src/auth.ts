@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { normalizeKey } from './text.js';
 
 /** Letters in any language, digits, spaces and . _ - ; 2–32 characters. */
 export const Username = z
@@ -15,7 +16,7 @@ export const Password = z
 
 /** Key used for case-insensitive uniqueness and login lookup. */
 export function usernameKey(username: string): string {
-  return username.trim().normalize('NFKC').toLowerCase();
+  return normalizeKey(username);
 }
 
 export const LoginRequest = z.object({

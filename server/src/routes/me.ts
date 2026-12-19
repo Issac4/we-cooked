@@ -6,7 +6,7 @@ import { signOutAllDevices } from '../auth/sessions.js';
 import { sessions, users } from '../db/schema.js';
 import type { AppEnv } from '../env.js';
 import { HttpError, humanOnly, parseBody } from '../http.js';
-import { toMe } from './auth.js';
+import { toMe } from '../auth/me.js';
 
 /** The signed-in member managing their own account. */
 export function meRoutes() {

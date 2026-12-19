@@ -9,10 +9,11 @@ import {
   type TokenStatus,
 } from '@wecooked/shared';
 import { hashPassword, sha256, verifyPassword } from '../auth/crypto.js';
+import { toMe } from '../auth/me.js';
 import { FailureLimiter } from '../auth/rate-limit.js';
 import { endSession, signOutAllDevices, startSession } from '../auth/sessions.js';
 import { adminLog, invites, resetTokens, users } from '../db/schema.js';
-import type { AppEnv, CurrentUser } from '../env.js';
+import type { AppEnv } from '../env.js';
 import { clientIp, HttpError, parseBody } from '../http.js';
 
 const MINUTES_15 = 15 * 60 * 1000;
@@ -20,10 +21,6 @@ const MINUTES_15 = 15 * 60 * 1000;
 const inviteGone = () => new HttpError(410, 'This invite link has expired or was already used. Ask for a new one.');
 const resetGone = () => new HttpError(410, 'This reset link has expired or was already used. Ask for a new one.');
 const usernameTaken = () => new HttpError(409, 'That username is taken', { username: 'That username is taken' });
-
-export function toMe(user: CurrentUser): NonNullable<MeResponse['user']> {
-  return { id: user.id, username: user.username, passwordResetAt: user.passwordResetAt };
-}
 
 export function authRoutes() {
   const app = new Hono<AppEnv>();

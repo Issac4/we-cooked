@@ -2,8 +2,8 @@ import dns from 'node:dns';
 import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
-import { HttpError } from '../http.js';
-import { MAX_UPLOAD_BYTES } from '../routes/uploads.js';
+import { HttpError } from '../errors.js';
+import { MAX_UPLOAD_BYTES } from '../uploads/service.js';
 
 /** Longest silence while waiting for the site. */
 const IDLE_TIMEOUT_MS = 15_000;

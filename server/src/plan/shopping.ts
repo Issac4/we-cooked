@@ -2,9 +2,12 @@ import { inArray } from 'drizzle-orm';
 import { formatQuantity, MAX_STAPLES, NEVER_SHOPPED, shoppingKey, type Ingredient, type ShoppingItem, type ShoppingList, type ShoppingTyped } from '@wecooked/shared';
 import type { Db } from '../db/index.js';
 import { recipes } from '../db/schema.js';
-import { HttpError } from '../http.js';
-import { getSettings, saveSettings } from './settings.js';
-import { entriesBetween, eventsBetween, rowsInOrder } from './plan.js';
+import { HttpError } from '../errors.js';
+import { getSettings, saveSettings } from '../settings/service.js';
+import { entriesBetween } from './entries.js';
+import { checkPlanRange } from './range.js';
+import { eventsBetween } from './events.js';
+import { rowsInOrder } from './rows.js';
 
 const NEVER = new Set(NEVER_SHOPPED.map(shoppingKey));
 const OPTIONAL = /可選|可省|optional/i;
@@ -19,7 +22,8 @@ function amountOf(i: Ingredient): string {
  * What to buy for the planned meals between two dates: every ingredient of the planned recipes,
  * counted once per meal, plus typed meals grouped by their text. Eating out and away days are skipped.
  */
-export function shoppingList(db: Db, from: string, to: string): ShoppingList {
+export function shoppingList(db: Db, fromDate: unknown, toDate: unknown): ShoppingList {
+  const { from, to } = checkPlanRange(fromDate, toDate);
   const rows = rowsInOrder(db);
   const rowName = new Map(rows.map((r) => [r.id, r.name]));
   const away = eventsBetween(db, from, to).filter((e) => e.away);
@@ -79,14 +83,14 @@ export function shoppingList(db: Db, from: string, to: string): ShoppingList {
 
 /** Mark or unmark an ingredient as usually at home. Read and written in one go so two people never undo each other. */
 export function setStaple(db: Db, name: string, staple: boolean): string[] {
-  return db.transaction(() => {
-    const current = getSettings(db);
+  return db.transaction((tx) => {
+    const current = getSettings(tx);
     const key = shoppingKey(name);
     const others = current.staples.filter((s) => shoppingKey(s) !== key);
     const next = staple ? [...others, name.trim()] : others;
     // Past the settings limit the whole settings record would fail to load: refuse instead.
     if (next.length > MAX_STAPLES) throw new HttpError(400, `You can mark at most ${MAX_STAPLES} items as usually at home`);
-    saveSettings(db, { ...current, staples: next });
+    saveSettings(tx, { ...current, staples: next });
     return next;
   });
 }

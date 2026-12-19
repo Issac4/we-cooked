@@ -4,8 +4,8 @@ import path from 'node:path';
 import { loadConfig } from '../config.js';
 import { openDb, type Db } from '../db/index.js';
 import { createApp } from '../app.js';
-import { seedDefaultTags } from '../routes/tags.js';
-import { seedDefaultRows } from '../routes/plan.js';
+import { seedDefaultTags } from '../tags/service.js';
+import { seedDefaultRows } from '../plan/rows.js';
 
 export const ADMIN_PASSWORD = 'test-admin-password-1234';
 

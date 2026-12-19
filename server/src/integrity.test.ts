@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseQuantity } from '@wecooked/shared';
 import { createPhotoDrop } from './photos/photo-drop.js';
 import { useAsCover } from './photos/cover.js';
-import { cleanOrphanUploads, saveImage } from './routes/uploads.js';
+import { cleanOrphanUploads, saveImage } from './uploads/service.js';
 import { Client, createMember, makeTestApp, recipeBody } from './test/helpers.js';
 
 const WEEK = 'from=2026-11-16&to=2026-11-22';

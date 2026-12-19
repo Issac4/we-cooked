@@ -93,9 +93,12 @@ function withContentRules<T extends z.ZodType<Content>>(schema: T) {
     .refine((v) => v.recipeId === null || (v.placeId === null && !v.eatingOut), { message: 'A recipe is cooked at home, so it cannot be eating out', path: ['eatingOut'] });
 }
 
+/** The most days one meal is added to at once (about two months), on the website and by AI agents. */
+export const MAX_ENTRY_DATES = 62;
+
 export const AddEntries = withContentRules(
   z.object({
-    dates: z.array(IsoDate).min(1, 'Pick at least one day').max(62),
+    dates: z.array(IsoDate).min(1, 'Pick at least one day').max(MAX_ENTRY_DATES),
     rowId: z.number().int().positive(),
     ...entryContent,
   }),
