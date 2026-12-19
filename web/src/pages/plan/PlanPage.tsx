@@ -187,7 +187,11 @@ function AddRow() {
       className="flex flex-wrap items-center gap-2"
       onSubmit={(e) => {
         e.preventDefault();
-        if (name.trim()) add.mutate(name.trim(), { onSuccess: () => (setName(''), setOpen(false)) });
+        if (name.trim())
+          add.mutate(name.trim(), {
+            onSuccess: () => (setName(''), setOpen(false)),
+            onError: (err) => toast.error(formError(err) ?? 'Could not add the row'),
+          });
       }}
     >
       <label htmlFor="new-row" className="font-semibold">
@@ -262,9 +266,11 @@ function betweenSlot(e: PlanEvent, rows: PlanRow[]): number | null {
   return e.afterRowId !== null && rows.some((r) => r.id === e.afterRowId) ? e.afterRowId : null;
 }
 
-function EventBars({ events, days, onEdit, onAdd }: { events: PlanEvent[]; days: DayInfo[]; onEdit: (e: PlanEvent) => void; onAdd: () => void }) {
+function EventBars({ events: all, days, onEdit, onAdd }: { events: PlanEvent[]; days: DayInfo[]; onEdit: (e: PlanEvent) => void; onAdd: () => void }) {
   const first = days[0]!.iso;
   const last = days[6]!.iso;
+  // While the next week loads, the previous week's events are still at hand: show only this week's.
+  const events = all.filter((e) => e.from <= last && e.to >= first);
   return (
     <div className="grid grid-cols-[116px_repeat(7,minmax(126px,1fr))] gap-y-1 border-b border-line py-1.5">
       <div className="row-span-full flex items-center px-4 text-xs font-semibold tracking-[0.06em] text-muted uppercase" style={{ gridRow: `1 / span ${Math.max(1, events.length)}` }}>
@@ -311,11 +317,15 @@ function WeekGrid({ view, days, actions, onEditEvent, onAddEvent }: { view: Plan
   const inGap = (afterRowId: number | null) => between.filter((e) => betweenSlot(e, view.rows) === afterRowId);
   useEffect(() => {
     const set = (e: KeyboardEvent) => (altDown.current = e.altKey);
+    // Alt released in another window never sends keyup here.
+    const reset = () => (altDown.current = false);
     window.addEventListener('keydown', set);
     window.addEventListener('keyup', set);
+    window.addEventListener('blur', reset);
     return () => {
       window.removeEventListener('keydown', set);
       window.removeEventListener('keyup', set);
+      window.removeEventListener('blur', reset);
     };
   }, []);
   const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 6 } }));
@@ -328,6 +338,13 @@ function WeekGrid({ view, days, actions, onEditEvent, onAddEvent }: { view: Plan
     if (block) setTimeout(() => window.removeEventListener('click', block, true), 100);
     blockClick.current = null;
   };
+  // Leaving the page mid-drag must not leave the click blocker behind.
+  useEffect(
+    () => () => {
+      if (blockClick.current) window.removeEventListener('click', blockClick.current, true);
+    },
+    [],
+  );
   const onDragStart = (e: DragStartEvent) => {
     setDraggingEvent(!!e.active.data.current?.event);
     releaseClick();

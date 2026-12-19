@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useBlocker, useNavigate, useParams } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Recipe } from '@wecooked/shared';
+import { z } from 'zod';
+import { Recipe, StepSection } from '@wecooked/shared';
 import { api, ApiError, formError } from '../../lib/api';
-import { recipeKey, useRecipe, useTagGroups } from '../../lib/recipes';
+import { recipeIdFrom, recipeKey, useRecipe, useTagGroups } from '../../lib/recipes';
+import { NotFound } from '../Placeholders';
 import { Alert, Button, TextField, relativeDay } from '../../components/ui';
 import { CoverPhoto, IngredientsEditor, LinksEditor, SectionCard, StepsEditor, TagPicker } from './parts';
 import { emptyForm, formFromRecipe, toInput, translatePath, type FormErrors, type FormState } from './state';
@@ -16,10 +18,34 @@ interface Draft {
 
 const draftKey = (id: number | null) => `wc-draft:${id ?? 'new'}`;
 
+const text = z.string();
+/** A saved draft must still fit this form; one from an older version (or damaged) is dropped. */
+const DraftSchema: z.ZodType<Draft> = z.object({
+  savedAt: z.number(),
+  baseUpdatedAt: z.number().nullable(),
+  form: z.object({
+    title: text,
+    otherName: text,
+    description: text,
+    coverPhoto: text.nullable(),
+    servings: text,
+    prepMins: text,
+    cookMins: text,
+    ingredients: z.array(z.object({ key: text, name: text, items: z.array(z.object({ key: text, quantity: text, unit: text, name: text, note: text })) })),
+    steps: z.array(z.object({ key: text, section: StepSection, title: text, text, timer: text })),
+    links: z.array(z.object({ key: text, url: text, title: text })),
+    tagIds: z.array(z.number()),
+  }),
+});
+
 function readDraft(id: number | null): Draft | null {
   try {
     const raw = localStorage.getItem(draftKey(id));
-    return raw ? (JSON.parse(raw) as Draft) : null;
+    if (!raw) return null;
+    const draft = DraftSchema.safeParse(JSON.parse(raw));
+    if (draft.success) return draft.data;
+    localStorage.removeItem(draftKey(id));
+    return null;
   } catch {
     return null;
   }
@@ -216,7 +242,12 @@ export function NewRecipePage() {
 }
 
 export function EditRecipePage() {
-  const id = Number(useParams().id);
+  const id = recipeIdFrom(useParams().id);
+  if (id === null) return <NotFound />;
+  return <EditRecipe id={id} />;
+}
+
+function EditRecipe({ id }: { id: number }) {
   const recipe = useRecipe(id, { fresh: true });
   if (recipe.isError) return <Alert>{formError(recipe.error)}</Alert>;
   if (!recipe.isFetchedAfterMount || !recipe.data) return null;

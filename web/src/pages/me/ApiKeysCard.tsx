@@ -158,6 +158,8 @@ export function ApiKeysCard() {
         </Button>
       </form>
       {formError(create.error) && <Alert>{formError(create.error)}</Alert>}
+      {formError(revoke.error) && <Alert>{formError(revoke.error)}</Alert>}
+      {keys.isError && <Alert>{formError(keys.error)}</Alert>}
     </Card>
   );
 }

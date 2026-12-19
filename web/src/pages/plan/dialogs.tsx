@@ -521,7 +521,7 @@ export function EventDialog({ open, onClose, event, defaultFrom, rows, colorName
             {name.trim() || 'Preview'}
           </span>
         </div>
-        {formError(save.error) && <Alert>{formError(save.error)}</Alert>}
+        {formError(save.error ?? remove.error) && <Alert>{formError(save.error ?? remove.error)}</Alert>}
         <div className="flex flex-wrap justify-end gap-2">
           {event && (
             <Button variant="danger" className="mr-auto" busy={remove.isPending} onClick={() => remove.mutate(event.id, { onSuccess: onClose })}>

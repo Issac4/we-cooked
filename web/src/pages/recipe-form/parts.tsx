@@ -1,5 +1,6 @@
 import { useRef, useState, type InputHTMLAttributes } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { ArrowDown, ArrowUp, ImagePlus, Plus, Trash2, X } from 'lucide-react';
 import { LinkPreview, Tag, photoUrl, type StepSection, type TagGroup } from '@wecooked/shared';
 import { api, ApiError, formError, uploadPhoto } from '../../lib/api';
@@ -55,7 +56,15 @@ export function SectionCard({ title, hint, children }: { title: string; hint?: s
 
 export function CoverPhoto({ value, onChange }: { value: string | null; onChange: (id: string | null) => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const upload = useMutation({ mutationFn: uploadPhoto, onSuccess: (u) => onChange(u.id) });
+  // Each pick or removal starts a new round; an upload that finishes after a later one is ignored.
+  const round = useRef(0);
+  const upload = useMutation({
+    mutationFn: ({ file }: { file: File; round: number }) => uploadPhoto(file),
+    onSuccess: (u, vars) => {
+      if (vars.round === round.current) onChange(u.id);
+    },
+  });
+  const uploading = upload.isPending && upload.variables?.round === round.current;
   return (
     <div className="flex flex-col gap-2">
       <span className="text-[13px] font-semibold text-ink-2">Cover photo</span>
@@ -71,21 +80,28 @@ export function CoverPhoto({ value, onChange }: { value: string | null; onChange
             className="sr-only"
             onChange={(e) => {
               const file = e.target.files?.[0];
-              if (file) upload.mutate(file);
+              if (file) upload.mutate({ file, round: ++round.current });
               e.target.value = '';
             }}
           />
-          <Button variant="secondary" busy={upload.isPending} onClick={() => inputRef.current?.click()}>
-            {upload.isPending ? 'Uploading…' : value ? 'Replace photo' : 'Choose photo'}
+          <Button variant="secondary" busy={uploading} onClick={() => inputRef.current?.click()}>
+            {uploading ? 'Uploading…' : value ? 'Replace photo' : 'Choose photo'}
           </Button>
           {value && (
-            <Button variant="ghost" size="sm" onClick={() => onChange(null)}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                round.current++;
+                onChange(null);
+              }}
+            >
               Remove photo
             </Button>
           )}
         </div>
       </div>
-      {upload.isError && <Alert>{formError(upload.error)}</Alert>}
+      {upload.isError && upload.variables?.round === round.current && <Alert>{formError(upload.error)}</Alert>}
     </div>
   );
 }
@@ -112,8 +128,10 @@ function NewTag({ group, onCreated }: { group: TagGroup; onCreated: (id: number)
           onCreated(existing.id);
           setName('');
           setOpen(false);
+          return;
         }
       }
+      toast.error(formError(err) ?? 'Could not add the tag');
     },
   });
   if (!open) {
@@ -382,7 +400,8 @@ export function LinksEditor({ links, setForm, errors }: { links: FormState['link
     if (!/youtu\.?be/.test(url)) return;
     try {
       const { title } = await api.get(`/link-preview?url=${encodeURIComponent(url)}`, LinkPreview);
-      setForm((f) => ({ ...f, links: f.links.map((l) => (l.key === key && !l.title ? { ...l, title } : l)) }));
+      // Only if the link is still the one we looked up.
+      setForm((f) => ({ ...f, links: f.links.map((l) => (l.key === key && l.url === url && !l.title ? { ...l, title } : l)) }));
     } catch {
       /* no title is fine */
     }

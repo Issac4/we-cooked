@@ -146,7 +146,7 @@ function Dashboard({ expiresAt }: { expiresAt: number }) {
   const signOut = useMutation({ mutationFn: (m: AdminMember) => api.post(`/admin/members/${m.id}/sign-out`), onSettled: refresh });
   const remove = useMutation({ mutationFn: (m: AdminMember) => api.del(`/admin/members/${m.id}`), onSettled: refresh });
 
-  const actionError = [createInvite, cancelInvite, resetLink, signOut, remove].map((m) => formError(m.error)).find(Boolean);
+  const actionError = [lock, createInvite, cancelInvite, resetLink, signOut, remove, members, invites, log].map((m) => formError(m.error)).find(Boolean);
 
   return (
     <div className="min-h-screen">

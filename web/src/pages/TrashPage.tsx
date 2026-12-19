@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { TrashItem } from '@wecooked/shared';
 import { api, formError } from '../lib/api';
+import { collectionsKey } from '../lib/collections';
 import { RecipePhoto } from '../components/RecipePhoto';
 import { Alert, Button, formatDate } from '../components/ui';
 
@@ -14,6 +15,7 @@ export function TrashPage() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['trash'] });
       qc.invalidateQueries({ queryKey: ['recipes'] });
+      qc.invalidateQueries({ queryKey: collectionsKey });
     },
   });
   return (

@@ -3,7 +3,9 @@ import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from 'react-router/dom';
 import { Toaster } from 'sonner';
-import { ApiError } from './lib/api';
+import { ApiError, onSignedOut } from './lib/api';
+import { ME_KEY } from './lib/session';
+import { AppErrorBoundary } from './components/ErrorScreen';
 import { initTheme, useTheme } from './lib/theme';
 import { router } from './App';
 import './index.css';
@@ -26,11 +28,17 @@ const queryClient = new QueryClient({
   },
 });
 
+// A request refused because this device is no longer signed in (expired, signed out elsewhere):
+// ask who is signed in again, so every page switches to the signed-out view.
+onSignedOut(() => queryClient.invalidateQueries({ queryKey: ME_KEY }));
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-      <Toasts />
-    </QueryClientProvider>
+    <AppErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+        <Toasts />
+      </QueryClientProvider>
+    </AppErrorBoundary>
   </StrictMode>,
 );

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { toast } from 'sonner';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Check, Search } from 'lucide-react';
 import { COLLECTION_COLORS, RecipeList, type Collection, type CollectionColor } from '@wecooked/shared';
@@ -88,6 +89,7 @@ export function DeleteCollectionButton({ collection }: { collection: Collection 
       refresh();
       navigate('/');
     },
+    onError: (err) => toast.error(formError(err) ?? 'Could not delete the collection'),
   });
   return (
     <Button

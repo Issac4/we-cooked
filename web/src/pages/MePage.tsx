@@ -113,6 +113,7 @@ function DevicesCard() {
         ))}
       </ul>
       {devices.isError && <Alert>{formError(devices.error)}</Alert>}
+      {formError(remove.error) && <Alert>{formError(remove.error)}</Alert>}
     </Card>
   );
 }

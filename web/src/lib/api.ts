@@ -12,6 +12,25 @@ export class ApiError extends Error {
   }
 }
 
+let signedOut: (() => void) | null = null;
+
+/** Called when a request is refused because this device is not signed in (401). */
+export function onSignedOut(handler: () => void) {
+  signedOut = handler;
+}
+
+/** JSON, or undefined when the body is empty or not JSON (a proxy's error page). */
+function parseJson(text: string): { ok: true; data: unknown } | { ok: false } {
+  if (!text) return { ok: true, data: undefined };
+  try {
+    return { ok: true, data: JSON.parse(text) };
+  } catch {
+    return { ok: false };
+  }
+}
+
+const badAnswer = (status: number) => new ApiError(status, `The server did not answer properly (${status}). Try again in a moment.`);
+
 async function call<T>(method: string, path: string, body?: unknown, schema?: z.ZodType<T>): Promise<T> {
   let res: Response;
   try {
@@ -24,15 +43,17 @@ async function call<T>(method: string, path: string, body?: unknown, schema?: z.
     throw new ApiError(0, 'Cannot reach the server. Check your connection and try again.');
   }
 
-  const text = await res.text();
-  const data: unknown = text ? JSON.parse(text) : undefined;
+  // Sign-in requests answer 401 for a wrong password, and /admin has its own lock: not a lost sign-in.
+  if (res.status === 401 && !path.startsWith('/auth/') && !path.startsWith('/admin/')) signedOut?.();
+  const json = parseJson(await res.text());
+  if (!json.ok) throw badAnswer(res.status);
   if (!res.ok) {
-    const parsed = ApiErrorSchema.safeParse(data);
+    const parsed = ApiErrorSchema.safeParse(json.data);
     throw parsed.success
       ? new ApiError(res.status, parsed.data.error, parsed.data.fields)
       : new ApiError(res.status, `Request failed (${res.status})`);
   }
-  return schema ? schema.parse(data) : (data as T);
+  return schema ? schema.parse(json.data) : (json.data as T);
 }
 
 export const api = {
@@ -53,7 +74,10 @@ export async function uploadPhoto(file: File): Promise<{ id: string }> {
   } catch {
     throw new ApiError(0, 'Cannot reach the server. Check your connection and try again.');
   }
-  const data = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
+  if (res.status === 401) signedOut?.();
+  const json = parseJson(await res.text());
+  if (!json.ok) throw badAnswer(res.status);
+  const data = (json.data ?? {}) as { id?: string; error?: string };
   if (!res.ok || !data.id) throw new ApiError(res.status, data.error ?? `Upload failed (${res.status})`);
   return { id: data.id };
 }
