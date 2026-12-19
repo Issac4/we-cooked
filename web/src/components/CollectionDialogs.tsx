@@ -170,11 +170,7 @@ function AddRecipesForm({ onClose, collection }: { onClose: () => void; collecti
         <Button variant="ghost" onClick={onClose}>
           Cancel
         </Button>
-        <Button
-          disabled={picked.size === 0}
-          busy={membership.isPending}
-          onClick={() => membership.mutate({ collectionId: collection.id, recipeIds: [...picked], add: true }, { onSuccess: onClose })}
-        >
+        <Button disabled={picked.size === 0} busy={membership.isPending} onClick={() => membership.mutate({ collectionId: collection.id, recipeIds: [...picked], add: true }, { onSuccess: onClose })}>
           {picked.size ? `Add ${picked.size} ${picked.size === 1 ? 'recipe' : 'recipes'}` : 'Add recipes'}
         </Button>
       </div>

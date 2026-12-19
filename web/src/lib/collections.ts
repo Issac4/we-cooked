@@ -37,9 +37,7 @@ export function useMembership() {
   const refresh = useRefreshCollections();
   return useMutation({
     mutationFn: ({ collectionId, recipeIds, add }: { collectionId: number; recipeIds: number[]; add: boolean }) =>
-      add
-        ? api.post(`/collections/${collectionId}/recipes`, { recipeIds })
-        : api.del(`/collections/${collectionId}/recipes/${recipeIds[0]}`),
+      add ? api.post(`/collections/${collectionId}/recipes`, { recipeIds }) : api.del(`/collections/${collectionId}/recipes/${recipeIds[0]}`),
     onSuccess: refresh,
   });
 }

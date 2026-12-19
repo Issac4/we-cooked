@@ -98,9 +98,7 @@ export function readSession(c: Context<AppEnv>): { user: CurrentUser; session: C
 
 /** Signs a member out everywhere, optionally keeping one session (this device). */
 export function signOutAllDevices(db: Db, userId: number, exceptSessionId?: string): number {
-  const where = exceptSessionId
-    ? and(eq(sessions.userId, userId), ne(sessions.id, exceptSessionId))
-    : eq(sessions.userId, userId);
+  const where = exceptSessionId ? and(eq(sessions.userId, userId), ne(sessions.id, exceptSessionId)) : eq(sessions.userId, userId);
   return db.delete(sessions).where(where).run().changes;
 }
 

@@ -108,8 +108,7 @@ export function useRecipeList() {
     },
     // Keep showing the old list while typing or toggling pills, but never carry a list
     // into a different collection (its cards would offer "Remove from" wrongly).
-    placeholderData: (prev, prevQuery) =>
-      (prevQuery?.queryKey[1] as { collection?: string } | undefined)?.collection === params.collection ? prev : undefined,
+    placeholderData: (prev, prevQuery) => ((prevQuery?.queryKey[1] as { collection?: string } | undefined)?.collection === params.collection ? prev : undefined),
   });
 }
 

@@ -28,7 +28,11 @@ export function findRowByName(db: Db, name: string): PlanRow | undefined {
 }
 
 export function addRow(db: Db, name: string): PlanRow {
-  const position = (db.select({ m: max(planRows.position) }).from(planRows).get()?.m ?? -1) + 1;
+  const position =
+    (db
+      .select({ m: max(planRows.position) })
+      .from(planRows)
+      .get()?.m ?? -1) + 1;
   return db.insert(planRows).values({ name, position }).returning().get();
 }
 
@@ -38,7 +42,11 @@ export function renameRow(db: Db, id: number, name: string): void {
 
 /** Puts the rows in this order; the list must name every row exactly once. */
 export function reorderRows(db: Db, ids: number[]): void {
-  const existing = db.select({ id: planRows.id }).from(planRows).all().map((r) => r.id);
+  const existing = db
+    .select({ id: planRows.id })
+    .from(planRows)
+    .all()
+    .map((r) => r.id);
   if (ids.length !== existing.length || !existing.every((id) => ids.includes(id))) {
     throw new HttpError(409, 'The rows changed meanwhile. Reload and try again.');
   }
@@ -47,12 +55,21 @@ export function reorderRows(db: Db, ids: number[]): void {
 
 /** Removes a row (keeping at least one); events after it move up to sit after the row above (or the top of the day). */
 export function deleteRow(db: Db, id: number): void {
-  if (db.select({ n: sql<number>`count(*)` }).from(planRows).get()!.n <= 1) throw new HttpError(400, 'Keep at least one row');
+  if (
+    db
+      .select({ n: sql<number>`count(*)` })
+      .from(planRows)
+      .get()!.n <= 1
+  )
+    throw new HttpError(400, 'Keep at least one row');
   const rows = rowsInOrder(db);
   const at = rows.findIndex((r) => r.id === id);
   if (at < 0) throw new HttpError(404, 'That row no longer exists');
   db.transaction((tx) => {
-    tx.update(planEvents).set({ afterRowId: rows[at - 1]?.id ?? null }).where(eq(planEvents.afterRowId, id)).run();
+    tx.update(planEvents)
+      .set({ afterRowId: rows[at - 1]?.id ?? null })
+      .where(eq(planEvents.afterRowId, id))
+      .run();
     tx.delete(planRows).where(eq(planRows.id, id)).run();
   });
 }

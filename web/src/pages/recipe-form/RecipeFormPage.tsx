@@ -62,9 +62,7 @@ function Form({ recipe }: { recipe: Recipe | null }) {
       }
       setErrors({});
       try {
-        return recipe
-          ? await api.put(`/recipes/${recipe.id}`, { ...input, baseUpdatedAt }, Recipe)
-          : await api.post('/recipes', input, Recipe);
+        return recipe ? await api.put(`/recipes/${recipe.id}`, { ...input, baseUpdatedAt }, Recipe) : await api.post('/recipes', input, Recipe);
       } catch (err) {
         if (err instanceof ApiError && Object.keys(err.fields).length) {
           const mapped: FormErrors = {};

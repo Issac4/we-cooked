@@ -119,14 +119,16 @@ export const MoveEntry = z.object({
 });
 
 /** Put back a removed meal (Undo), as it was. A recipe or place that has gone since falls back to the text. */
-export const RestoreEntry = z.object({
-  date: IsoDate,
-  rowId: z.number().int().positive(),
-  position: z.number().int().min(0),
-  recipeId: z.number().int().positive().nullable(),
-  placeId: z.number().int().positive().nullable(),
-  label: z.string().trim().min(1).max(120),
-}).refine((e) => e.recipeId === null || e.placeId === null, { message: 'A meal is either a recipe or a place, not both', path: ['placeId'] });
+export const RestoreEntry = z
+  .object({
+    date: IsoDate,
+    rowId: z.number().int().positive(),
+    position: z.number().int().min(0),
+    recipeId: z.number().int().positive().nullable(),
+    placeId: z.number().int().positive().nullable(),
+    label: z.string().trim().min(1).max(120),
+  })
+  .refine((e) => e.recipeId === null || e.placeId === null, { message: 'A meal is either a recipe or a place, not both', path: ['placeId'] });
 export type RestoreEntry = z.infer<typeof RestoreEntry>;
 
 /** Mark a typed meal as eaten out (or takeaway), or back to cooked at home. */
@@ -153,7 +155,11 @@ export function eventTimeLabel(e: { time: string | null; durationMin: number | n
 // ---------- Places (restaurants and takeaways) ----------
 
 /** "PizzaHut", "Pizza Hut" and "pizza-hut" are the same place. */
-export const placeKey = (name: string) => name.normalize('NFKC').toLowerCase().replace(/[\s'’.,\-·&]/g, '');
+export const placeKey = (name: string) =>
+  name
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[\s'’.,\-·&]/g, '');
 
 export const Place = z.object({
   id: z.number(),
@@ -166,7 +172,12 @@ export const Place = z.object({
 export type Place = z.infer<typeof Place>;
 
 export const PlaceInput = z.object({
-  name: z.string().trim().min(1, 'Name the place').max(80).refine((n) => placeKey(n).length > 0, 'Use at least one letter or number'),
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Name the place')
+    .max(80)
+    .refine((n) => placeKey(n).length > 0, 'Use at least one letter or number'),
   mapsUrl: z
     .string()
     .trim()
@@ -199,7 +210,13 @@ export const EventInput = z
     kind: EventKind.default('days'),
     afterRowId: z.number().int().positive().nullable().default(null),
     time: TimeOfDay,
-    durationMin: z.number().int().min(5).max(24 * 60).nullable().default(null),
+    durationMin: z
+      .number()
+      .int()
+      .min(5)
+      .max(24 * 60)
+      .nullable()
+      .default(null),
     color: EventColor.default('lavender'),
   })
   .refine((v) => v.from <= v.to, { message: 'The end is before the start', path: ['to'] })

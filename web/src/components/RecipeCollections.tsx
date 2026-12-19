@@ -45,11 +45,7 @@ export function RecipeCollections({ recipe }: { recipe: Recipe }) {
     <div className="flex flex-wrap items-center gap-2">
       <span className="text-[13px] text-muted">In</span>
       {recipe.collections.map((c) => (
-        <Link
-          key={c.id}
-          to={`/?collection=${c.id}`}
-          className="inline-flex items-center gap-1.5 rounded-full bg-sidebar px-3 py-[5px] text-[13px] font-medium text-ink no-underline hover:text-ink"
-        >
+        <Link key={c.id} to={`/?collection=${c.id}`} className="inline-flex items-center gap-1.5 rounded-full bg-sidebar px-3 py-[5px] text-[13px] font-medium text-ink no-underline hover:text-ink">
           <span className="size-2 rounded-[2px]" style={{ background: colorHex(c.color) }} aria-hidden="true" />
           {c.name}
         </Link>

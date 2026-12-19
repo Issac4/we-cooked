@@ -16,7 +16,7 @@ describe('api', () => {
 
   it('turns a page that is not JSON (a proxy error page) into a clear message', async () => {
     answer(502, '<html>Bad gateway</html>', 'text/html');
-    const err = await api.get('/recipes').catch((e) => e);
+    const err = (await api.get('/recipes').catch((e: unknown) => e)) as ApiError;
     expect(err).toBeInstanceOf(ApiError);
     expect(err.status).toBe(502);
     expect(err.message).toBe('The server did not answer properly (502). Try again in a moment.');
@@ -63,7 +63,7 @@ describe('api', () => {
     const pending = api.get('/recipes?q=chi', undefined, { signal: controller.signal });
     expect(fetch.mock.calls[0]![1]!.signal).toBe(controller.signal);
     controller.abort();
-    const err = await pending.catch((e) => e);
+    const err = (await pending.catch((e: unknown) => e)) as Error;
     expect(err).not.toBeInstanceOf(ApiError);
     expect(err.name).toBe('AbortError');
   });

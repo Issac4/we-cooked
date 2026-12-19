@@ -1,13 +1,4 @@
-import {
-  parseQuantity,
-  parseTimer,
-  formatQuantity,
-  formatTimerInput,
-  RecipeInput,
-  type Recipe,
-  type RecipeInput as RecipeInputT,
-  type StepSection,
-} from '@wecooked/shared';
+import { parseQuantity, parseTimer, formatQuantity, formatTimerInput, RecipeInput, type Recipe, type RecipeInput as RecipeInputT, type StepSection } from '@wecooked/shared';
 
 let seq = 0;
 export const newKey = (prefix: string) => `${prefix}${Date.now().toString(36)}${(seq++).toString(36)}`;
@@ -86,10 +77,7 @@ export function formFromRecipe(r: Recipe): FormState {
     ingredients: (r.ingredients.length ? r.ingredients : [{ name: '', items: [] }]).map((s) => ({
       key: newKey('g'),
       name: s.name,
-      items: [
-        ...s.items.map((i) => ({ key: newKey('i'), quantity: formatQuantity(i.quantity), unit: i.unit, name: i.name, note: i.note })),
-        emptyIngredient(),
-      ],
+      items: [...s.items.map((i) => ({ key: newKey('i'), quantity: formatQuantity(i.quantity), unit: i.unit, name: i.name, note: i.note })), emptyIngredient()],
     })),
     steps: r.steps.length
       ? r.steps.map((s) => ({ key: newKey('s'), section: s.section, title: s.title, text: s.text, timer: formatTimerInput(s.timerMins) }))

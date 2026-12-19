@@ -63,7 +63,13 @@ function collectionExists(db: Db, id: number): boolean {
 
 function refuseDuplicateName(db: Db, name: string, exceptId: number | null): void {
   const sameName = eq(collections.nameKey, normalizeKey(name));
-  if (db.select({ id: collections.id }).from(collections).where(exceptId === null ? sameName : and(sameName, ne(collections.id, exceptId))).get()) {
+  if (
+    db
+      .select({ id: collections.id })
+      .from(collections)
+      .where(exceptId === null ? sameName : and(sameName, ne(collections.id, exceptId)))
+      .get()
+  ) {
     throw new HttpError(409, 'There is already a collection with that name', { name: 'Already exists' });
   }
 }

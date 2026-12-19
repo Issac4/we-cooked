@@ -110,7 +110,14 @@ describe('meal plan', () => {
 
     // Remove, then restore at its old position: first again, recipe link kept.
     await member.del(`/api/plan/entries/${first.id}`);
-    const back = await member.post('/api/plan/entries/restore', { date: first.date, rowId: first.rowId, position: first.position, recipeId: first.recipeId, placeId: first.placeId, label: first.label });
+    const back = await member.post('/api/plan/entries/restore', {
+      date: first.date,
+      rowId: first.rowId,
+      position: first.position,
+      recipeId: first.recipeId,
+      placeId: first.placeId,
+      label: first.label,
+    });
     expect(back.status).toBe(201);
     expect(back.json).toMatchObject({ label: 'Mapo Tofu', recipeId });
     expect(await order()).toEqual([
@@ -178,7 +185,17 @@ describe('meal plan', () => {
   it('places one-day events between meal rows, moves them, and keeps them when rows change', async () => {
     const { member, breakfast, lunch, dinner } = await setup();
     // Between meals: one day, never away, even if asked; time is just a label.
-    const res = await member.post('/api/plan/events', { name: 'Massage - Beth', from: '2026-11-18', to: '2026-11-20', away: true, kind: 'between', afterRowId: lunch, time: '14:15', durationMin: 60, color: 'pink' });
+    const res = await member.post('/api/plan/events', {
+      name: 'Massage - Beth',
+      from: '2026-11-18',
+      to: '2026-11-20',
+      away: true,
+      kind: 'between',
+      afterRowId: lunch,
+      time: '14:15',
+      durationMin: 60,
+      color: 'pink',
+    });
     expect(res.status).toBe(201);
     expect(res.json).toMatchObject({ from: '2026-11-18', to: '2026-11-18', away: false, kind: 'between', afterRowId: lunch, time: '14:15', durationMin: 60, color: 'pink' });
     expect((await member.post('/api/plan/events', { name: 'x', from: '2026-11-18', to: '2026-11-18', kind: 'between', durationMin: 0 })).status).toBe(400);

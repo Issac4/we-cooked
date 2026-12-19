@@ -83,7 +83,10 @@ test.describe.serial('collections', () => {
     await shot(page, 'recipe-collections');
 
     await page.goto('/');
-    await page.getByRole('complementary').getByRole('link', { name: /Kids’ favourites/ }).click();
+    await page
+      .getByRole('complementary')
+      .getByRole('link', { name: /Kids’ favourites/ })
+      .click();
     await page.getByRole('button', { name: 'Remove from Kids’ favourites' }).click();
     await expect(page.getByText('Nothing in Kids’ favourites yet')).toBeVisible();
   });
@@ -102,7 +105,10 @@ test.describe.serial('collections', () => {
   test('deleting a collection keeps its recipes', async () => {
     page.on('dialog', (d) => d.accept());
     await page.goto('/');
-    await page.getByRole('complementary').getByRole('link', { name: /Weeknight/ }).click();
+    await page
+      .getByRole('complementary')
+      .getByRole('link', { name: /Weeknight/ })
+      .click();
     await page.getByRole('button', { name: 'Delete collection' }).click();
     await expect(page.getByRole('heading', { name: 'All recipes' })).toBeVisible();
     await expect(page.getByRole('complementary').getByRole('link', { name: /Weeknight/ })).toHaveCount(0);

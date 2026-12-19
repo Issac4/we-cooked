@@ -65,8 +65,18 @@ describe('housekeeping', () => {
     const lines = await captureErrors(() =>
       runChores([
         { name: 'sessions', run: () => done.push('sessions') },
-        { name: 'trash', run: () => { throw new Error('locked'); } },
-        { name: 'photos', run: async () => { done.push('photos'); } },
+        {
+          name: 'trash',
+          run: () => {
+            throw new Error('locked');
+          },
+        },
+        {
+          name: 'photos',
+          run: async () => {
+            done.push('photos');
+          },
+        },
       ]),
     );
     expect(done).toEqual(['sessions', 'photos']);

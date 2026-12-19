@@ -52,9 +52,7 @@ async function call<T>(method: string, path: string, body?: unknown, schema?: z.
   if (!json.ok) throw badAnswer(res.status);
   if (!res.ok) {
     const parsed = ApiErrorSchema.safeParse(json.data);
-    throw parsed.success
-      ? new ApiError(res.status, parsed.data.error, parsed.data.fields)
-      : new ApiError(res.status, `Request failed (${res.status})`);
+    throw parsed.success ? new ApiError(res.status, parsed.data.error, parsed.data.fields) : new ApiError(res.status, `Request failed (${res.status})`);
   }
   return schema ? schema.parse(json.data) : (json.data as T);
 }

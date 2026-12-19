@@ -44,10 +44,17 @@ describe('browsing', () => {
     const breakfast = await tagId(member, 'Breakfast');
     await member.post('/api/recipes', recipeBody({ title: 'Soy Sauce Chicken', otherName: '豉油雞', tagIds: [chicken, dinner], prepMins: 10, cookMins: 35 }));
     await member.post('/api/recipes', recipeBody({ title: 'Chicken Congee', otherName: '雞粥', tagIds: [chicken, breakfast], prepMins: 5, cookMins: 55 }));
-    await member.post('/api/recipes', recipeBody({
-      title: 'Apple Tart', otherName: '', tagIds: [], prepMins: 5, cookMins: 10,
-      ingredients: [{ name: '', items: [{ quantity: 3, unit: '', name: 'Fuji apples', note: '' }] }],
-    }));
+    await member.post(
+      '/api/recipes',
+      recipeBody({
+        title: 'Apple Tart',
+        otherName: '',
+        tagIds: [],
+        prepMins: 5,
+        cookMins: 10,
+        ingredients: [{ name: '', items: [{ quantity: 3, unit: '', name: 'Fuji apples', note: '' }] }],
+      }),
+    );
 
     const titles = async (qs: string) => ((await member.get(`/api/recipes?${qs}`)).json.recipes as any[]).map((r) => r.title);
     expect(await titles(`tags=${chicken}`)).toHaveLength(2);
@@ -103,8 +110,7 @@ describe('browsing', () => {
     await member.post('/api/recipes', recipeBody({ title: 'Char Siu', tagIds: [pork, dinner, cantonese] }));
     await member.post('/api/recipes', recipeBody({ title: 'Beef Stew', tagIds: [beef] }));
 
-    const titles = async (ids: number[]) =>
-      ((await member.get(`/api/recipes?sort=title&tags=${ids.join(',')}`)).json.recipes as any[]).map((r) => r.title);
+    const titles = async (ids: number[]) => ((await member.get(`/api/recipes?sort=title&tags=${ids.join(',')}`)).json.recipes as any[]).map((r) => r.title);
     // Beef or Chicken
     expect(await titles([beef, chicken])).toEqual(['Beef Chow Fun', 'Beef Stew', 'Chicken Sandwich']);
     // (Beef or Chicken) and Dinner
@@ -134,10 +140,13 @@ describe('creating and editing', () => {
   it('explains what is wrong with a bad recipe', async () => {
     const { app } = makeTestApp();
     const { member } = await createMember(app, 'Issac');
-    const res = await member.post('/api/recipes', recipeBody({
-      title: '  ',
-      steps: [{ section: 'frying', text: 'x' }],
-    }));
+    const res = await member.post(
+      '/api/recipes',
+      recipeBody({
+        title: '  ',
+        steps: [{ section: 'frying', text: 'x' }],
+      }),
+    );
     expect(res.status).toBe(400);
     expect(res.json.fields.title).toBeTruthy();
     expect(res.json.fields['steps.0.section']).toBeTruthy();
@@ -171,9 +180,15 @@ describe('creating and editing', () => {
   it('drops empty ingredient sections', async () => {
     const { app } = makeTestApp();
     const { member } = await createMember(app, 'Issac');
-    const res = await member.post('/api/recipes', recipeBody({
-      ingredients: [{ name: 'Sauce', items: [] }, { name: '', items: [{ quantity: null, unit: 'a pinch', name: 'salt', note: '' }] }],
-    }));
+    const res = await member.post(
+      '/api/recipes',
+      recipeBody({
+        ingredients: [
+          { name: 'Sauce', items: [] },
+          { name: '', items: [{ quantity: null, unit: 'a pinch', name: 'salt', note: '' }] },
+        ],
+      }),
+    );
     expect(res.json.ingredients).toEqual([{ name: '', items: [{ quantity: null, unit: 'a pinch', name: 'salt', note: '' }] }]);
   });
 });
@@ -203,7 +218,9 @@ describe('Trash', () => {
 
 describe('photos', () => {
   async function bigPhoto() {
-    return sharp({ create: { width: 3000, height: 2000, channels: 3, background: '#c86' } }).jpeg().toBuffer();
+    return sharp({ create: { width: 3000, height: 2000, channels: 3, background: '#c86' } })
+      .jpeg()
+      .toBuffer();
   }
 
   it('resizes to WebP with a thumbnail and serves both', async () => {
@@ -282,7 +299,10 @@ describe('tag order', () => {
     expect(protein).toEqual([...protein].sort((a: string, b: string) => a.localeCompare(b)));
 
     // Tags on a recipe follow the same order within each group.
-    const ids = (await member.get('/api/tags')).json.flatMap((g: any) => g.tags).filter((t: any) => ['Pork', 'Beef', 'Hakka'].includes(t.name)).map((t: any) => t.id);
+    const ids = (await member.get('/api/tags')).json
+      .flatMap((g: any) => g.tags)
+      .filter((t: any) => ['Pork', 'Beef', 'Hakka'].includes(t.name))
+      .map((t: any) => t.id);
     const { id } = (await member.post('/api/recipes', recipeBody({ tagIds: ids }))).json;
     expect((await member.get(`/api/recipes/${id}`)).json.tags.map((t: any) => t.name)).toEqual(['Beef', 'Pork', 'Hakka']);
   });

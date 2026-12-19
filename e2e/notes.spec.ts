@@ -60,7 +60,10 @@ test('notes: bold, lists and line breaks are formatted, not shown as symbols', a
   await a.request.post(`/api/recipes/${id}/comments`, { headers: SAME_ORIGIN, data: { body, rating: 4 } });
 
   await a.goto(`/recipes/${id}`);
-  const note = a.getByRole('region', { name: /Notes from the kitchen/ }).getByRole('article').first();
+  const note = a
+    .getByRole('region', { name: /Notes from the kitchen/ })
+    .getByRole('article')
+    .first();
   await expect(note.locator('strong', { hasText: '筆記 & 下次改進：' })).toBeVisible();
   await expect(note.locator('ol > li')).toHaveCount(3);
   await expect(note.locator('ol ul > li')).toHaveCount(2);

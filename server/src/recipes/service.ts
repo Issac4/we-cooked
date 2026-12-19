@@ -1,16 +1,6 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
-import {
-  TRASH_DAYS,
-  type IngredientSection,
-  type Recipe,
-  type RecipeCard,
-  type RecipeInput,
-  type RecipeList,
-  type RecipeSort,
-  type Tag,
-  type TrashItem,
-} from '@wecooked/shared';
+import { TRASH_DAYS, type IngredientSection, type Recipe, type RecipeCard, type RecipeInput, type RecipeList, type RecipeSort, type Tag, type TrashItem } from '@wecooked/shared';
 import type { Db } from '../db/index.js';
 import { recipes, recipeTags, tagGroups, tags, uploads, users } from '../db/schema.js';
 import { HttpError } from '../errors.js';
@@ -77,15 +67,20 @@ export function listRecipes(db: Db, opts: ListOptions = {}): RecipeList {
   const q = opts.q?.trim();
   if (q) {
     const p = likePattern(q);
-    where.push(
-      sql`(${recipes.title} like ${p} escape '\\' or ${recipes.otherName} like ${p} escape '\\' or ${recipes.ingredientText} like ${p} escape '\\')`,
-    );
+    where.push(sql`(${recipes.title} like ${p} escape '\\' or ${recipes.otherName} like ${p} escape '\\' or ${recipes.ingredientText} like ${p} escape '\\')`);
   }
   const tagIds = [...new Set(opts.tagIds ?? [])];
   if (tagIds.length) {
     // Any selected tag within a group (Beef or Chicken), every group that has a selection
     // (… and Dinner). Unknown ids form their own group, so they match nothing.
-    const groupOf = new Map(db.select({ id: tags.id, groupId: tags.groupId }).from(tags).where(inArray(tags.id, tagIds)).all().map((t) => [t.id, t.groupId]));
+    const groupOf = new Map(
+      db
+        .select({ id: tags.id, groupId: tags.groupId })
+        .from(tags)
+        .where(inArray(tags.id, tagIds))
+        .all()
+        .map((t) => [t.id, t.groupId]),
+    );
     const byGroup = new Map<string, number[]>();
     for (const id of tagIds) {
       const key = groupOf.has(id) ? `g${groupOf.get(id)}` : `t${id}`;
@@ -107,7 +102,12 @@ export function listRecipes(db: Db, opts: ListOptions = {}): RecipeList {
           ? [desc(recipes.updatedAt)]
           : [desc(recipes.createdAt), desc(recipes.id)];
 
-  const rows = db.select(cardColumns).from(recipes).where(and(...where)).orderBy(...order).all();
+  const rows = db
+    .select(cardColumns)
+    .from(recipes)
+    .where(and(...where))
+    .orderBy(...order)
+    .all();
   const tagMap = tagsFor(
     db,
     rows.map((r) => r.id),
@@ -242,10 +242,7 @@ export function updateRecipe(db: Db, id: number, input: RecipeInput, actor: Acto
       .get();
     if (!current || current.deletedAt) throw new HttpError(404, 'Recipe not found');
     if (baseUpdatedAt !== undefined && current.updatedAt !== baseUpdatedAt) {
-      throw new HttpError(
-        409,
-        'Someone else saved this recipe while you were editing. Your changes are kept on this page; reload to see theirs.',
-      );
+      throw new HttpError(409, 'Someone else saved this recipe while you were editing. Your changes are kept on this page; reload to see theirs.');
     }
     tx.update(recipes)
       .set({
