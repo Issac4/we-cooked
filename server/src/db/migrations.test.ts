@@ -104,10 +104,24 @@ describe('ingredient search text', () => {
     const old = openDb(file, migrationsUpTo('0010_integrity'));
     const now = Date.now();
     const ingredients = JSON.stringify([
-      { name: '', items: [{ quantity: 1, unit: '隻', name: '光雞', note: '約1.4公斤' }, { quantity: null, unit: '適量', name: '鹽', note: '' }] },
+      {
+        name: '',
+        items: [
+          { quantity: 1, unit: '隻', name: '光雞', note: '約1.4公斤' },
+          { quantity: null, unit: '適量', name: '鹽', note: '' },
+        ],
+      },
       { name: 'Sauce', items: [{ quantity: 2, unit: 'tbsp', name: 'Soy sauce', note: '' }] },
     ]);
-    run(old, "insert into recipes (id, title, ingredients, steps, links, created_at, updated_at) values (1, '白切雞', ?, '[]', '[]', ?, ?), (2, 'Empty', '[]', '[]', '[]', ?, ?)", ingredients, now, now, now, now);
+    run(
+      old,
+      "insert into recipes (id, title, ingredients, steps, links, created_at, updated_at) values (1, '白切雞', ?, '[]', '[]', ?, ?), (2, 'Empty', '[]', '[]', '[]', ?, ?)",
+      ingredients,
+      now,
+      now,
+      now,
+      now,
+    );
     old.$client.close();
 
     const db = openDb(file, MIGRATIONS);

@@ -36,7 +36,14 @@ export function shoppingList(db: Db, fromDate: unknown, toDate: unknown): Shoppi
 
   const ids = [...new Set(entries.flatMap((e) => (e.recipeId === null ? [] : [e.recipeId])))];
   const ingredients = new Map(
-    ids.length ? db.select({ id: recipes.id, ingredients: recipes.ingredients }).from(recipes).where(inArray(recipes.id, ids)).all().map((r) => [r.id, r.ingredients.flatMap((s) => s.items)]) : [],
+    ids.length
+      ? db
+          .select({ id: recipes.id, ingredients: recipes.ingredients })
+          .from(recipes)
+          .where(inArray(recipes.id, ids))
+          .all()
+          .map((r) => [r.id, r.ingredients.flatMap((s) => s.items)])
+      : [],
   );
   const staples = new Set(getSettings(db).staples.map(shoppingKey));
 

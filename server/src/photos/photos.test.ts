@@ -53,7 +53,9 @@ describe('fetchImage refuses anything that is not a public web address', () => {
   let server: http.Server;
   let port = 0;
   beforeAll(async () => {
-    const png = await sharp({ create: { width: 10, height: 10, channels: 3, background: '#fff' } }).png().toBuffer();
+    const png = await sharp({ create: { width: 10, height: 10, channels: 3, background: '#fff' } })
+      .png()
+      .toBuffer();
     server = http.createServer((_req, res) => {
       res.writeHead(200, { 'content-type': 'image/png' });
       res.end(png);

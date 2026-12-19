@@ -9,10 +9,7 @@ export const Username = z
   .max(32, 'Use at most 32 characters')
   .regex(/^[\p{L}\p{N}][\p{L}\p{N} ._-]*$/u, 'Use letters, numbers, spaces, dots, dashes or underscores');
 
-export const Password = z
-  .string()
-  .min(8, 'Use at least 8 characters')
-  .max(200, 'Use at most 200 characters');
+export const Password = z.string().min(8, 'Use at least 8 characters').max(200, 'Use at most 200 characters');
 
 /** Key used for case-insensitive uniqueness and login lookup. */
 export function usernameKey(username: string): string {

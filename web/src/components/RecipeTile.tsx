@@ -19,11 +19,7 @@ export function RecipeTile({ recipe, removeFrom }: { recipe: RecipeCard; removeF
       >
         <div className="relative">
           <RecipePhoto id={recipe.id} photo={recipe.coverPhoto} className="h-[150px] w-full" />
-          {recipe.needsReview && (
-            <span className="absolute top-2.5 left-2.5 rounded-full bg-warn-soft px-2.5 py-0.5 text-xs font-semibold text-warn-ink">
-              Added by AI · needs review
-            </span>
-          )}
+          {recipe.needsReview && <span className="absolute top-2.5 left-2.5 rounded-full bg-warn-soft px-2.5 py-0.5 text-xs font-semibold text-warn-ink">Added by AI · needs review</span>}
         </div>
         <div className="flex flex-col gap-1.5 px-4 pt-3.5 pb-4">
           <div>
@@ -50,10 +46,7 @@ export function RecipeTile({ recipe, removeFrom }: { recipe: RecipeCard; removeF
         <button
           type="button"
           onClick={() =>
-            membership.mutate(
-              { collectionId: removeFrom.id, recipeIds: [recipe.id], add: false },
-              { onError: (err) => toast.error(formError(err) ?? `Could not remove it from ${removeFrom.name}`) },
-            )
+            membership.mutate({ collectionId: removeFrom.id, recipeIds: [recipe.id], add: false }, { onError: (err) => toast.error(formError(err) ?? `Could not remove it from ${removeFrom.name}`) })
           }
           disabled={membership.isPending}
           className="absolute bottom-3 left-4 cursor-pointer text-[13px] text-muted underline hover:text-danger"

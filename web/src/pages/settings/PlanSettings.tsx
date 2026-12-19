@@ -45,7 +45,9 @@ function EventColourNames({ saved }: { saved: EventColorNames }) {
     >
       <div>
         <span className="font-semibold">Event colours</span>
-        <p className="text-[13px] text-muted">Name the colours you use for events, like red for “Important”. The names show in a key above the week and when picking a colour. Leave a colour blank if it means nothing in particular.</p>
+        <p className="text-[13px] text-muted">
+          Name the colours you use for events, like red for “Important”. The names show in a key above the week and when picking a colour. Leave a colour blank if it means nothing in particular.
+        </p>
       </div>
       <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
         {EVENT_COLORS.map((c) => (
@@ -137,7 +139,9 @@ export function PlanSettings() {
       <Card className="flex flex-col gap-3.5">
         <div>
           <h2 className="text-lg font-bold">Public holidays</h2>
-          <p className="text-muted">Shown in red on the meal plan, like weekends. Dates come from a built-in holiday calendar covering 200+ countries and their provinces or states, updated with each app update.</p>
+          <p className="text-muted">
+            Shown in red on the meal plan, like weekends. Dates come from a built-in holiday calendar covering 200+ countries and their provinces or states, updated with each app update.
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           {s.holidayCalendars.map((code) => (
@@ -184,7 +188,12 @@ export function PlanSettings() {
           </label>
           <label className="flex min-w-[200px] flex-1 flex-col gap-1.5">
             <span className="text-[13px] font-semibold text-ink-2">Province / state (optional)</span>
-            <select value={region} onChange={(e) => setRegion(e.target.value)} disabled={!regions.length} className="h-11 rounded-[10px] border border-line-strong bg-surface px-2.5 disabled:opacity-50">
+            <select
+              value={region}
+              onChange={(e) => setRegion(e.target.value)}
+              disabled={!regions.length}
+              className="h-11 rounded-[10px] border border-line-strong bg-surface px-2.5 disabled:opacity-50"
+            >
               <option value="">{regions.length ? 'Whole country' : '—'}</option>
               {regions.map((r) => (
                 <option key={r.code} value={r.code}>
@@ -204,7 +213,17 @@ export function PlanSettings() {
           {upcoming.data?.map((h) => (
             <div key={h.date} className="flex items-center justify-between gap-3 border-t border-line py-2">
               <span>
-                <strong className="font-semibold text-holiday">{fmt(h.date)}</strong> · {h.name} <span className="text-muted">({h.calendar === 'Household' ? 'added by you' : h.calendar.split(', ').map((c) => names.get(c) ?? c).join(', ')})</span>
+                <strong className="font-semibold text-holiday">{fmt(h.date)}</strong> · {h.name}{' '}
+                <span className="text-muted">
+                  (
+                  {h.calendar === 'Household'
+                    ? 'added by you'
+                    : h.calendar
+                        .split(', ')
+                        .map((c) => names.get(c) ?? c)
+                        .join(', ')}
+                  )
+                </span>
               </span>
               <Button
                 variant="secondary"

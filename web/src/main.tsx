@@ -14,7 +14,15 @@ initTheme();
 
 function Toasts() {
   const choice = useTheme();
-  return <Toaster position="bottom-center" offset={{ bottom: 'var(--wc-toast-bottom, 88px)' }} mobileOffset={{ bottom: 'var(--wc-toast-bottom-mobile, 16px)' }} closeButton theme={choice === 'auto' ? 'system' : choice} />;
+  return (
+    <Toaster
+      position="bottom-center"
+      offset={{ bottom: 'var(--wc-toast-bottom, 88px)' }}
+      mobileOffset={{ bottom: 'var(--wc-toast-bottom-mobile, 16px)' }}
+      closeButton
+      theme={choice === 'auto' ? 'system' : choice}
+    />
+  );
 }
 
 const queryClient = new QueryClient({

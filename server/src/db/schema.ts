@@ -259,7 +259,9 @@ export const planEvents = sqliteTable(
     toDate: text('to_date').notNull(),
     away: integer('away', { mode: 'boolean' }).notNull(),
     /** "days": a banner above the week. "between": one day, shown in the gap after a row. */
-    kind: text('kind', { enum: ['days', 'between'] }).notNull().default('days'),
+    kind: text('kind', { enum: ['days', 'between'] })
+      .notNull()
+      .default('days'),
     /** For "between": the row it sits right after; null = top of the day, before the first row. */
     afterRowId: integer('after_row_id').references(() => planRows.id, { onDelete: 'set null' }),
     /** "14:15", shown in front of the name. Display only. */

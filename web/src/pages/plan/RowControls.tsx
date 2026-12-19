@@ -28,7 +28,15 @@ export function RowLabel({ row, index, rows, editing }: { row: PlanRow; index: n
             if (name.trim()) rename.mutate({ id: row.id, name: name.trim() }, { onSuccess: () => setRenaming(false) });
           }}
         >
-          <input autoFocus aria-label="Row name" value={name} onChange={(e) => setName(e.target.value)} onBlur={() => setRenaming(false)} onKeyDown={(e) => e.key === 'Escape' && setRenaming(false)} className="h-8 w-full rounded-lg border border-line-strong bg-surface px-2 text-[13px]" />
+          <input
+            autoFocus
+            aria-label="Row name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onBlur={() => setRenaming(false)}
+            onKeyDown={(e) => e.key === 'Escape' && setRenaming(false)}
+            className="h-8 w-full rounded-lg border border-line-strong bg-surface px-2 text-[13px]"
+          />
         </form>
       ) : (
         <div className="flex items-start justify-between gap-1">
@@ -83,7 +91,14 @@ export function AddRow() {
       <label htmlFor="new-row" className="font-semibold">
         Row name
       </label>
-      <input id="new-row" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Dessert, Kids’ snack" className="h-9 w-60 rounded-[10px] border border-line-strong bg-surface px-3" />
+      <input
+        id="new-row"
+        autoFocus
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        placeholder="e.g. Dessert, Kids’ snack"
+        className="h-9 w-60 rounded-[10px] border border-line-strong bg-surface px-3"
+      />
       <Button type="submit" size="sm" busy={add.isPending} disabled={!name.trim()}>
         Add
       </Button>

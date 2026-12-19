@@ -27,7 +27,10 @@ export function getSettings(db: Db | Tx): HouseholdSettings {
 }
 
 export function saveSettings(db: Db | Tx, next: HouseholdSettings): void {
-  db.insert(settings).values({ key: KEY, value: next }).onConflictDoUpdate({ target: settings.key, set: { value: next } }).run();
+  db.insert(settings)
+    .values({ key: KEY, value: next })
+    .onConflictDoUpdate({ target: settings.key, set: { value: next } })
+    .run();
 }
 
 function makeCalendar(code: string): Holidays | null {

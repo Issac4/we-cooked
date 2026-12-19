@@ -20,9 +20,7 @@ export function keyRoutes() {
   const app = new Hono<AppEnv>();
   app.use(humanOnly);
 
-  app.get('/', (c) =>
-    c.json(c.var.db.select().from(apiKeys).where(eq(apiKeys.userId, c.var.user!.id)).orderBy(desc(apiKeys.createdAt)).all().map(toApi)),
-  );
+  app.get('/', (c) => c.json(c.var.db.select().from(apiKeys).where(eq(apiKeys.userId, c.var.user!.id)).orderBy(desc(apiKeys.createdAt)).all().map(toApi)));
 
   app.post('/', async (c) => {
     const { name, scope } = await parseBody(c, ApiKeyCreate);

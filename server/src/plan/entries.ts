@@ -49,7 +49,11 @@ function nextPosition(db: Db | Tx, date: string, rowId: number): number {
 }
 
 function isLiveRecipe(db: Db | Tx, id: number): boolean {
-  return !!db.select({ id: recipes.id }).from(recipes).where(and(eq(recipes.id, id), isNull(recipes.deletedAt))).get();
+  return !!db
+    .select({ id: recipes.id })
+    .from(recipes)
+    .where(and(eq(recipes.id, id), isNull(recipes.deletedAt)))
+    .get();
 }
 
 /** The recipe, place and stored label for a meal's content. Run inside a transaction (it may add a place). */
@@ -96,7 +100,10 @@ export function addEntries(db: Db, input: AddEntries, userId: number): PlanEntry
 export function editEntry(db: Db, id: number, input: EditEntry, userId: number): PlanEntry {
   db.transaction((tx) => {
     if (!tx.select({ id: planEntries.id }).from(planEntries).where(eq(planEntries.id, id)).get()) throw new HttpError(404, 'That entry was already removed');
-    tx.update(planEntries).set(resolveContent(tx, input, userId)).where(eq(planEntries.id, id)).run();
+    tx.update(planEntries)
+      .set(resolveContent(tx, input, userId))
+      .where(eq(planEntries.id, id))
+      .run();
   });
   return entryById(db, id);
 }
@@ -166,7 +173,11 @@ export function copyWeek(db: Db, from: string, to: string, userId: number): numb
     if (entriesBetween(tx, to, addDays(to, 6)).length) {
       throw new HttpError(409, 'This week already has meals planned. Clear it first, or add to it by hand.');
     }
-    const source = tx.select().from(planEntries).where(and(gte(planEntries.date, from), lte(planEntries.date, addDays(from, 6)))).all();
+    const source = tx
+      .select()
+      .from(planEntries)
+      .where(and(gte(planEntries.date, from), lte(planEntries.date, addDays(from, 6))))
+      .all();
     if (!source.length) throw new HttpError(400, 'That week has nothing to copy');
     for (const e of source) {
       tx.insert(planEntries)

@@ -236,9 +236,7 @@ function Dashboard({ expiresAt }: { expiresAt: number }) {
             {log.data?.length === 0 && <li className="p-4 text-muted">Nothing yet.</li>}
             {log.data?.map((e) => (
               <li key={e.id} className="flex gap-4 border-b border-line px-4 py-2.5 last:border-b-0">
-                <span className="w-[130px] shrink-0 text-[13px] text-muted">
-                  {formatDate(e.at, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
-                </span>
+                <span className="w-[130px] shrink-0 text-[13px] text-muted">{formatDate(e.at, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
                 <span>{e.message}</span>
               </li>
             ))}
@@ -253,6 +251,11 @@ function Dashboard({ expiresAt }: { expiresAt: number }) {
 export function AdminPage() {
   const state = useQuery({ queryKey: queryKeys.admin.state, queryFn: ({ signal }) => api.get('/admin/state', AdminState, { signal }), refetchInterval: 60_000 });
   if (state.isPending) return null;
-  if (state.isError) return <main className="p-8"><Alert>{formError(state.error)}</Alert></main>;
+  if (state.isError)
+    return (
+      <main className="p-8">
+        <Alert>{formError(state.error)}</Alert>
+      </main>
+    );
   return state.data.unlocked && state.data.expiresAt ? <Dashboard expiresAt={state.data.expiresAt} /> : <UnlockForm />;
 }

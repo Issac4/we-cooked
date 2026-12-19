@@ -84,7 +84,13 @@ export function PlacesPage() {
                   </span>
                 </div>
                 {p.mapsUrl && (
-                  <a href={p.mapsUrl} target="_blank" rel="noreferrer" aria-label={`${p.name} on Google Maps`} className="flex size-9 items-center justify-center rounded-[9px] text-muted hover:bg-sidebar hover:text-ink">
+                  <a
+                    href={p.mapsUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={`${p.name} on Google Maps`}
+                    className="flex size-9 items-center justify-center rounded-[9px] text-muted hover:bg-sidebar hover:text-ink"
+                  >
                     <MapPin size={16} />
                   </a>
                 )}

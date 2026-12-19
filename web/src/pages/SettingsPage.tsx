@@ -58,11 +58,22 @@ function GroupEditor({ group }: { group: TagGroup }) {
     <div className="flex flex-col gap-3 border-t border-line pt-4 first:border-t-0 first:pt-0">
       <div className="flex flex-wrap items-center gap-2">
         {editing === 'group' ? (
-          <InlineName initial={group.name} label="Group name" busy={run.isPending} onCancel={() => setEditing(null)} onSave={(name) => run.mutate(() => api.patch(`/tags/groups/${group.id}`, { name }))} />
+          <InlineName
+            initial={group.name}
+            label="Group name"
+            busy={run.isPending}
+            onCancel={() => setEditing(null)}
+            onSave={(name) => run.mutate(() => api.patch(`/tags/groups/${group.id}`, { name }))}
+          />
         ) : (
           <>
             <h3 className="font-semibold">{group.name}</h3>
-            <button type="button" aria-label={`Rename ${group.name}`} onClick={() => setEditing('group')} className="flex size-8 cursor-pointer items-center justify-center rounded-lg text-muted hover:bg-sidebar">
+            <button
+              type="button"
+              aria-label={`Rename ${group.name}`}
+              onClick={() => setEditing('group')}
+              className="flex size-8 cursor-pointer items-center justify-center rounded-lg text-muted hover:bg-sidebar"
+            >
               <Pencil size={14} />
             </button>
             <button
@@ -83,7 +94,14 @@ function GroupEditor({ group }: { group: TagGroup }) {
       <div className="flex flex-wrap items-center gap-1.5">
         {group.tags.map((t) =>
           editing === `tag:${t.id}` ? (
-            <InlineName key={t.id} initial={t.name} label="Filter name" busy={run.isPending} onCancel={() => setEditing(null)} onSave={(name) => run.mutate(() => api.patch(`/tags/${t.id}`, { name }))} />
+            <InlineName
+              key={t.id}
+              initial={t.name}
+              label="Filter name"
+              busy={run.isPending}
+              onCancel={() => setEditing(null)}
+              onSave={(name) => run.mutate(() => api.patch(`/tags/${t.id}`, { name }))}
+            />
           ) : (
             <span key={t.id} className="flex items-center rounded-full border border-line-strong bg-surface pl-3 text-[13px]">
               <button type="button" onClick={() => setEditing(`tag:${t.id}`)} className="cursor-pointer py-1.5" aria-label={`Rename ${t.name}`}>
@@ -103,9 +121,19 @@ function GroupEditor({ group }: { group: TagGroup }) {
           ),
         )}
         {editing === 'new' ? (
-          <InlineName initial="" label={`New filter in ${group.name}`} busy={run.isPending} onCancel={() => setEditing(null)} onSave={(name) => run.mutate(() => api.post('/tags', { groupId: group.id, name }))} />
+          <InlineName
+            initial=""
+            label={`New filter in ${group.name}`}
+            busy={run.isPending}
+            onCancel={() => setEditing(null)}
+            onSave={(name) => run.mutate(() => api.post('/tags', { groupId: group.id, name }))}
+          />
         ) : (
-          <button type="button" onClick={() => setEditing('new')} className="flex cursor-pointer items-center gap-1 rounded-full border border-dashed border-muted px-3 py-1.5 text-[13px] font-semibold text-ink-2">
+          <button
+            type="button"
+            onClick={() => setEditing('new')}
+            className="flex cursor-pointer items-center gap-1 rounded-full border border-dashed border-muted px-3 py-1.5 text-[13px] font-semibold text-ink-2"
+          >
             <Plus size={13} aria-hidden="true" /> Add
           </button>
         )}
@@ -152,7 +180,9 @@ export function SettingsPage() {
           <h2 className="text-lg font-bold">Filter groups</h2>
           <p className="text-muted">The pill groups in the sidebar. Click a filter to rename it.</p>
         </div>
-        {groups.data?.map((g) => <GroupEditor key={g.id} group={g} />)}
+        {groups.data?.map((g) => (
+          <GroupEditor key={g.id} group={g} />
+        ))}
         <NewGroup />
       </Card>
       <PlanSettings />

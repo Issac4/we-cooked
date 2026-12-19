@@ -21,7 +21,11 @@ test.describe.serial('recipes', () => {
     // Filters, including a brand-new one made on the spot.
     await cook.getByRole('main').getByRole('button', { name: 'Chicken', exact: true }).click();
     await cook.getByRole('main').getByRole('button', { name: 'Dinner', exact: true }).click();
-    const cuisine = cook.getByRole('main').locator('div').filter({ has: cook.getByRole('heading', { name: 'Cuisine', exact: true }) }).last();
+    const cuisine = cook
+      .getByRole('main')
+      .locator('div')
+      .filter({ has: cook.getByRole('heading', { name: 'Cuisine', exact: true }) })
+      .last();
     await cuisine.getByRole('button', { name: '+ New' }).click();
     await cook.getByLabel('New tag in Cuisine').fill('Hakka');
     await cook.getByLabel('New tag in Cuisine').press('Enter');

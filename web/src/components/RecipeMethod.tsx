@@ -19,7 +19,12 @@ export function Ingredients({ recipe }: { recipe: Recipe }) {
         </h2>
         {base ? (
           <div className="flex items-center gap-1 rounded-full border border-line-strong p-0.5">
-            <button type="button" aria-label="Fewer servings" onClick={() => setServes((s) => Math.max(1, s - 1))} className="flex size-8 cursor-pointer items-center justify-center rounded-full bg-sidebar">
+            <button
+              type="button"
+              aria-label="Fewer servings"
+              onClick={() => setServes((s) => Math.max(1, s - 1))}
+              className="flex size-8 cursor-pointer items-center justify-center rounded-full bg-sidebar"
+            >
               <Minus size={16} aria-hidden="true" />
             </button>
             <span className="min-w-[76px] text-center text-[13px] font-semibold" aria-live="polite">

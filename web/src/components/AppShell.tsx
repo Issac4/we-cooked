@@ -13,9 +13,7 @@ import { ThemeSwitch } from './ThemeSwitch';
 import { queryKeys } from '../lib/queryKeys';
 
 const navItem = ({ isActive }: { isActive: boolean }) =>
-  `flex items-center gap-2.5 rounded-[10px] px-3 py-2.5 no-underline ${
-    isActive ? 'bg-accent-soft font-semibold text-accent-ink' : 'text-ink-2 hover:bg-line/60'
-  }`;
+  `flex items-center gap-2.5 rounded-[10px] px-3 py-2.5 no-underline ${isActive ? 'bg-accent-soft font-semibold text-accent-ink' : 'text-ink-2 hover:bg-line/60'}`;
 
 const iconItem = ({ isActive }: { isActive: boolean }) =>
   `flex size-11 items-center justify-center rounded-[10px] no-underline ${isActive ? 'bg-accent-soft text-accent-ink' : 'text-ink-2 hover:bg-line/60'}`;
@@ -86,9 +84,7 @@ function SidebarRail({ onExpand }: { onExpand: () => void }) {
           className="relative flex size-11 cursor-pointer items-center justify-center rounded-[10px] text-ink-2 hover:bg-line/60"
         >
           <SlidersHorizontal size={18} aria-hidden="true" />
-          {tags.length > 0 && (
-            <span className="absolute top-1 right-1 flex size-4 items-center justify-center rounded-full bg-accent text-[10px] font-bold text-on-accent">{tags.length}</span>
-          )}
+          {tags.length > 0 && <span className="absolute top-1 right-1 flex size-4 items-center justify-center rounded-full bg-accent text-[10px] font-bold text-on-accent">{tags.length}</span>}
         </button>
       )}
       <div className="mt-auto flex flex-col items-center gap-2 border-t border-line pt-4">
@@ -172,13 +168,9 @@ function Sidebar() {
 
 function BottomTabs() {
   const { me } = useMe();
-  const tab = ({ isActive }: { isActive: boolean }) =>
-    `flex w-16 flex-col items-center gap-0.5 text-[11px] no-underline ${isActive ? 'font-semibold text-accent-ink' : 'text-muted'}`;
+  const tab = ({ isActive }: { isActive: boolean }) => `flex w-16 flex-col items-center gap-0.5 text-[11px] no-underline ${isActive ? 'font-semibold text-accent-ink' : 'text-muted'}`;
   return (
-    <nav
-      aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-20 flex h-[72px] items-center justify-around border-t border-line bg-surface px-2 pb-[max(8px,env(safe-area-inset-bottom))] md:hidden"
-    >
+    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 flex h-[72px] items-center justify-around border-t border-line bg-surface px-2 pb-[max(8px,env(safe-area-inset-bottom))] md:hidden">
       <NavLink to="/" end className={tab}>
         <BookOpen size={22} aria-hidden="true" /> Recipes
       </NavLink>
@@ -212,11 +204,7 @@ function BottomTabs() {
 
 export function Avatar({ name }: { name: string }) {
   const initials = [...name.trim()].slice(0, 2).join('').toUpperCase();
-  return (
-    <span className="flex size-[34px] shrink-0 items-center justify-center rounded-full bg-accent-soft text-[13px] font-bold text-accent-ink">
-      {initials}
-    </span>
-  );
+  return <span className="flex size-[34px] shrink-0 items-center justify-center rounded-full bg-accent-soft text-[13px] font-bold text-accent-ink">{initials}</span>;
 }
 
 /** Shown on every page after /admin reset this member's password. */
@@ -232,8 +220,8 @@ function ResetNotice() {
   return (
     <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-warn-soft px-4 py-3 text-warn-ink">
       <span>
-        Your password was reset on {formatDate(me.passwordResetAt, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} using
-        a link from the admin page. If that was not you, tell your household.
+        Your password was reset on {formatDate(me.passwordResetAt, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} using a link from the admin page. If that was not you, tell
+        your household.
       </span>
       <button type="button" onClick={() => dismiss.mutate()} className="cursor-pointer font-semibold underline">
         Got it
