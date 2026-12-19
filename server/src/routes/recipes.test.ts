@@ -65,6 +65,30 @@ describe('browsing', () => {
     expect(card.tags.map((t: any) => t.name)).toEqual(['Chicken', 'Dinner']);
   });
 
+  it('searches the words of ingredients, not the way they are stored', async () => {
+    const { app } = makeTestApp();
+    const { member } = await createMember(app, 'Issac');
+    const body = (title: string, ingredients: unknown) => recipeBody({ title, otherName: '', tagIds: [], ingredients });
+    const tart = (await member.post('/api/recipes', body('Apple Tart', [{ name: 'Pastry', items: [{ quantity: 3, unit: 'pcs', name: 'Fuji apples', note: 'peeled' }] }]))).json;
+    await member.post('/api/recipes', body('白切雞', [{ name: '', items: [{ quantity: 1, unit: '隻', name: '光雞', note: '約1.4公斤' }] }]));
+    const titles = async (q: string) => ((await member.get(`/api/recipes?q=${encodeURIComponent(q)}`)).json.recipes as any[]).map((r) => r.title);
+
+    // Field names of the stored ingredients are not words in any recipe.
+    for (const q of ['quantity', 'unit', 'name', 'note', 'items']) expect(await titles(q)).toEqual([]);
+    // Names, notes and section names are; so is a single Chinese character.
+    expect(await titles('fuji')).toEqual(['Apple Tart']);
+    expect(await titles('peeled')).toEqual(['Apple Tart']);
+    expect(await titles('pastry')).toEqual(['Apple Tart']);
+    expect(await titles('雞')).toEqual(['白切雞']);
+    expect(await titles('光')).toEqual(['白切雞']);
+    expect(await titles('公斤')).toEqual(['白切雞']);
+
+    // Editing the ingredients updates what is found.
+    await member.put(`/api/recipes/${tart.id}`, { ...body('Apple Tart', [{ name: '', items: [{ quantity: 2, unit: '', name: 'Pears', note: '' }] }]), baseUpdatedAt: tart.updatedAt });
+    expect(await titles('fuji')).toEqual([]);
+    expect(await titles('pears')).toEqual(['Apple Tart']);
+  });
+
   it('matches any tag within a group and every group that has a selection', async () => {
     const { app } = makeTestApp();
     const { member } = await createMember(app, 'Issac');

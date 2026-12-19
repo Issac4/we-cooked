@@ -104,6 +104,8 @@ export const recipes = sqliteTable(
     prepMins: integer('prep_mins'),
     cookMins: integer('cook_mins'),
     ingredients: text('ingredients', { mode: 'json' }).$type<IngredientSection[]>().notNull(),
+    /** The ingredients as plain words for search (section names, item names and notes), kept in step on save. */
+    ingredientText: text('ingredient_text').notNull().default(''),
     steps: text('steps', { mode: 'json' }).$type<Step[]>().notNull(),
     links: text('links', { mode: 'json' }).$type<SourceLink[]>().notNull(),
     /** Set when an AI agent created or edited it, until a member marks it reviewed. */
