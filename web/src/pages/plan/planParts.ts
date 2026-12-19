@@ -1,5 +1,5 @@
 import type { PlanEntry, PlanEvent, PlanRow } from '@wecooked/shared';
-import { dateLabel, dayInfo } from '../../lib/plan';
+import { dateLabel, dayInfo, type DayInfo } from '../../lib/plan';
 import type { AddTarget } from './AddEntryDialog';
 
 /** "Sat 21 – Sun 22 Nov" */
@@ -24,6 +24,19 @@ export interface Actions {
   remove: (e: PlanEntry) => void;
   markEatingOut: (e: PlanEntry, eatingOut: boolean) => void;
   editPlace: (e: PlanEntry) => void;
+}
+
+/**
+ * Grid columns ("start / end") for a whole-days event bar on the week grid. Column 1 holds the row
+ * names, so the week's first day is column 2. A trip that started last week or ends next week is cut
+ * at the edge of this week.
+ */
+export function barColumns(e: Pick<PlanEvent, 'from' | 'to'>, days: Pick<DayInfo, 'iso'>[]): string {
+  const first = days[0]!.iso;
+  const last = days[days.length - 1]!.iso;
+  const a = days.findIndex((d) => d.iso >= (e.from < first ? first : e.from));
+  const b = days.findIndex((d) => d.iso === (e.to > last ? last : e.to));
+  return `${a + 2} / ${b + 3}`;
 }
 
 /** Between-meals events, with any whose row has gone treated as top of the day. */

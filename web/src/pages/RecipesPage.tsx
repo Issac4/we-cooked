@@ -82,7 +82,7 @@ function SortMenu() {
 /** "3 recipes added by AI need a look" with a toggle to show only those. */
 function ReviewBanner() {
   const filters = useRecipeFilters();
-  const pending = useQuery({ queryKey: queryKeys.recipes.list({ review: '1', count: true }), queryFn: () => api.get('/recipes?review=1', RecipeList) });
+  const pending = useQuery({ queryKey: queryKeys.recipes.list({ review: '1', count: true }), queryFn: ({ signal }) => api.get('/recipes?review=1', RecipeList, { signal }) });
   const n = pending.data?.total ?? 0;
   if (!n && !filters.review) return null;
   return (
@@ -140,13 +140,19 @@ export function RecipesPage() {
 
   // A deleted or mistyped collection: say so and show everything instead.
   const missing = filters.collection !== null && collections.isSuccess && !collections.isFetching && !collection;
+  const { setCollection } = filters;
+  // Once per missing collection, even if the page draws again before the address changes.
+  const toldMissing = useRef<number | null>(null);
   useEffect(() => {
-    if (missing) {
-      toast('That collection no longer exists. Showing all recipes.');
-      filters.setCollection(null);
+    if (!missing) {
+      toldMissing.current = null;
+      return;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [missing]);
+    if (toldMissing.current === filters.collection) return;
+    toldMissing.current = filters.collection;
+    toast('That collection no longer exists. Showing all recipes.');
+    setCollection(null);
+  }, [missing, filters.collection, setCollection]);
 
   return (
     <div className="flex flex-col gap-5">

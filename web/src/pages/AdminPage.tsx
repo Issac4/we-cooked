@@ -63,9 +63,9 @@ function useAdminQuery<T>(key: string, path: string, schema: z.ZodType<T>) {
   const qc = useQueryClient();
   return useQuery({
     queryKey: queryKeys.admin.list(key),
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       try {
-        return await api.get(path, schema);
+        return await api.get(path, schema, { signal });
       } catch (err) {
         if (err instanceof ApiError && err.status === 401) qc.invalidateQueries({ queryKey: queryKeys.admin.state });
         throw err;
@@ -251,7 +251,7 @@ function Dashboard({ expiresAt }: { expiresAt: number }) {
 }
 
 export function AdminPage() {
-  const state = useQuery({ queryKey: queryKeys.admin.state, queryFn: () => api.get('/admin/state', AdminState), refetchInterval: 60_000 });
+  const state = useQuery({ queryKey: queryKeys.admin.state, queryFn: ({ signal }) => api.get('/admin/state', AdminState, { signal }), refetchInterval: 60_000 });
   if (state.isPending) return null;
   if (state.isError) return <main className="p-8"><Alert>{formError(state.error)}</Alert></main>;
   return state.data.unlocked && state.data.expiresAt ? <Dashboard expiresAt={state.data.expiresAt} /> : <UnlockForm />;

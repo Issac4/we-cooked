@@ -85,7 +85,7 @@ function PasswordCard() {
 
 function DevicesCard() {
   const qc = useQueryClient();
-  const devices = useQuery({ queryKey: queryKeys.sessions, queryFn: () => api.get('/me/sessions', z.array(DeviceSession)) });
+  const devices = useQuery({ queryKey: queryKeys.sessions, queryFn: ({ signal }) => api.get('/me/sessions', z.array(DeviceSession), { signal }) });
   const remove = useMutation({
     mutationFn: (id: string) => api.del(`/me/sessions/${id}`),
     onSettled: () => qc.invalidateQueries({ queryKey: queryKeys.sessions }),

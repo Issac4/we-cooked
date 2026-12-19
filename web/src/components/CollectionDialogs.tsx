@@ -114,7 +114,7 @@ function AddRecipesForm({ onClose, collection }: { onClose: () => void; collecti
   const all = useAllRecipes();
   const members = useQuery({
     queryKey: queryKeys.recipes.list({ collection: collection.id, all: true }),
-    queryFn: () => api.get(`/recipes?collection=${collection.id}`, RecipeList),
+    queryFn: ({ signal }) => api.get(`/recipes?collection=${collection.id}`, RecipeList, { signal }),
   });
   const inCollection = useMemo(() => new Set(members.data?.recipes.map((r) => r.id) ?? []), [members.data]);
   const membership = useMembership();

@@ -71,7 +71,7 @@ function Setup({ created }: { created: ApiKeyCreated }) {
 
 export function ApiKeysCard() {
   const qc = useQueryClient();
-  const keys = useQuery({ queryKey: queryKeys.apiKeys, queryFn: () => api.get('/me/keys', z.array(ApiKey)) });
+  const keys = useQuery({ queryKey: queryKeys.apiKeys, queryFn: ({ signal }) => api.get('/me/keys', z.array(ApiKey), { signal }) });
   const [name, setName] = useState('');
   const [scope, setScope] = useState<ApiKeyScope>('write');
   const [created, setCreated] = useState<ApiKeyCreated | null>(null);

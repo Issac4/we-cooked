@@ -7,7 +7,7 @@ import { queryKeys } from './queryKeys';
 export function useMe() {
   const query = useQuery({
     queryKey: queryKeys.me,
-    queryFn: () => api.get('/auth/me', MeResponse),
+    queryFn: ({ signal }) => api.get('/auth/me', MeResponse, { signal }),
     staleTime: 5 * 60_000,
   });
   return { me: query.data?.user ?? null, loading: query.isPending, query };

@@ -109,6 +109,17 @@ test.describe.serial('collections', () => {
     await expect(page.getByRole('link', { name: /Tomato Beef Rice/ })).toBeVisible();
   });
 
+  test('a link to a collection that is gone says so once and shows all recipes', async () => {
+    await page.goto('/?collection=999999');
+    await expect(page.getByText('That collection no longer exists. Showing all recipes.')).toHaveCount(1);
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole('link', { name: /Lemon Tart/ })).toBeVisible();
+    // Typing a search afterwards does not bring the notice back.
+    await page.getByRole('searchbox').first().fill('tart');
+    await expect(page.getByRole('link', { name: /Lemon Tart/ })).toBeVisible();
+    await expect(page.getByText('That collection no longer exists. Showing all recipes.')).toHaveCount(1);
+  });
+
   test('phone: Collections tab lists them', async ({ browser }) => {
     const phone = (await newMember(browser, 'Pocket', 'member-password-1', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).page;
     await phone.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Collections' }).click();
