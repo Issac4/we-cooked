@@ -7,12 +7,15 @@ import {
   PlanView,
   RecentItem,
   ShoppingList,
+  SproutResult,
+  SproutStatus,
   weekday,
   type AddEntries,
   type EditEntry,
   type EventInput,
   type PlanEntry,
   type RestoreEntry,
+  type SendToSprout,
 } from '@wecooked/shared';
 import { api } from './api';
 
@@ -93,6 +96,11 @@ export function useShoppingList(start: string | null) {
   });
 }
 
+/** The connected Sprout site, or null. Set on the server, so it hardly ever changes. */
+export function useSprout() {
+  return useQuery({ queryKey: ['sprout'], queryFn: () => api.get('/plan/sprout', SproutStatus), staleTime: Infinity });
+}
+
 export function useRecent(enabled: boolean) {
   return useQuery({ queryKey: [...planKey, 'recent'], queryFn: () => api.get('/plan/recent', z.array(RecentItem)), enabled });
 }
@@ -126,6 +134,7 @@ export const planApi = {
   removeRow: (id: number) => api.del(`/plan/rows/${id}`),
   saveEvent: ({ id, ...e }: EventInput & { id?: number }) => (id ? api.patch(`/plan/events/${id}`, e) : api.post('/plan/events', e)),
   removeEvent: (id: number) => api.del(`/plan/events/${id}`),
+  sendToSprout: (body: SendToSprout) => api.post('/plan/sprout', body, SproutResult),
   setStaple: ({ name, staple }: { name: string; staple: boolean }) => api.put<{ staples: string[] }>('/plan/staples', { name, staple }),
   moveEvent: ({ id, date, afterRowId }: { id: number; date: string; afterRowId: number | null }) => api.put(`/plan/events/${id}/position`, { date, afterRowId }),
 };

@@ -1,5 +1,23 @@
 import path from 'node:path';
 
+/**
+ * SPROUT_URL and SPROUT_KEY, both shown by Sprout under Connect an app. The address must be the
+ * connect address itself, so the key is never sent to a list page by mistake. Plain http is only
+ * for trying Sprout on this computer. The messages never repeat the key.
+ */
+function readSprout(address = '', key = '', production = false): Config['sprout'] {
+  if (!address && !key) return null;
+  if (!address || !key) throw new Error('Set both SPROUT_URL and SPROUT_KEY, or neither');
+  const url = URL.canParse(address) ? new URL(address) : null;
+  const local = !production && url?.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname);
+  const exact = !!url && url.pathname.endsWith('/api/connect/items') && !url.search && !url.hash && !address.includes('?') && !address.includes('#');
+  if (!url || (url.protocol !== 'https:' && !local) || url.username || url.password || !exact) {
+    throw new Error('SPROUT_URL must be the https address Sprout shows under Connect an app, ending in /api/connect/items');
+  }
+  if (!/^sprout_[\w-]+$/.test(key)) throw new Error('SPROUT_KEY must be a key made in Sprout, starting with sprout_');
+  return { url: url.href, key };
+}
+
 export interface Config {
   production: boolean;
   port: number;
@@ -7,6 +25,8 @@ export interface Config {
   dataDir: string;
   /** Folder with the built web app (index.html + assets). Empty = API only. */
   webDir: string;
+  /** Where "Send to Sprout" sends the shopping list. Null = not connected, so the button is hidden. */
+  sprout: { url: string; key: string } | null;
   migrationsDir: string;
   /** Shared password that unlocks /admin. */
   adminPassword: string;
@@ -70,6 +90,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     port,
     dataDir: path.resolve(env.DATA_DIR ?? path.join(cwd, 'data')),
     webDir: env.WEB_DIR !== undefined ? env.WEB_DIR : path.resolve(cwd, '../web/dist'),
+    sprout: readSprout(env.SPROUT_URL?.trim(), env.SPROUT_KEY?.trim(), production),
     migrationsDir: path.resolve(env.MIGRATIONS_DIR ?? path.join(cwd, 'drizzle')),
     adminPassword: adminPassword || 'dev-admin-password',
     publicUrl,

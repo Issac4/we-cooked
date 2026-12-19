@@ -13,6 +13,7 @@ import {
   RestoreEntry,
   RowInput,
   RowOrder,
+  SendToSprout,
   StapleInput,
   toTime,
   type PlanEntry,
@@ -28,6 +29,7 @@ import { HttpError, humanOnly, parseBody, requireMember } from '../http.js';
 import { findOrCreatePlace, getPlace } from './places.js';
 import { getSettings, holidaysBetween } from './settings.js';
 import { setStaple, shoppingList } from './shopping.js';
+import { sendToSprout } from '../sprout.js';
 
 const MAX_RANGE_DAYS = 62;
 
@@ -188,6 +190,14 @@ export function planRoutes() {
     const { from, to } = checkRange(c.req.query('from'), c.req.query('to'));
     return c.json(shoppingList(c.var.db, from, to));
   });
+
+  app.get('/sprout', (c) => {
+    const { sprout } = c.var.config;
+    return c.json({ url: sprout && new URL(sprout.url).origin });
+  });
+
+  // A person sends it, never an agent: it leaves this site.
+  app.post('/sprout', humanOnly, async (c) => c.json(await sendToSprout(c.var.db, c.var.config.sprout, await parseBody(c, SendToSprout))));
 
   app.put('/staples', humanOnly, async (c) => {
     const { name, staple } = await parseBody(c, StapleInput);
