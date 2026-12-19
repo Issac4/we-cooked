@@ -138,7 +138,7 @@ export function RecipeNotes({ recipeId }: { recipeId: number }) {
   const { me } = useMe();
   const refresh = useRefreshNotes(recipeId);
   const location = useLocation();
-  const notes = useQuery({ queryKey: queryKeys.comments(recipeId), queryFn: () => api.get(`/recipes/${recipeId}/comments`, z.array(Comment)) });
+  const notes = useQuery({ queryKey: queryKeys.comments(recipeId), queryFn: ({ signal }) => api.get(`/recipes/${recipeId}/comments`, z.array(Comment), { signal }) });
   const add = useMutation({
     mutationFn: (n: NoteInput) => api.post(`/recipes/${recipeId}/comments`, n, Comment),
     onSuccess: refresh,

@@ -59,7 +59,7 @@ export class Client {
       else this.cookies.set(name, value);
     }
     const text = await res.text();
-    let json: any = undefined;
+    let json: any;
     try {
       json = text ? JSON.parse(text) : undefined;
     } catch {

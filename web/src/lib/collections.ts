@@ -5,7 +5,7 @@ import { api } from './api';
 import { queryKeys } from './queryKeys';
 
 export function useCollections() {
-  return useQuery({ queryKey: queryKeys.collections, queryFn: () => api.get('/collections', z.array(Collection)) });
+  return useQuery({ queryKey: queryKeys.collections, queryFn: ({ signal }) => api.get('/collections', z.array(Collection), { signal }) });
 }
 
 export const colorHex = (c: CollectionColor) => COLLECTION_COLORS[c];

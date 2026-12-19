@@ -83,11 +83,11 @@ const fmt = (iso: string) => dateLabel(iso, { year: true });
 export function PlanSettings() {
   const settings = useSettings();
   const save = useSaveSettings();
-  const options = useQuery({ queryKey: queryKeys.calendars, queryFn: () => api.get('/settings/calendars', z.array(CalendarOption)), staleTime: Infinity });
+  const options = useQuery({ queryKey: queryKeys.calendars, queryFn: ({ signal }) => api.get('/settings/calendars', z.array(CalendarOption), { signal }), staleTime: Infinity });
   const today = todayIso();
   const upcoming = useQuery({
     queryKey: queryKeys.holidays.upcoming(today, settings.data?.holidayCalendars, settings.data?.hiddenHolidays, settings.data?.extraHolidays),
-    queryFn: () => api.get(`/settings/holidays?from=${today}&to=${addDays(today, 120)}`, z.array(Holiday)),
+    queryFn: ({ signal }) => api.get(`/settings/holidays?from=${today}&to=${addDays(today, 120)}`, z.array(Holiday), { signal }),
     enabled: !!settings.data,
   });
   const [country, setCountry] = useState('');

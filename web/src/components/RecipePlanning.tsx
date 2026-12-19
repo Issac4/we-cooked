@@ -134,7 +134,7 @@ export function CookingHistory({ recipeId }: { recipeId: number }) {
   const today = todayIso();
   const history = useQuery({
     queryKey: queryKeys.history.recipe(recipeId, today),
-    queryFn: () => api.get(`/plan/history/${recipeId}?today=${today}`, RecipeHistory),
+    queryFn: ({ signal }) => api.get(`/plan/history/${recipeId}?today=${today}`, RecipeHistory, { signal }),
   });
 
   const { weeks, cooked, last, next } = useMemo(() => {

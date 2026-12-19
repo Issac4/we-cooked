@@ -31,15 +31,18 @@ function parseJson(text: string): { ok: true; data: unknown } | { ok: false } {
 
 const badAnswer = (status: number) => new ApiError(status, `The server did not answer properly (${status}). Try again in a moment.`);
 
-async function call<T>(method: string, path: string, body?: unknown, schema?: z.ZodType<T>): Promise<T> {
+async function call<T>(method: string, path: string, body?: unknown, schema?: z.ZodType<T>, signal?: AbortSignal): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
       method,
       headers: body === undefined ? undefined : { 'content-type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
     });
-  } catch {
+  } catch (err) {
+    // Cancelled on purpose (a newer search replaced it): pass that on, it is not a lost connection.
+    if (signal?.aborted) throw signal.reason ?? err;
     throw new ApiError(0, 'Cannot reach the server. Check your connection and try again.');
   }
 
@@ -57,7 +60,8 @@ async function call<T>(method: string, path: string, body?: unknown, schema?: z.
 }
 
 export const api = {
-  get: <T>(path: string, schema?: z.ZodType<T>) => call<T>('GET', path, undefined, schema),
+  /** `signal` lets TanStack Query cancel a request nobody waits for any more (pass the queryFn's `signal`). */
+  get: <T>(path: string, schema?: z.ZodType<T>, { signal }: { signal?: AbortSignal } = {}) => call<T>('GET', path, undefined, schema, signal),
   post: <T>(path: string, body: unknown = {}, schema?: z.ZodType<T>) => call<T>('POST', path, body, schema),
   put: <T>(path: string, body: unknown, schema?: z.ZodType<T>) => call<T>('PUT', path, body, schema),
   patch: <T>(path: string, body: unknown, schema?: z.ZodType<T>) => call<T>('PATCH', path, body, schema),
