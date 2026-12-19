@@ -4,10 +4,12 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 /**
- * Keeps the server's layers pointing one way: routes and MCP tools use the
- * domain services, and nothing below them reaches back up into a router.
+ * Keeps the server's layers pointing one way: app.ts mounts the routers,
+ * routers and MCP tools use the domain services, and nothing below them
+ * reaches back up into a router or the web framework.
  */
 const SRC = path.dirname(fileURLToPath(import.meta.url));
+const posix = (f: string) => f.split(path.sep).join('/');
 
 function sourceFiles(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -17,31 +19,60 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
-/** The project files a file imports, as paths relative to src. */
-function importsOf(file: string): string[] {
-  const text = fs.readFileSync(file, 'utf8');
-  const found: string[] = [];
-  for (const m of text.matchAll(/\bfrom\s+'(\.{1,2}\/[^']+)'/g)) {
-    const target = path.resolve(path.dirname(file), m[1]!).replace(/\.js$/, '.ts');
-    found.push(path.relative(SRC, target));
-  }
-  return found;
+/** Every module a file imports: static, side-effect, re-export or dynamic, either quote style. Comments are skipped. */
+function specifiersOf(text: string): string[] {
+  const code = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  return [...code.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)(['"])([^'"]+)\1/g)].map((m) => m[2]!);
 }
 
-const files = sourceFiles(SRC).map((f) => path.relative(SRC, f));
-const graph = new Map(files.map((f) => [f, importsOf(path.join(SRC, f))]));
-const isRouter = (f: string) => f.startsWith(`routes${path.sep}`) || f === 'app.ts';
+// test/ holds test setup (it builds the whole app), not part of the running server.
+const files = sourceFiles(SRC)
+  .map((f) => posix(path.relative(SRC, f)))
+  .filter((f) => !f.startsWith('test/'));
+const specifiers = new Map(files.map((f) => [f, specifiersOf(fs.readFileSync(path.join(SRC, f), 'utf8'))]));
+/** Project files each file imports, as paths relative to src. */
+const graph = new Map(
+  files.map((f) => [
+    f,
+    specifiers
+      .get(f)!
+      .filter((s) => s.startsWith('.'))
+      .map((s) => posix(path.relative(SRC, path.resolve(path.dirname(path.join(SRC, f)), s))).replace(/\.js$/, '.ts')),
+  ]),
+);
+
+/** Everything a file depends on, directly or through other project files. */
+function reachable(file: string): Set<string> {
+  const seen = new Set<string>();
+  const walk = (f: string) => {
+    for (const dep of graph.get(f) ?? []) {
+      if (seen.has(dep)) continue;
+      seen.add(dep);
+      walk(dep);
+    }
+  };
+  walk(file);
+  return seen;
+}
+
+const usesHono = (f: string) => specifiers.get(f)!.some((s) => /^(hono|@hono\/)/.test(s));
+/** The web layer: it may use Hono. Everything else must not, even indirectly. */
+const isWeb = (f: string) => f.startsWith('routes/') || ['app.ts', 'http.ts', 'index.ts', 'auth/sessions.ts'].includes(f);
 
 describe('server layers', () => {
-  it('only routers import from routes/', () => {
-    const offenders = [...graph].flatMap(([file, deps]) => (isRouter(file) ? [] : deps.filter((d) => d.startsWith(`routes${path.sep}`)).map((d) => `${file} -> ${d}`)));
+  it('only app.ts imports the routers', () => {
+    const offenders = [...graph].flatMap(([file, deps]) => (file === 'app.ts' ? [] : deps.filter((d) => d.startsWith('routes/')).map((d) => `${file} -> ${d}`)));
     expect(offenders).toEqual([]);
   });
 
-  it('domain services do not depend on the web framework', () => {
-    const services = files.filter((f) => !isRouter(f) && /^(collections|comments|tags|places|settings|uploads|plan|recipes)\//.test(f.split(path.sep).join('/')));
-    expect(services.length).toBeGreaterThan(0);
-    const offenders = services.filter((f) => /\bfrom\s+'hono(\/[^']*)?'|\bfrom\s+'\.\.\/http\.js'/.test(fs.readFileSync(path.join(SRC, f), 'utf8')));
+  it('everything outside the web layer stays free of the web framework', () => {
+    const domain = files.filter((f) => !isWeb(f));
+    expect(domain).toContain('plan/entries.ts');
+    expect(domain).toContain('photos/photo-drop.ts');
+    const offenders = domain.flatMap((f) => {
+      if (usesHono(f)) return [`${f} imports hono`];
+      return [...reachable(f)].filter((d) => isWeb(d) || usesHono(d)).map((d) => `${f} -> ${d}`);
+    });
     expect(offenders).toEqual([]);
   });
 

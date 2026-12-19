@@ -25,7 +25,9 @@ function selectComments(db: Db, where: SQL, viewerId: number | null): Comment[] 
     .map(({ authorId, ...c }) => ({ ...c, mine: viewerId !== null && authorId === viewerId }));
 }
 
+/** A recipe's notes; none for one that is missing or in the Trash. */
 export function listComments(db: Db, recipeId: number, viewerId: number | null): Comment[] {
+  requireNotesRecipe(db, recipeId);
   return selectComments(db, eq(comments.recipeId, recipeId), viewerId);
 }
 
@@ -70,7 +72,7 @@ export function ratingsFor(db: Db, recipeIds: number[]): Map<number, RatingSumma
 }
 
 /** Notes follow their recipe: none on one that is missing or in Trash. */
-export function requireNotesRecipe(db: Db, id: number): void {
+function requireNotesRecipe(db: Db, id: number): void {
   const recipe = db
     .select({ id: recipes.id })
     .from(recipes)

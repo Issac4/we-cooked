@@ -223,7 +223,7 @@ describe('MCP', () => {
 
     expect((await call('add_comment', { recipeId: recipe.id, body: 'Try less sugar.' })).json.author).toBe('Issac');
     expect((await call('add_comment', { recipeId: recipe.id, body: 'Loved it', rating: 5 })).json).toMatchObject({ rating: 5 });
-    expect((await call('add_comment', { recipeId: recipe.id })).text).toMatch(/note, a rating, or both/);
+    expect((await call('add_comment', { recipeId: recipe.id })).text).toMatch(/Write something or pick a rating first/);
     expect((await call('get_recipe', { id: recipe.id })).json.rating).toMatchObject({ average: 5, count: 1 });
     expect((await call('add_to_collection', { collectionId: col.id, recipeIds: [recipe.id] })).json.added).toBe(1);
     expect((await call('add_plan_entry', { dates: ['2026-11-18'], row: 'dinner', recipeId: recipe.id })).json.added).toBe(1);
@@ -267,17 +267,31 @@ describe('MCP', () => {
     expect((await call('create_tag', { groupId: protein.id, name: 'Goose' })).isError).toBe(false);
     const positions = db.$client.prepare('select position from tags where group_id = ?').all(protein.id).map((r: any) => r.position);
     expect(new Set(positions).size).toBe(positions.length);
+
+    // A meal needs a recipe or some text, as on the website; the agent is told which field to fix.
+    const empty = await call('add_plan_entry', { dates: ['2027-01-01'], row: 'Lunch' });
+    expect(empty.isError).toBe(true);
+    expect(empty.text).toMatch(/^Some values were not accepted\. Details: .*Type something or pick a recipe/);
+
+    // Unknown tags on an update come back with the valid ones too.
+    const recipe = (await member.post('/api/recipes', recipeBody())).json;
+    const badTags = await call('update_recipe', { id: recipe.id, recipe: agentRecipe({ tagIds: [9999] }) });
+    expect(badTags.isError).toBe(true);
+    expect(badTags.text).toMatch(/Unknown tag id\(s\): 9999\. Valid tags:\n.*Egg \(\d+\)/s);
   });
 
   it('updates a recipe but keeps its photo', async () => {
     const { app } = makeTestApp();
     const { member } = await createMember(app, 'Issac');
-    const recipe = (await member.post('/api/recipes', recipeBody())).json;
+    const photo = await sharp({ create: { width: 800, height: 600, channels: 3, background: '#c86' } }).jpeg().toBuffer();
+    const upload = (await member.upload('/api/uploads', photo)).json;
+    const recipe = (await member.post('/api/recipes', recipeBody({ coverPhoto: upload.id }))).json;
+    expect(recipe.coverPhoto).toBe(upload.id);
     const { call } = await connect(app, await newKey(member));
     const res = await call('update_recipe', { id: recipe.id, recipe: agentRecipe({ title: 'Soy Sauce Chicken (less sugar)' }) });
     expect(res.isError).toBe(false);
     const saved = (await member.get(`/api/recipes/${recipe.id}`)).json;
-    expect(saved).toMatchObject({ title: 'Soy Sauce Chicken (less sugar)', needsReview: true, updatedBy: 'Issac' });
+    expect(saved).toMatchObject({ title: 'Soy Sauce Chicken (less sugar)', needsReview: true, updatedBy: 'Issac', coverPhoto: upload.id });
   });
 
   it('lists the photo tools', async () => {

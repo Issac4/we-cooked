@@ -7,6 +7,7 @@ import type { z } from 'zod';
 import type { ApiError } from '@wecooked/shared';
 import type { AppEnv } from './env.js';
 import { HttpError, validate } from './errors.js';
+import { MAX_UPLOAD_BYTES } from './uploads/service.js';
 import { ADMIN_COOKIE, readSession, SESSION_COOKIE } from './auth/sessions.js';
 import { isApiKeyHeader, readApiKey } from './auth/api-keys.js';
 
@@ -116,6 +117,23 @@ function fromThisSite(c: Context<AppEnv>): boolean {
 
 /** Largest JSON request; photos have their own, higher limit. */
 const MAX_BODY_BYTES = 1024 * 1024;
+
+/** Photos: the largest accepted upload, plus room for the multipart wrapping. */
+export const photoBodyLimit = bodyLimit({
+  maxSize: MAX_UPLOAD_BYTES + 64 * 1024,
+  onError: () => {
+    throw new HttpError(400, 'That photo is too large. The limit is 15 MB.');
+  },
+});
+
+/** Reads the "file" field of a multipart upload, within the size limit. */
+export async function readPhotoField(c: Context): Promise<Buffer> {
+  const body = await c.req.parseBody();
+  const file = body.file;
+  if (!(file instanceof File)) throw new HttpError(400, 'Send the photo as a multipart field named "file"');
+  if (file.size > MAX_UPLOAD_BYTES) throw new HttpError(400, 'That photo is too large. The limit is 15 MB.');
+  return Buffer.from(await file.arrayBuffer());
+}
 
 export const jsonBodyLimit = bodyLimit({
   maxSize: MAX_BODY_BYTES,

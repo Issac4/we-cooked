@@ -45,7 +45,7 @@ function calendar(code: string): Holidays | null {
   return calendarCache.get(code)!;
 }
 
-export function isKnownCalendar(code: string): boolean {
+function isKnownCalendar(code: string): boolean {
   return calendar(code) !== null;
 }
 

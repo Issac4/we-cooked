@@ -1,19 +1,19 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
-import { AddEntries, IsoDate, MAX_ENTRY_DATES, RecipeInput, TagName } from '@wecooked/shared';
+import { AddEntries, CommentBody, IsoDate, MAX_ENTRY_DATES, Rating, RecipeInput, TagName } from '@wecooked/shared';
 import { addToCollection, listCollections, recipeIdsIn } from '../collections/service.js';
 import { addComment, listComments } from '../comments/service.js';
 import type { Db } from '../db/index.js';
 import type { CurrentApiKey, CurrentUser } from '../env.js';
-import { HttpError, validate } from '../errors.js';
+import { CHECK_FIELDS, HttpError, validate } from '../errors.js';
 import { useAsCover } from '../photos/cover.js';
 import { fetchImage } from '../photos/fetch-image.js';
 import { createPhotoDrop } from '../photos/photo-drop.js';
 import { addEntries } from '../plan/entries.js';
 import { cookedStats } from '../plan/history.js';
 import { findRowByName, rowsInOrder } from '../plan/rows.js';
-import { checkPlanRange, planView } from '../plan/view.js';
+import { planView } from '../plan/view.js';
 import { listPlaces } from '../places/service.js';
 import { createRecipe, getRecipe, listRecipes, recipeNames, UnknownTagsError, updateRecipe } from '../recipes/service.js';
 import { getSettings } from '../settings/service.js';
@@ -32,8 +32,10 @@ async function run(fn: () => CallToolResult | Promise<CallToolResult>): Promise<
     return await fn();
   } catch (err) {
     if (err instanceof HttpError) {
+      // The website highlights the fields; an agent gets them listed instead.
+      const message = err.message === CHECK_FIELDS ? 'Some values were not accepted' : err.message;
       const fields = err.fields ? ` Details: ${JSON.stringify(err.fields)}` : '';
-      return fail(`${err.message}.${fields}`);
+      return fail(`${message}.${fields}`);
     }
     console.error('MCP tool failed:', err);
     return fail('Something went wrong on the server.');
@@ -289,14 +291,13 @@ export function buildMcpServer({ db, user, apiKey, publicUrl, dataDir, version }
         'A "note from the kitchen" in the recipe’s Notes: tips, brand advice, how it turned out, what to change next time, and optionally a 1–5 rating shown as hearts. Posted as the key’s owner, so only include a rating the person actually gave; never guess one. Each member’s latest rating counts once in the recipe’s score. If the change is to the method itself, use update_recipe instead. Read the existing notes with get_recipe first.',
       inputSchema: {
         recipeId: z.number().int(),
-        body: z.string().trim().max(2000).optional().describe('The note; may be empty when only rating'),
-        rating: z.number().int().min(1).max(5).optional().describe('Hearts the person gave, 1–5'),
+        body: CommentBody.optional().describe('The note; may be empty when only rating'),
+        rating: Rating.optional().describe('Hearts the person gave, 1–5'),
       },
     },
     async ({ recipeId, body, rating }) =>
       run(() => {
         if (!canWrite) return readOnly();
-        if (!body && !rating) return fail('Give a note, a rating, or both.');
         return ok(addComment(db, recipeId, user.id, { body: body ?? '', rating: rating ?? null }));
       }),
   );
@@ -306,8 +307,7 @@ export function buildMcpServer({ db, user, apiKey, publicUrl, dataDir, version }
     { title: 'Read the meal plan', description: 'Planned meals, rows, events and public holidays between two dates (at most 62 days). Events with kind "days" span whole days ("away" means no meals at home); kind "between" is a one-day appointment sitting after the row afterRowId (null = before the first meal), with an optional time. eventColorNames says what an event colour means to the household (e.g. red = "Important"). A meal with eatingOut: true is from a restaurant or takeaway (placeId, mapsUrl): nobody cooks it at home.', inputSchema: { from: IsoDate, to: IsoDate }, annotations: { readOnlyHint: true } },
     async ({ from, to }) =>
       run(() => {
-        const range = checkPlanRange(from, to);
-        return ok(planView(db, range.from, range.to));
+        return ok(planView(db, from, to));
       }),
   );
 
@@ -336,7 +336,7 @@ export function buildMcpServer({ db, user, apiKey, publicUrl, dataDir, version }
         const match = findRowByName(db, row);
         if (!match) return fail(`No row called "${row}". Rows: ${rowsInOrder(db).map((r) => r.name).join(', ')}.`);
         // The website's own rules: a recipe or some text, and a recipe is never eaten out.
-        const input = validate(AddEntries, { dates, rowId: match.id, recipeId: recipeId ?? null, placeId: null, text: text ?? '', eatingOut: eatingOut ?? false }, 'Not added to the plan');
+        const input = validate(AddEntries, { dates, rowId: match.id, recipeId: recipeId ?? null, placeId: null, text: text ?? '', eatingOut: eatingOut ?? false });
         return ok({ added: addEntries(db, input, user.id).length });
       }),
   );

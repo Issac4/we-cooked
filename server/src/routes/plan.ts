@@ -7,24 +7,18 @@ import { createEvent, moveEvent, removeEvent, updateEvent } from '../plan/events
 import { recentItems, recipeHistory } from '../plan/history.js';
 import { addRow, deleteRow, renameRow, reorderRows } from '../plan/rows.js';
 import { setStaple, shoppingList } from '../plan/shopping.js';
-import { checkPlanRange, planView } from '../plan/view.js';
+import { planView } from '../plan/view.js';
 
 export function planRoutes() {
   const app = new Hono<AppEnv>();
   app.use(requireMember);
   const id = (value: string) => Number(value);
 
-  app.get('/', (c) => {
-    const { from, to } = checkPlanRange(c.req.query('from'), c.req.query('to'));
-    return c.json(planView(c.var.db, from, to));
-  });
+  app.get('/', (c) => c.json(planView(c.var.db, c.req.query('from'), c.req.query('to'))));
 
   // ---- Shopping list ----
 
-  app.get('/shopping', (c) => {
-    const { from, to } = checkPlanRange(c.req.query('from'), c.req.query('to'));
-    return c.json(shoppingList(c.var.db, from, to));
-  });
+  app.get('/shopping', (c) => c.json(shoppingList(c.var.db, c.req.query('from'), c.req.query('to'))));
 
   app.put('/staples', humanOnly, async (c) => {
     const { name, staple } = await parseBody(c, StapleInput);

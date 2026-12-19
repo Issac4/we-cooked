@@ -11,8 +11,11 @@ export class HttpError extends Error {
   }
 }
 
+/** The message for input that fails its schema; the fields say what to fix. */
+export const CHECK_FIELDS = 'Please check the highlighted fields';
+
 /** Checks input with a shared zod schema; each field's first problem goes back with the error. */
-export function validate<S extends z.ZodType>(schema: S, raw: unknown, message = 'Please check the highlighted fields'): z.infer<S> {
+export function validate<S extends z.ZodType>(schema: S, raw: unknown): z.infer<S> {
   const result = schema.safeParse(raw);
   if (result.success) return result.data;
   const fields: Record<string, string> = {};
@@ -20,5 +23,5 @@ export function validate<S extends z.ZodType>(schema: S, raw: unknown, message =
     const key = issue.path.join('.') || '_';
     fields[key] ??= issue.message;
   }
-  throw new HttpError(400, message, fields);
+  throw new HttpError(400, CHECK_FIELDS, fields);
 }
