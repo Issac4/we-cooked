@@ -2,7 +2,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import type { PlanEntry, PlanRow } from '@wecooked/shared';
 import { formError } from '../../lib/api';
-import { dayInfo, planApi, planKey } from '../../lib/plan';
+import { dayInfo, planApi } from '../../lib/plan';
+import { queryKeys } from '../../lib/queryKeys';
 
 /** "Thu 19 Nov · Lunch" */
 export function cellName(date: string, rowId: number, rows: PlanRow[]): string {
@@ -33,9 +34,9 @@ export function useOfferUndo(): OfferUndo {
           void undo()
             .catch((err) => toast.error(formError(err) ?? 'Could not undo that'))
             .finally(() => {
-              qc.invalidateQueries({ queryKey: planKey });
-              qc.invalidateQueries({ queryKey: ['history'] });
-              qc.invalidateQueries({ queryKey: ['places'] });
+              qc.invalidateQueries({ queryKey: queryKeys.plan.all });
+              qc.invalidateQueries({ queryKey: queryKeys.history.all });
+              qc.invalidateQueries({ queryKey: queryKeys.places });
             });
         },
       },

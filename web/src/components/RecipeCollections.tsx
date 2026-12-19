@@ -6,9 +6,9 @@ import { toast } from 'sonner';
 import type { Recipe } from '@wecooked/shared';
 import { formError } from '../lib/api';
 import { colorHex, useCollections, useMembership } from '../lib/collections';
-import { recipeKey } from '../lib/recipes';
 import { useMe } from '../lib/session';
 import { CollectionFormDialog } from './CollectionDialogs';
+import { queryKeys } from '../lib/queryKeys';
 
 /** "In: [Weeknight] [Kids' favourites] [+ Collection]" on the recipe page. */
 export function RecipeCollections({ recipe }: { recipe: Recipe }) {
@@ -79,8 +79,8 @@ export function RecipeCollections({ recipe }: { recipe: Recipe }) {
                       inFlight.current[c.id] = (inFlight.current[c.id] ?? 0) + 1;
                       // Show the change at once (a refresh already on its way must not undo it); a failed save puts it back at once.
                       const show = (inIt: boolean) => {
-                        void qc.cancelQueries({ queryKey: recipeKey(recipe.id) });
-                        qc.setQueryData<Recipe>(recipeKey(recipe.id), (r) => {
+                        void qc.cancelQueries({ queryKey: queryKeys.recipe.one(recipe.id) });
+                        qc.setQueryData<Recipe>(queryKeys.recipe.one(recipe.id), (r) => {
                           if (!r) return r;
                           const others = r.collections.filter((x) => x.id !== c.id);
                           return { ...r, collections: inIt ? [...others, { id: c.id, name: c.name, color: c.color }] : others };
@@ -94,7 +94,7 @@ export function RecipeCollections({ recipe }: { recipe: Recipe }) {
                           toast.error(formError(err) ?? `Could not ${add ? 'add it to' : 'remove it from'} ${c.name}`);
                           show(!add);
                           setPending((p) => ({ ...p, [c.id]: !add }));
-                          qc.invalidateQueries({ queryKey: recipeKey(recipe.id) });
+                          qc.invalidateQueries({ queryKey: queryKeys.recipe.one(recipe.id) });
                         })
                         .finally(() => {
                           inFlight.current[c.id] = (inFlight.current[c.id] ?? 1) - 1;

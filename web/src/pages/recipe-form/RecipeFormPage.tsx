@@ -4,11 +4,16 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { Recipe, StepSection } from '@wecooked/shared';
 import { api, ApiError, formError } from '../../lib/api';
-import { recipeIdFrom, recipeKey, useRecipe, useTagGroups } from '../../lib/recipes';
-import { NotFound } from '../Placeholders';
-import { Alert, Button, TextField, relativeDay } from '../../components/ui';
-import { CoverPhoto, IngredientsEditor, LinksEditor, SectionCard, StepsEditor, TagPicker } from './parts';
+import { recipeIdFrom, useRecipe, useTagGroups } from '../../lib/recipes';
+import { Alert, Button, NotFound, TextField, relativeDay } from '../../components/ui';
+import { CoverPhoto } from './CoverPhoto';
+import { SectionCard } from './formParts';
+import { IngredientsEditor } from './IngredientsEditor';
+import { LinksEditor } from './LinksEditor';
+import { StepsEditor } from './StepsEditor';
+import { TagPicker } from './TagPicker';
 import { emptyForm, formFromRecipe, toInput, translatePath, type FormErrors, type FormState } from './state';
+import { queryKeys } from '../../lib/queryKeys';
 
 interface Draft {
   savedAt: number;
@@ -129,8 +134,8 @@ function Form({ recipe }: { recipe: Recipe | null }) {
       saved.current = true;
       unwritten.current = null;
       writeDraft(id, null);
-      qc.setQueryData(recipeKey(r.id), r);
-      qc.invalidateQueries({ queryKey: ['recipes'] });
+      qc.setQueryData(queryKeys.recipe.one(r.id), r);
+      qc.invalidateQueries({ queryKey: queryKeys.recipes.all });
       navigate(`/recipes/${r.id}`, { replace: true });
     },
   });

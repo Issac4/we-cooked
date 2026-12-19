@@ -4,10 +4,11 @@ import { toast } from 'sonner';
 import { ChevronLeft, ChevronRight, Copy, Share2 } from 'lucide-react';
 import { addDays, shoppingKey, startOfWeek, type ShoppingItem, type ShoppingTyped } from '@wecooked/shared';
 import { formError } from '../../lib/api';
-import { dayInfo, planApi, rangeLabel, settingsKey, usePlanMutation, useSettings, useShoppingList, weekFromUrl } from '../../lib/plan';
+import { dayInfo, planApi, rangeLabel, usePlanMutation, useSettings, useShoppingList, weekFromUrl } from '../../lib/plan';
 import { RequireMember } from '../../components/RequireMember';
 import { Alert, Button } from '../../components/ui';
 import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '../../lib/queryKeys';
 
 /** "Tue dinner" */
 const slot = (date: string, row: string) => `${dayInfo(date).dow} ${row.toLowerCase()}`;
@@ -156,7 +157,7 @@ function Shopping() {
             delete map[itemKey(i)];
             return { ...t, map };
           });
-          qc.invalidateQueries({ queryKey: settingsKey });
+          qc.invalidateQueries({ queryKey: queryKeys.settings });
           if (undoable) {
             toast.success(to ? `${i.name} will start unticked from now on` : `${i.name} is back under “To buy”`, {
               duration: 8000,

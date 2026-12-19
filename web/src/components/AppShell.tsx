@@ -4,12 +4,13 @@ import { NavLink, Outlet, Link, useLocation } from 'react-router';
 import { BookOpen, CalendarDays, House, LayoutGrid, PanelLeftClose, PanelLeftOpen, Plus, SlidersHorizontal, Trash2, UserRound } from 'lucide-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, formError } from '../lib/api';
-import { ME_KEY, useMe } from '../lib/session';
+import { useMe } from '../lib/session';
 import { useRecipeFilters } from '../lib/recipes';
 import { Logo, formatDate } from './ui';
 import { SidebarFilters } from './Filters';
 import { SidebarCollections } from './SidebarCollections';
 import { ThemeSwitch } from './ThemeSwitch';
+import { queryKeys } from '../lib/queryKeys';
 
 const navItem = ({ isActive }: { isActive: boolean }) =>
   `flex items-center gap-2.5 rounded-[10px] px-3 py-2.5 no-underline ${
@@ -224,7 +225,7 @@ function ResetNotice() {
   const qc = useQueryClient();
   const dismiss = useMutation({
     mutationFn: () => api.post('/me/notice/dismiss'),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ME_KEY }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.me }),
     onError: (err) => toast.error(formError(err) ?? 'Could not hide the notice'),
   });
   if (!me?.passwordResetAt) return null;
