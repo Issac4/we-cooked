@@ -119,14 +119,24 @@ export const SourceLink = z.object({
 });
 export type SourceLink = z.infer<typeof SourceLink>;
 
-const minutes = z.number().int().nonnegative().max(7 * 24 * 60).nullable();
+const minutes = z
+  .number()
+  .int()
+  .nonnegative()
+  .max(7 * 24 * 60)
+  .nullable();
 
 /** What a member (or an AI agent) sends to create or edit a recipe. */
 export const RecipeInput = z.object({
   title: z.string().trim().min(1, 'Give the recipe a name').max(160),
   otherName: z.string().trim().max(160).default('').describe('Optional second name, e.g. the Chinese name'),
   description: z.string().trim().max(4000).default(''),
-  coverPhoto: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/).nullable().default(null).describe('Upload id from POST /api/uploads'),
+  coverPhoto: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{8,64}$/)
+    .nullable()
+    .default(null)
+    .describe('Upload id from POST /api/uploads'),
   servings: z.number().int().min(1).max(100).nullable().default(null),
   prepMins: minutes.default(null),
   cookMins: minutes.default(null),

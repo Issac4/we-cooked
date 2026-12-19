@@ -32,14 +32,7 @@ export function Button({
   );
 }
 
-export function TextField({
-  label,
-  error,
-  hint,
-  type = 'text',
-  className = '',
-  ...props
-}: InputHTMLAttributes<HTMLInputElement> & { label: string; error?: string; hint?: ReactNode }) {
+export function TextField({ label, error, hint, type = 'text', className = '', ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string; error?: string; hint?: ReactNode }) {
   const id = useId();
   const [show, setShow] = useState(false);
   const isPassword = type === 'password';
@@ -55,9 +48,7 @@ export function TextField({
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-err` : hint ? `${id}-hint` : undefined}
           {...props}
-          className={`h-11 w-full rounded-[10px] border bg-surface px-3 text-ink placeholder:text-muted ${
-            error ? 'border-danger' : 'border-line-strong'
-          } ${isPassword ? 'pr-11' : ''}`}
+          className={`h-11 w-full rounded-[10px] border bg-surface px-3 text-ink placeholder:text-muted ${error ? 'border-danger' : 'border-line-strong'} ${isPassword ? 'pr-11' : ''}`}
         />
         {isPassword && (
           <button
@@ -102,10 +93,7 @@ export function Alert({ tone = 'error', children }: { tone?: 'error' | 'success'
 
 export function Logo({ size = 36 }: { size?: number }) {
   return (
-    <span
-      className="flex items-center justify-center rounded-[10px] bg-accent text-on-accent"
-      style={{ width: size, height: size }}
-    >
+    <span className="flex items-center justify-center rounded-[10px] bg-accent text-on-accent" style={{ width: size, height: size }}>
       <PotIcon size={size * 0.56} strokeWidth={1.8} />
     </span>
   );

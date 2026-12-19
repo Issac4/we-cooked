@@ -7,6 +7,7 @@ import { addComment, listComments } from '../comments/service.js';
 import type { Db } from '../db/index.js';
 import type { CurrentApiKey, CurrentUser } from '../env.js';
 import { CHECK_FIELDS, HttpError, validate } from '../errors.js';
+import { logError } from '../log.js';
 import { useAsCover } from '../photos/cover.js';
 import { fetchImage } from '../photos/fetch-image.js';
 import { createPhotoDrop } from '../photos/photo-drop.js';
@@ -27,7 +28,7 @@ const ok = (data: unknown): CallToolResult => ({ content: [{ type: 'text', text:
 const fail = (message: string): CallToolResult => ({ isError: true, content: [{ type: 'text', text: message }] });
 
 /** Runs a tool body, turning our HTTP-style errors into tool errors the agent can read and act on. */
-async function run(fn: () => CallToolResult | Promise<CallToolResult>): Promise<CallToolResult> {
+async function run(tool: string, fn: () => CallToolResult | Promise<CallToolResult>): Promise<CallToolResult> {
   try {
     return await fn();
   } catch (err) {
@@ -37,7 +38,7 @@ async function run(fn: () => CallToolResult | Promise<CallToolResult>): Promise<
       const fields = err.fields ? ` Details: ${JSON.stringify(err.fields)}` : '';
       return fail(`${message}.${fields}`);
     }
-    console.error('MCP tool failed:', err);
+    logError('mcp_tool_failed', err, { tool });
     return fail('Something went wrong on the server.');
   }
 }
@@ -82,7 +83,11 @@ export function buildMcpServer({ db, user, apiKey, publicUrl, dataDir, version }
 
   server.registerTool(
     'get_guide',
-    { title: 'Format rules and example', description: 'How recipes must be written here, the household’s own rules, and a complete example. Read this before creating recipes.', annotations: { readOnlyHint: true } },
+    {
+      title: 'Format rules and example',
+      description: 'How recipes must be written here, the household’s own rules, and a complete example. Read this before creating recipes.',
+      annotations: { readOnlyHint: true },
+    },
     async () => ok(guide(houseRules)),
   );
 
@@ -101,7 +106,7 @@ export function buildMcpServer({ db, user, apiKey, publicUrl, dataDir, version }
       annotations: { readOnlyHint: true },
     },
     async ({ query, tagIds, collectionId, sort }) =>
-      run(() => {
+      run('search_recipes', () => {
         let recipeIds: number[] | undefined;
         if (collectionId) {
           const ids = recipeIdsIn(db, collectionId);
@@ -109,7 +114,10 @@ export function buildMcpServer({ db, user, apiKey, publicUrl, dataDir, version }
           recipeIds = ids;
         }
         const { recipes: found } = listRecipes(db, { q: query, tagIds, recipeIds, sort: sort === 'newest' ? 'new' : sort === 'highest_rated' ? 'rating' : 'title' });
-        const cooked = cookedStats(db, found.map((r) => r.id));
+        const cooked = cookedStats(
+          db,
+          found.map((r) => r.id),
+        );
         const rows = found.map((r) => ({
           id: r.id,
           title: r.title,
@@ -130,13 +138,20 @@ export function buildMcpServer({ db, user, apiKey, publicUrl, dataDir, version }
 
   server.registerTool(
     'get_recipe',
-    { title: 'Get a recipe', description: 'The full recipe: ingredients, steps, tags, collections, the household rating (one vote per member) and the notes members have left (tips, changes for next time, who gave which hearts). Read the notes before editing or adding a note so you do not repeat or contradict them.', inputSchema: { id: z.number().int() }, annotations: { readOnlyHint: true } },
-    async ({ id }) => run(() => {
-      const r = getRecipe(db, id);
-      if (!r) return fail('Recipe not found.');
-      const notes = listComments(db, r.id, user.id).map((c) => ({ author: c.author, date: new Date(c.createdAt).toISOString().slice(0, 10), rating: c.rating, note: c.body }));
-      return ok({ ...r, notes, url: recipeUrl(r.id) });
-    }),
+    {
+      title: 'Get a recipe',
+      description:
+        'The full recipe: ingredients, steps, tags, collections, the household rating (one vote per member) and the notes members have left (tips, changes for next time, who gave which hearts). Read the notes before editing or adding a note so you do not repeat or contradict them.',
+      inputSchema: { id: z.number().int() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ id }) =>
+      run('get_recipe', () => {
+        const r = getRecipe(db, id);
+        if (!r) return fail('Recipe not found.');
+        const notes = listComments(db, r.id, user.id).map((c) => ({ author: c.author, date: new Date(c.createdAt).toISOString().slice(0, 10), rating: c.rating, note: c.body }));
+        return ok({ ...r, notes, url: recipeUrl(r.id) });
+      }),
   );
 
   server.registerTool(
@@ -153,7 +168,7 @@ export function buildMcpServer({ db, user, apiKey, publicUrl, dataDir, version }
       inputSchema: { groupId: z.number().int(), name: TagName, confirmNew: z.boolean().optional().describe('Set true only after checking the similar tags are really different') },
     },
     async ({ groupId, name, confirmNew }) =>
-      run(() => {
+      run('create_tag', () => {
         if (!canWrite) return readOnly();
         if (!groupExists(db, groupId)) return fail(`No group with id ${groupId}. Groups:\n${validTagsMessage(db)}`);
         const exact = findTag(db, groupId, name);
@@ -171,19 +186,16 @@ export function buildMcpServer({ db, user, apiKey, publicUrl, dataDir, version }
     'create_recipe',
     {
       title: 'Create a recipe',
-      description: 'Add a new recipe. Show the user the draft and get their OK first, unless they clearly said to import directly without review. Search first. Steps need section "preparation" or "cooking"; ingredients need numeric quantities. Ingredient notes only describe the item ("diced", "about 1.4 kg"); anything to DO (wash, soak, cut, reserve) goes in a preparation step. The result may include warnings to fix. Refuses names or source links similar to existing recipes unless confirmNew is true. The recipe is marked "needs review".',
+      description:
+        'Add a new recipe. Show the user the draft and get their OK first, unless they clearly said to import directly without review. Search first. Steps need section "preparation" or "cooking"; ingredients need numeric quantities. Ingredient notes only describe the item ("diced", "about 1.4 kg"); anything to DO (wash, soak, cut, reserve) goes in a preparation step. The result may include warnings to fix. Refuses names or source links similar to existing recipes unless confirmNew is true. The recipe is marked "needs review".',
       inputSchema: { recipe: AgentRecipe, confirmNew: z.boolean().optional().describe('Set true only after checking the similar recipes are really different dishes') },
     },
     async ({ recipe, confirmNew }) =>
-      run(() => {
+      run('create_recipe', () => {
         if (!canWrite) return readOnly();
         const existing = recipeNames(db);
         const newUrls = new Set(recipe.links.map((l) => l.url));
-        const similar = existing.filter(
-          (r) =>
-            [r.title, r.otherName].some((n) => n && [recipe.title, recipe.otherName].some((m) => m && isSimilar(n, m))) ||
-            r.links.some((l) => newUrls.has(l.url)),
-        );
+        const similar = existing.filter((r) => [r.title, r.otherName].some((n) => n && [recipe.title, recipe.otherName].some((m) => m && isSimilar(n, m))) || r.links.some((l) => newUrls.has(l.url)));
         if (similar.length && !confirmNew) {
           return fail(
             `Possible duplicates: ${similar.map((r) => `"${r.title}" (id ${r.id})`).join(', ')}. Use get_recipe and update_recipe if it is the same dish, or call again with confirmNew: true if it is really different.`,
@@ -206,11 +218,12 @@ export function buildMcpServer({ db, user, apiKey, publicUrl, dataDir, version }
     'update_recipe',
     {
       title: 'Update a recipe',
-      description: 'Replace a recipe’s content. Call get_recipe first and send the whole recipe back with your changes: turn its tags into tagIds (just the ids), and leave out the read-only fields (id, url, coverPhoto, notes, rating, collections, createdAt/updatedAt, createdBy/updatedBy, needsReview, aiKeyName). The cover photo is kept; if it is null, add one with set_recipe_photo_from_url. Marks it "needs review". Same rule as create_recipe: instructions belong in steps, not ingredient notes.',
+      description:
+        'Replace a recipe’s content. Call get_recipe first and send the whole recipe back with your changes: turn its tags into tagIds (just the ids), and leave out the read-only fields (id, url, coverPhoto, notes, rating, collections, createdAt/updatedAt, createdBy/updatedBy, needsReview, aiKeyName). The cover photo is kept; if it is null, add one with set_recipe_photo_from_url. Marks it "needs review". Same rule as create_recipe: instructions belong in steps, not ingredient notes.',
       inputSchema: { id: z.number().int(), recipe: AgentRecipe },
     },
     async ({ id, recipe }) =>
-      run(() => {
+      run('update_recipe', () => {
         if (!canWrite) return readOnly();
         const current = getRecipe(db, id);
         if (!current) return fail('Recipe not found.');
@@ -236,7 +249,7 @@ export function buildMcpServer({ db, user, apiKey, publicUrl, dataDir, version }
       inputSchema: { recipeId: z.number().int(), url: z.string().url().max(2000) },
     },
     async ({ recipeId, url }) =>
-      run(async () => {
+      run('set_recipe_photo_from_url', async () => {
         if (!canWrite) return readOnly();
         if (!getRecipe(db, recipeId)) return fail('Recipe not found.');
         const upload = await saveImage(db, dataDir, await fetchImage(url), user.id);
@@ -254,7 +267,7 @@ export function buildMcpServer({ db, user, apiKey, publicUrl, dataDir, version }
       inputSchema: { recipeId: z.number().int() },
     },
     async ({ recipeId }) =>
-      run(() => {
+      run('get_photo_upload_link', () => {
         if (!canWrite) return readOnly();
         if (!getRecipe(db, recipeId)) return fail('Recipe not found.');
         const { token, expiresAt } = createPhotoDrop(recipeId, actor);
@@ -275,9 +288,13 @@ export function buildMcpServer({ db, user, apiKey, publicUrl, dataDir, version }
 
   server.registerTool(
     'add_to_collection',
-    { title: 'Add recipes to a collection', description: 'Put recipes in an existing collection.', inputSchema: { collectionId: z.number().int(), recipeIds: z.array(z.number().int()).min(1).max(100) } },
+    {
+      title: 'Add recipes to a collection',
+      description: 'Put recipes in an existing collection.',
+      inputSchema: { collectionId: z.number().int(), recipeIds: z.array(z.number().int()).min(1).max(100) },
+    },
     async ({ collectionId, recipeIds }) =>
-      run(() => {
+      run('add_to_collection', () => {
         if (!canWrite) return readOnly();
         return ok({ added: addToCollection(db, collectionId, recipeIds) });
       }),
@@ -296,7 +313,7 @@ export function buildMcpServer({ db, user, apiKey, publicUrl, dataDir, version }
       },
     },
     async ({ recipeId, body, rating }) =>
-      run(() => {
+      run('add_comment', () => {
         if (!canWrite) return readOnly();
         return ok(addComment(db, recipeId, user.id, { body: body ?? '', rating: rating ?? null }));
       }),
@@ -304,24 +321,36 @@ export function buildMcpServer({ db, user, apiKey, publicUrl, dataDir, version }
 
   server.registerTool(
     'get_meal_plan',
-    { title: 'Read the meal plan', description: 'Planned meals, rows, events and public holidays between two dates (at most 62 days). Events with kind "days" span whole days ("away" means no meals at home); kind "between" is a one-day appointment sitting after the row afterRowId (null = before the first meal), with an optional time. eventColorNames says what an event colour means to the household (e.g. red = "Important"). A meal with eatingOut: true is from a restaurant or takeaway (placeId, mapsUrl): nobody cooks it at home.', inputSchema: { from: IsoDate, to: IsoDate }, annotations: { readOnlyHint: true } },
+    {
+      title: 'Read the meal plan',
+      description:
+        'Planned meals, rows, events and public holidays between two dates (at most 62 days). Events with kind "days" span whole days ("away" means no meals at home); kind "between" is a one-day appointment sitting after the row afterRowId (null = before the first meal), with an optional time. eventColorNames says what an event colour means to the household (e.g. red = "Important"). A meal with eatingOut: true is from a restaurant or takeaway (placeId, mapsUrl): nobody cooks it at home.',
+      inputSchema: { from: IsoDate, to: IsoDate },
+      annotations: { readOnlyHint: true },
+    },
     async ({ from, to }) =>
-      run(() => {
+      run('get_meal_plan', () => {
         return ok(planView(db, from, to));
       }),
   );
 
   server.registerTool(
     'list_places',
-    { title: 'List restaurants and takeaways', description: 'The household\'s places to eat out, with Google Maps link, times eaten and last date. Use these exact names with add_plan_entry.', inputSchema: {}, annotations: { readOnlyHint: true } },
-    async () => run(() => ok(listPlaces(db))),
+    {
+      title: 'List restaurants and takeaways',
+      description: "The household's places to eat out, with Google Maps link, times eaten and last date. Use these exact names with add_plan_entry.",
+      inputSchema: {},
+      annotations: { readOnlyHint: true },
+    },
+    async () => run('list_places', () => ok(listPlaces(db))),
   );
 
   server.registerTool(
     'add_plan_entry',
     {
       title: 'Add to the meal plan',
-      description: 'Put a recipe (by id) or plain text on one or more days in a row such as "Dinner". Check get_meal_plan for away days first. For a restaurant or takeaway, give the place name as text with eatingOut: true; it joins the household\'s place of that name (see list_places) or adds a new one.',
+      description:
+        'Put a recipe (by id) or plain text on one or more days in a row such as "Dinner". Check get_meal_plan for away days first. For a restaurant or takeaway, give the place name as text with eatingOut: true; it joins the household\'s place of that name (see list_places) or adds a new one.',
       inputSchema: {
         dates: z.array(IsoDate).min(1).max(MAX_ENTRY_DATES),
         row: z.string().describe('Row name, e.g. "Breakfast", "Lunch", "Dinner"'),
@@ -331,10 +360,15 @@ export function buildMcpServer({ db, user, apiKey, publicUrl, dataDir, version }
       },
     },
     async ({ dates, row, recipeId, text, eatingOut }) =>
-      run(() => {
+      run('add_plan_entry', () => {
         if (!canWrite) return readOnly();
         const match = findRowByName(db, row);
-        if (!match) return fail(`No row called "${row}". Rows: ${rowsInOrder(db).map((r) => r.name).join(', ')}.`);
+        if (!match)
+          return fail(
+            `No row called "${row}". Rows: ${rowsInOrder(db)
+              .map((r) => r.name)
+              .join(', ')}.`,
+          );
         // The website's own rules: a recipe or some text, and a recipe is never eaten out.
         const input = validate(AddEntries, { dates, rowId: match.id, recipeId: recipeId ?? null, placeId: null, text: text ?? '', eatingOut: eatingOut ?? false });
         return ok({ added: addEntries(db, input, user.id).length });

@@ -26,9 +26,7 @@ export function CollectionsPage() {
         )}
       </header>
       {collections.isError && <Alert>{formError(collections.error)}</Alert>}
-      {collections.data?.length === 0 && (
-        <p className="rounded-2xl border border-dashed border-line-strong bg-surface p-6 text-center text-muted">No collections yet.</p>
-      )}
+      {collections.data?.length === 0 && <p className="rounded-2xl border border-dashed border-line-strong bg-surface p-6 text-center text-muted">No collections yet.</p>}
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {collections.data?.map((c) => (
           <li key={c.id}>

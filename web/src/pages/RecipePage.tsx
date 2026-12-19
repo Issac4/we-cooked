@@ -141,7 +141,10 @@ function RecipeView({ id }: { id: number }) {
           {me && (
             <div className="mt-1 flex flex-wrap gap-2.5">
               <AddToPlanButton recipeId={r.id} title={r.title} />
-              <Link to={`/recipes/${r.id}/edit`} className="flex h-11 items-center rounded-xl border border-line-strong bg-surface px-[18px] font-semibold text-ink no-underline hover:bg-sidebar hover:text-ink">
+              <Link
+                to={`/recipes/${r.id}/edit`}
+                className="flex h-11 items-center rounded-xl border border-line-strong bg-surface px-[18px] font-semibold text-ink no-underline hover:bg-sidebar hover:text-ink"
+              >
                 Edit
               </Link>
               <Button

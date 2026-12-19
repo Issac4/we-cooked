@@ -1,13 +1,6 @@
 import { and, eq, gt, isNull } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
-import {
-  JoinRequest,
-  LoginRequest,
-  ResetRequest,
-  usernameKey,
-  type MeResponse,
-  type TokenStatus,
-} from '@wecooked/shared';
+import { JoinRequest, LoginRequest, ResetRequest, usernameKey, type MeResponse, type TokenStatus } from '@wecooked/shared';
 import { hashPassword, sha256, verifyPassword } from '../auth/crypto.js';
 import { toMe } from '../auth/me.js';
 import { FailureLimiter } from '../auth/rate-limit.js';
@@ -98,13 +91,11 @@ export function authRoutes() {
       if (!invite) throw inviteGone();
       if (usernameExists(tx, key)) throw usernameTaken();
       const now = Date.now();
-      const created = tx
-        .insert(users)
-        .values({ username: username.trim(), usernameKey: key, passwordHash, createdAt: now })
-        .returning()
-        .get();
+      const created = tx.insert(users).values({ username: username.trim(), usernameKey: key, passwordHash, createdAt: now }).returning().get();
       tx.update(invites).set({ usedAt: now, usedBy: created.id }).where(eq(invites.id, invite.id)).run();
-      tx.insert(adminLog).values({ at: now, message: `${created.username} joined with an invite link` }).run();
+      tx.insert(adminLog)
+        .values({ at: now, message: `${created.username} joined with an invite link` })
+        .run();
       return created;
     });
 
@@ -138,7 +129,9 @@ export function authRoutes() {
       const now = Date.now();
       tx.update(users).set({ passwordHash, passwordResetAt: now }).where(eq(users.id, found.userId)).run();
       tx.update(resetTokens).set({ usedAt: now }).where(eq(resetTokens.id, found.id)).run();
-      tx.insert(adminLog).values({ at: now, message: `${found.username} set a new password with a reset link` }).run();
+      tx.insert(adminLog)
+        .values({ at: now, message: `${found.username} set a new password with a reset link` })
+        .run();
       return { id: found.userId, username: found.username, passwordResetAt: now };
     });
 
@@ -172,8 +165,6 @@ function findOpenReset(db: DbLike, token: string) {
     .select({ id: resetTokens.id, userId: resetTokens.userId, username: users.username })
     .from(resetTokens)
     .innerJoin(users, eq(users.id, resetTokens.userId))
-    .where(
-      and(eq(resetTokens.tokenHash, sha256(token)), isNull(resetTokens.usedAt), gt(resetTokens.expiresAt, Date.now())),
-    )
+    .where(and(eq(resetTokens.tokenHash, sha256(token)), isNull(resetTokens.usedAt), gt(resetTokens.expiresAt, Date.now())))
     .get();
 }

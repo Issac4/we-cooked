@@ -23,7 +23,16 @@ function useRefreshNotes(recipeId: number) {
   };
 }
 
-function NoteBox({ initial = '', initialRating = null, label, submitLabel, busy, error, onSubmit, onCancel }: {
+function NoteBox({
+  initial = '',
+  initialRating = null,
+  label,
+  submitLabel,
+  busy,
+  error,
+  onSubmit,
+  onCancel,
+}: {
   initial?: string;
   initialRating?: number | null;
   label: string;
@@ -73,7 +82,13 @@ function NoteBox({ initial = '', initialRating = null, label, submitLabel, busy,
 function Note({ note, recipeId }: { note: Comment; recipeId: number }) {
   const [editing, setEditing] = useState(false);
   const refresh = useRefreshNotes(recipeId);
-  const edit = useMutation({ mutationFn: (n: NoteInput) => api.patch(`/comments/${note.id}`, n), onSuccess: () => { setEditing(false); refresh(); } });
+  const edit = useMutation({
+    mutationFn: (n: NoteInput) => api.patch(`/comments/${note.id}`, n),
+    onSuccess: () => {
+      setEditing(false);
+      refresh();
+    },
+  });
   const remove = useMutation({ mutationFn: () => api.del(`/comments/${note.id}`), onSuccess: refresh });
   const author = note.author ?? 'A former member';
 
@@ -99,11 +114,7 @@ function Note({ note, recipeId }: { note: Comment; recipeId: number }) {
               <button type="button" onClick={() => setEditing(true)} className="cursor-pointer text-muted hover:text-ink">
                 Edit
               </button>
-              <button
-                type="button"
-                onClick={() => window.confirm('Delete this note?') && remove.mutate()}
-                className="cursor-pointer text-muted hover:text-danger"
-              >
+              <button type="button" onClick={() => window.confirm('Delete this note?') && remove.mutate()} className="cursor-pointer text-muted hover:text-danger">
                 Delete
               </button>
             </span>
@@ -138,7 +149,7 @@ export function RecipeNotes({ recipeId }: { recipeId: number }) {
   const { me } = useMe();
   const refresh = useRefreshNotes(recipeId);
   const location = useLocation();
-  const notes = useQuery({ queryKey: queryKeys.comments(recipeId), queryFn: () => api.get(`/recipes/${recipeId}/comments`, z.array(Comment)) });
+  const notes = useQuery({ queryKey: queryKeys.comments(recipeId), queryFn: ({ signal }) => api.get(`/recipes/${recipeId}/comments`, z.array(Comment), { signal }) });
   const add = useMutation({
     mutationFn: (n: NoteInput) => api.post(`/recipes/${recipeId}/comments`, n, Comment),
     onSuccess: refresh,
@@ -169,7 +180,9 @@ export function RecipeNotes({ recipeId }: { recipeId: number }) {
       )}
       {notes.isError && <Alert>{formError(notes.error)}</Alert>}
       {notes.data?.length === 0 && <p className="text-muted">No notes yet.</p>}
-      {notes.data?.map((n) => <Note key={n.id} note={n} recipeId={recipeId} />)}
+      {notes.data?.map((n) => (
+        <Note key={n.id} note={n} recipeId={recipeId} />
+      ))}
     </section>
   );
 }

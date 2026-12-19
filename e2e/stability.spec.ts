@@ -46,7 +46,10 @@ test.describe.serial('stability', () => {
     await tab.goto('/');
     await expect(tab.getByRole('heading', { name: 'All recipes' })).toBeVisible();
     await tab.evaluate(() => ((window as { breakDates?: boolean }).breakDates = true));
-    await tab.getByRole('link', { name: /Broken Soup/ }).first().click();
+    await tab
+      .getByRole('link', { name: /Broken Soup/ })
+      .first()
+      .click();
     await expect(tab.getByRole('heading', { name: 'Something went wrong' })).toBeVisible();
     await tab.evaluate(() => ((window as { breakDates?: boolean }).breakDates = false));
     await tab.getByRole('link', { name: 'Back to all recipes' }).click();

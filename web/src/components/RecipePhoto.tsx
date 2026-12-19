@@ -3,19 +3,7 @@ import { tintFor } from '../lib/recipes';
 import { PotIcon } from './ui';
 
 /** Cover photo, or a warm placeholder with a pot when there is none. */
-export function RecipePhoto({
-  id,
-  photo,
-  size = 'thumb',
-  className = '',
-  iconSize = 40,
-}: {
-  id: number;
-  photo: string | null;
-  size?: 'thumb' | 'full';
-  className?: string;
-  iconSize?: number;
-}) {
+export function RecipePhoto({ id, photo, size = 'thumb', className = '', iconSize = 40 }: { id: number; photo: string | null; size?: 'thumb' | 'full'; className?: string; iconSize?: number }) {
   if (photo) {
     return <img src={photoUrl(photo, size)} alt="" loading="lazy" className={`object-cover ${className}`} />;
   }

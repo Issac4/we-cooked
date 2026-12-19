@@ -73,14 +73,14 @@ export function rangeLabel(start: string): string {
 }
 
 export function useSettings(enabled = true) {
-  return useQuery({ queryKey: queryKeys.settings, queryFn: () => api.get('/settings', HouseholdSettings), enabled, staleTime: 5 * 60_000 });
+  return useQuery({ queryKey: queryKeys.settings, queryFn: ({ signal }) => api.get('/settings', HouseholdSettings, { signal }), enabled, staleTime: 5 * 60_000 });
 }
 
 /** One week of the plan. Refreshes every 15 s and on focus so two people see each other's changes. */
 export function usePlan(start: string | null) {
   return useQuery({
     queryKey: queryKeys.plan.week(start),
-    queryFn: () => api.get(`/plan?from=${start}&to=${addDays(start!, 6)}`, PlanView),
+    queryFn: ({ signal }) => api.get(`/plan?from=${start}&to=${addDays(start!, 6)}`, PlanView, { signal }),
     enabled: !!start,
     refetchInterval: 15_000,
     placeholderData: (prev) => prev,
@@ -91,14 +91,14 @@ export function usePlan(start: string | null) {
 export function useShoppingList(start: string | null) {
   return useQuery({
     queryKey: queryKeys.plan.shopping(start),
-    queryFn: () => api.get(`/plan/shopping?from=${start}&to=${addDays(start!, 6)}`, ShoppingList),
+    queryFn: ({ signal }) => api.get(`/plan/shopping?from=${start}&to=${addDays(start!, 6)}`, ShoppingList, { signal }),
     enabled: !!start,
     placeholderData: (prev) => prev,
   });
 }
 
 export function useRecent(enabled: boolean) {
-  return useQuery({ queryKey: queryKeys.plan.recent, queryFn: () => api.get('/plan/recent', z.array(RecentItem)), enabled });
+  return useQuery({ queryKey: queryKeys.plan.recent, queryFn: ({ signal }) => api.get('/plan/recent', z.array(RecentItem), { signal }), enabled });
 }
 
 /** Every plan mutation refreshes the plan (and the recipe history it feeds). */

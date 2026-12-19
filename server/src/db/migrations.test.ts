@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { openDb, type Db } from './index.js';
+import { ingredientText } from '../recipes/service.js';
 
 const MIGRATIONS = 'drizzle';
 const dirs: string[] = [];
@@ -94,6 +95,43 @@ describe('database rules', () => {
     expect(all(db, 'select * from api_keys order by id')).toEqual(before.keys);
     expect(all(db, 'pragma foreign_keys')).toEqual([{ foreign_keys: 1 }]);
     expectRules(db);
+    db.$client.close();
+  });
+});
+
+describe('ingredient search text', () => {
+  it('is filled in for recipes that existed before it', () => {
+    const file = path.join(tmp(), 'wecooked.db');
+    const old = openDb(file, migrationsUpTo('0010_integrity'));
+    const now = Date.now();
+    const ingredients = JSON.stringify([
+      {
+        name: '',
+        items: [
+          { quantity: 1, unit: '隻', name: '光雞', note: '約1.4公斤' },
+          { quantity: null, unit: '適量', name: '鹽', note: '' },
+        ],
+      },
+      { name: 'Sauce', items: [{ quantity: 2, unit: 'tbsp', name: 'Soy sauce', note: '' }] },
+    ]);
+    run(
+      old,
+      "insert into recipes (id, title, ingredients, steps, links, created_at, updated_at) values (1, '白切雞', ?, '[]', '[]', ?, ?), (2, 'Empty', '[]', '[]', '[]', ?, ?)",
+      ingredients,
+      now,
+      now,
+      now,
+      now,
+    );
+    old.$client.close();
+
+    const db = openDb(file, MIGRATIONS);
+    expect(all(db, 'select id, ingredient_text from recipes order by id')).toEqual([
+      { id: 1, ingredient_text: '光雞 約1.4公斤\n鹽\nSauce\nSoy sauce' },
+      { id: 2, ingredient_text: '' },
+    ]);
+    // The same text the app writes on save, so the two can't drift apart.
+    expect(all(db, 'select ingredient_text from recipes where id = 1')).toEqual([{ ingredient_text: ingredientText(JSON.parse(ingredients)) }]);
     db.$client.close();
   });
 });

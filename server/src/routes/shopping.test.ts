@@ -14,18 +14,49 @@ async function setup() {
 describe('shopping list', () => {
   it('counts each ingredient once per meal, says which meals, and groups typed meals', async () => {
     const { member, lunch, dinner } = await setup();
-    const pepper = (await member.post('/api/recipes', recipeBody({
-      title: '黑椒牛肉',
-      ingredients: [
-        { name: '主料', items: [{ quantity: null, unit: '適量', name: '牛肉', note: '' }, { quantity: 125, unit: 'ml', name: '水', note: '' }] },
-        { name: '醃料', items: [{ quantity: 15, unit: 'ml', name: '生抽', note: '' }] },
-        { name: '醬汁', items: [{ quantity: 15, unit: 'ml', name: '生抽 ', note: '' }, { quantity: 2.5, unit: 'ml', name: '楓糖漿', note: '可選' }] },
-      ],
-    }))).json.id;
-    const peppers = (await member.post('/api/recipes', recipeBody({
-      title: '彩椒炒牛肉',
-      ingredients: [{ name: '', items: [{ quantity: 200, unit: 'g', name: '牛肉', note: '' }, { quantity: 1, unit: 'tbsp', name: '楓糖漿', note: '' }, { quantity: null, unit: '適量', name: 'Water', note: '' }] }],
-    }))).json.id;
+    const pepper = (
+      await member.post(
+        '/api/recipes',
+        recipeBody({
+          title: '黑椒牛肉',
+          ingredients: [
+            {
+              name: '主料',
+              items: [
+                { quantity: null, unit: '適量', name: '牛肉', note: '' },
+                { quantity: 125, unit: 'ml', name: '水', note: '' },
+              ],
+            },
+            { name: '醃料', items: [{ quantity: 15, unit: 'ml', name: '生抽', note: '' }] },
+            {
+              name: '醬汁',
+              items: [
+                { quantity: 15, unit: 'ml', name: '生抽 ', note: '' },
+                { quantity: 2.5, unit: 'ml', name: '楓糖漿', note: '可選' },
+              ],
+            },
+          ],
+        }),
+      )
+    ).json.id;
+    const peppers = (
+      await member.post(
+        '/api/recipes',
+        recipeBody({
+          title: '彩椒炒牛肉',
+          ingredients: [
+            {
+              name: '',
+              items: [
+                { quantity: 200, unit: 'g', name: '牛肉', note: '' },
+                { quantity: 1, unit: 'tbsp', name: '楓糖漿', note: '' },
+                { quantity: null, unit: '適量', name: 'Water', note: '' },
+              ],
+            },
+          ],
+        }),
+      )
+    ).json.id;
     await member.post('/api/plan/entries', { dates: ['2026-11-17'], rowId: dinner, recipeId: pepper });
     await member.post('/api/plan/entries', { dates: ['2026-11-21'], rowId: dinner, recipeId: peppers });
     await member.post('/api/plan/entries', { dates: ['2026-11-18', '2026-11-19', '2026-11-20'], rowId: dinner, text: '菜' });
@@ -49,26 +80,44 @@ describe('shopping list', () => {
     expect(byName['楓糖漿'].optional).toBe(false);
     expect(byName['生抽'].optional).toBe(false);
     expect(list.typed).toEqual([
-      { name: '菜', slots: [{ date: '2026-11-16', row: 'Lunch' }, { date: '2026-11-18', row: 'Dinner' }, { date: '2026-11-19', row: 'Dinner' }, { date: '2026-11-20', row: 'Dinner' }] },
+      {
+        name: '菜',
+        slots: [
+          { date: '2026-11-16', row: 'Lunch' },
+          { date: '2026-11-18', row: 'Dinner' },
+          { date: '2026-11-19', row: 'Dinner' },
+          { date: '2026-11-20', row: 'Dinner' },
+        ],
+      },
     ]);
   });
 
   it('marks optional-only ingredients, and remembers staples for the household', async () => {
     const { member, dinner } = await setup();
-    const id = (await member.post('/api/recipes', recipeBody({
-      title: 'Tacos',
-      ingredients: [{ name: '', items: [{ quantity: 140, unit: 'g', name: '車打芝士碎', note: '可選' }, { quantity: 1, unit: 'tsp', name: 'Salt', note: '' }] }],
-    }))).json.id;
+    const id = (
+      await member.post(
+        '/api/recipes',
+        recipeBody({
+          title: 'Tacos',
+          ingredients: [
+            {
+              name: '',
+              items: [
+                { quantity: 140, unit: 'g', name: '車打芝士碎', note: '可選' },
+                { quantity: 1, unit: 'tsp', name: 'Salt', note: '' },
+              ],
+            },
+          ],
+        }),
+      )
+    ).json.id;
     await member.post('/api/plan/entries', { dates: ['2026-11-17'], rowId: dinner, recipeId: id });
 
     expect((await member.request('PUT', '/api/plan/staples', { name: 'salt', staple: true })).json).toEqual({ staples: ['salt'] });
     // Same name in another case replaces it rather than adding a second.
     expect((await member.request('PUT', '/api/plan/staples', { name: 'Salt', staple: true })).json).toEqual({ staples: ['Salt'] });
     const list = (await member.get(`/api/plan/shopping?${WEEK}`)).json;
-    expect(list.items).toEqual([
-      expect.objectContaining({ name: '車打芝士碎', staple: false, optional: true }),
-      expect.objectContaining({ name: 'Salt', staple: true, optional: false }),
-    ]);
+    expect(list.items).toEqual([expect.objectContaining({ name: '車打芝士碎', staple: false, optional: true }), expect.objectContaining({ name: 'Salt', staple: true, optional: false })]);
     expect((await member.get('/api/settings')).json.staples).toEqual(['Salt']);
     expect((await member.request('PUT', '/api/plan/staples', { name: 'SALT', staple: false })).json).toEqual({ staples: [] });
     expect((await member.request('PUT', '/api/plan/staples', { name: '', staple: true })).status).toBe(400);

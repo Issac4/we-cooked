@@ -5,7 +5,7 @@ import { api } from './api';
 import { queryKeys } from './queryKeys';
 
 export function usePlaces(enabled = true) {
-  return useQuery({ queryKey: queryKeys.places, queryFn: () => api.get('/places', z.array(Place)), enabled });
+  return useQuery({ queryKey: queryKeys.places, queryFn: ({ signal }) => api.get('/places', z.array(Place), { signal }), enabled });
 }
 
 export const placesApi = {

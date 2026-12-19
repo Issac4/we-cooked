@@ -67,12 +67,9 @@ test.describe.serial('meal plan', () => {
     await page.getByRole('menuitem', { name: 'Move up' }).click();
     const labels = page.locator('[aria-label^="Options for row "]');
     await expect(labels).toHaveCount(4);
-    await expect.poll(async () => (await labels.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label'))))).toEqual([
-      'Options for row Breakfast',
-      'Options for row Lunch',
-      'Options for row Kids’ snack',
-      'Options for row Dinner',
-    ]);
+    await expect
+      .poll(async () => await labels.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label'))))
+      .toEqual(['Options for row Breakfast', 'Options for row Lunch', 'Options for row Kids’ snack', 'Options for row Dinner']);
   });
 
   test('an away weekend greys out those days', async () => {

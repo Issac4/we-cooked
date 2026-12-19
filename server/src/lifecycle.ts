@@ -1,3 +1,5 @@
+import { logError } from './log.js';
+
 /**
  * Runs `task` at most once at a time: calling run() while it is running joins
  * the current run. idle() resolves when no run is in progress.
@@ -48,14 +50,14 @@ export function onceShutdown({ closeServer, idle, closeDb, exit, log = console.l
         await closeServer();
       } catch (err) {
         // Still let housekeeping finish and close the database properly.
-        console.error('Shutdown failed:', err);
+        logError('shutdown_failed', err, { step: 'server' });
         code = 1;
       }
       try {
         await idle();
         closeDb();
       } catch (err) {
-        console.error('Shutdown failed:', err);
+        logError('shutdown_failed', err, { step: 'database' });
         code = 1;
       }
       clearTimeout(timer);

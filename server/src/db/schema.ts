@@ -104,6 +104,8 @@ export const recipes = sqliteTable(
     prepMins: integer('prep_mins'),
     cookMins: integer('cook_mins'),
     ingredients: text('ingredients', { mode: 'json' }).$type<IngredientSection[]>().notNull(),
+    /** The ingredients as plain words for search (section names, item names and notes), kept in step on save. */
+    ingredientText: text('ingredient_text').notNull().default(''),
     steps: text('steps', { mode: 'json' }).$type<Step[]>().notNull(),
     links: text('links', { mode: 'json' }).$type<SourceLink[]>().notNull(),
     /** Set when an AI agent created or edited it, until a member marks it reviewed. */
@@ -257,7 +259,9 @@ export const planEvents = sqliteTable(
     toDate: text('to_date').notNull(),
     away: integer('away', { mode: 'boolean' }).notNull(),
     /** "days": a banner above the week. "between": one day, shown in the gap after a row. */
-    kind: text('kind', { enum: ['days', 'between'] }).notNull().default('days'),
+    kind: text('kind', { enum: ['days', 'between'] })
+      .notNull()
+      .default('days'),
     /** For "between": the row it sits right after; null = top of the day, before the first row. */
     afterRowId: integer('after_row_id').references(() => planRows.id, { onDelete: 'set null' }),
     /** "14:15", shown in front of the name. Display only. */

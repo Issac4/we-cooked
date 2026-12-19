@@ -1,6 +1,9 @@
 /** Lower-cased, punctuation and spaces removed: "Soy-Sauce Chicken!" -> "soysaucechicken". */
 export function normalizeName(s: string): string {
-  return s.normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, '');
+  return s
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[\s\p{P}\p{S}]+/gu, '');
 }
 
 function levenshtein(a: string, b: string): number {

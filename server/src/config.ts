@@ -49,10 +49,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const adminPassword = env.ADMIN_PASSWORD ?? '';
 
   if (production && adminPassword.length < MIN_ADMIN_PASSWORD) {
-    throw new Error(
-      `ADMIN_PASSWORD must be set and at least ${MIN_ADMIN_PASSWORD} characters long. ` +
-        'Generate one with: openssl rand -base64 24',
-    );
+    throw new Error(`ADMIN_PASSWORD must be set and at least ${MIN_ADMIN_PASSWORD} characters long. ` + 'Generate one with: openssl rand -base64 24');
   }
 
   const port = readPort(env.PORT);

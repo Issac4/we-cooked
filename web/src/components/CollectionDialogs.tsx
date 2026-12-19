@@ -114,7 +114,7 @@ function AddRecipesForm({ onClose, collection }: { onClose: () => void; collecti
   const all = useAllRecipes();
   const members = useQuery({
     queryKey: queryKeys.recipes.list({ collection: collection.id, all: true }),
-    queryFn: () => api.get(`/recipes?collection=${collection.id}`, RecipeList),
+    queryFn: ({ signal }) => api.get(`/recipes?collection=${collection.id}`, RecipeList, { signal }),
   });
   const inCollection = useMemo(() => new Set(members.data?.recipes.map((r) => r.id) ?? []), [members.data]);
   const membership = useMembership();
@@ -170,11 +170,7 @@ function AddRecipesForm({ onClose, collection }: { onClose: () => void; collecti
         <Button variant="ghost" onClick={onClose}>
           Cancel
         </Button>
-        <Button
-          disabled={picked.size === 0}
-          busy={membership.isPending}
-          onClick={() => membership.mutate({ collectionId: collection.id, recipeIds: [...picked], add: true }, { onSuccess: onClose })}
-        >
+        <Button disabled={picked.size === 0} busy={membership.isPending} onClick={() => membership.mutate({ collectionId: collection.id, recipeIds: [...picked], add: true }, { onSuccess: onClose })}>
           {picked.size ? `Add ${picked.size} ${picked.size === 1 ? 'recipe' : 'recipes'}` : 'Add recipes'}
         </Button>
       </div>
