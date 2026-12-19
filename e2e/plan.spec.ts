@@ -163,7 +163,11 @@ test.describe.serial('meal plan', () => {
     // A plain click still opens it.
     await entry(page, 'Braised Pork Belly').first().getByRole('link').click();
     await expect(page).toHaveURL(new RegExp(`/recipes/${recipeId}$`));
+    // The address changes before the recipe page is drawn (the router renders it as a transition).
+    // Going back before then keeps the plan on screen, still in edit mode, so wait for the recipe.
+    await expect(page.getByRole('heading', { level: 1, name: 'Braised Pork Belly' })).toBeVisible();
     await page.goBack();
+    // Back on the plan, it opens to read again.
     await page.getByRole('button', { name: 'Edit week' }).click();
   });
 
