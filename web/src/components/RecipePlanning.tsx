@@ -4,9 +4,10 @@ import { useQuery } from '@tanstack/react-query';
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { addDays, RecipeHistory, startOfWeek, toTime, type PlanRow } from '@wecooked/shared';
 import { api, formError } from '../lib/api';
-import { dayInfo, planApi, rangeLabel, todayIso, usePlan, usePlanMutation, useSettings, weekDays } from '../lib/plan';
+import { dateLabel, dayInfo, planApi, rangeLabel, todayIso, usePlan, usePlanMutation, useSettings, weekDays } from '../lib/plan';
 import { Dialog } from './Dialog';
 import { Alert, Button } from './ui';
+import { queryKeys } from '../lib/queryKeys';
 
 /** "Add to plan" on a recipe: pick a week, any days, and a row. */
 export function AddToPlanButton({ recipeId, title }: { recipeId: number; title: string }) {
@@ -132,7 +133,7 @@ export function AddToPlanButton({ recipeId, title }: { recipeId: number; title: 
 export function CookingHistory({ recipeId }: { recipeId: number }) {
   const today = todayIso();
   const history = useQuery({
-    queryKey: ['history', recipeId, today],
+    queryKey: queryKeys.history.recipe(recipeId, today),
     queryFn: () => api.get(`/plan/history/${recipeId}?today=${today}`, RecipeHistory),
   });
 
@@ -173,7 +174,6 @@ export function CookingHistory({ recipeId }: { recipeId: number }) {
   }, [loaded]);
 
   if (history.isPending || history.isError) return null;
-  const fmt = (iso: string) => `${dayInfo(iso).dow} ${dayInfo(iso).day} ${dayInfo(iso).month}`;
 
   return (
     <section className="flex flex-col gap-2.5 rounded-2xl border border-line bg-surface px-5 py-4" aria-labelledby="history-title">
@@ -182,8 +182,8 @@ export function CookingHistory({ recipeId }: { recipeId: number }) {
           Cooking history
         </h2>
         <span className="text-[13px] text-muted">
-          {cooked ? `On the plan ${cooked} ${cooked === 1 ? 'time' : 'times'} in the past year · last ${fmt(last!)}` : 'Not on the plan in the past year'}
-          {next ? ` · next ${fmt(next)}` : ''}
+          {cooked ? `On the plan ${cooked} ${cooked === 1 ? 'time' : 'times'} in the past year · last ${dateLabel(last!)}` : 'Not on the plan in the past year'}
+          {next ? ` · next ${dateLabel(next)}` : ''}
         </span>
       </div>
       <div ref={scroller} data-testid="history-scroll" className="overflow-x-auto">

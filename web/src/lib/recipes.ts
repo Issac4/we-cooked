@@ -4,13 +4,10 @@ import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { Recipe, RecipeList, RECIPE_SORTS, TagGroup, type RecipeSort } from '@wecooked/shared';
 import { api } from './api';
-
-export const tagsKey = ['tags'] as const;
-export const recipesKey = (params: object) => ['recipes', params] as const;
-export const recipeKey = (id: number) => ['recipe', id] as const;
+import { queryKeys } from './queryKeys';
 
 export function useTagGroups() {
-  return useQuery({ queryKey: tagsKey, queryFn: () => api.get('/tags', z.array(TagGroup)), staleTime: 5 * 60_000 });
+  return useQuery({ queryKey: queryKeys.tags, queryFn: () => api.get('/tags', z.array(TagGroup)), staleTime: 5 * 60_000 });
 }
 
 /** The recipe id in an address like /recipes/12, or null when it is not one (/recipes/abc). */
@@ -20,7 +17,7 @@ export function recipeIdFrom(param: string | undefined): number | null {
 
 export function useRecipe(id: number, { fresh = false } = {}) {
   return useQuery({
-    queryKey: recipeKey(id),
+    queryKey: queryKeys.recipe.one(id),
     queryFn: () => api.get(`/recipes/${id}`, Recipe),
     enabled: id > 0,
     // The editor needs the latest version, not a cached one.
@@ -95,14 +92,14 @@ export function useRecipeFilters() {
 
 /** Every recipe, for pickers. */
 export function useAllRecipes(enabled = true) {
-  return useQuery({ queryKey: recipesKey({ all: true }), queryFn: () => api.get('/recipes?sort=title', RecipeList), enabled });
+  return useQuery({ queryKey: queryKeys.recipes.list({ all: true }), queryFn: () => api.get('/recipes?sort=title', RecipeList), enabled });
 }
 
 export function useRecipeList() {
   const { tags, q, sort, collection, review } = useRecipeFilters();
   const params = { tags: tags.join(','), q: q.trim(), sort, collection: collection ? String(collection) : '', review: review ? '1' : '' };
   return useQuery({
-    queryKey: recipesKey(params),
+    queryKey: queryKeys.recipes.list(params),
     queryFn: () => {
       const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v) as [string, string][]);
       return api.get(`/recipes?${qs.toString()}`, RecipeList);

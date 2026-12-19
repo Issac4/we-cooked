@@ -52,3 +52,15 @@ export const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAADAAAAAgCAIAAADbtmxLAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAASUlEQVRYhe2WAQkAQAwCl9Zc1ro2H2PPOFgAET03NF/drCtAQdGhmiFsWdbxg2CMDtUMYcuyDiF80KJDNUPYssihCMY6HRwe1wdaujqmJyffjgAAAABJRU5ErkJggg==',
   'base64',
 );
+
+/** Holds matching requests until release() is called. */
+export async function holdRequests(page: Page, url: string | RegExp, method = 'GET') {
+  let release!: () => void;
+  const gate = new Promise<void>((r) => (release = r));
+  await page.route(url, async (route) => {
+    if (route.request().method() !== method) return route.fallback();
+    await gate;
+    await route.fallback();
+  });
+  return { release };
+}

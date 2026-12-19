@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { HouseholdSettings } from '@wecooked/shared';
 import { api, formError } from '../../lib/api';
-import { settingsKey, useSettings } from '../../lib/plan';
+import { useSettings } from '../../lib/plan';
 import { Alert, Button, Card } from '../../components/ui';
+import { queryKeys } from '../../lib/queryKeys';
 
 /** Household rules sent to every AI agent when it connects. */
 export function AiRulesCard() {
@@ -20,7 +21,7 @@ export function AiRulesCard() {
   }, [saved, shown, rules]);
   const save = useMutation({
     mutationFn: () => api.patch('/settings', { aiRules: rules }, HouseholdSettings),
-    onSuccess: (s) => qc.setQueryData(settingsKey, s),
+    onSuccess: (s) => qc.setQueryData(queryKeys.settings, s),
   });
   const unchanged = rules === (settings.data?.aiRules ?? '');
   return (

@@ -1,37 +1,34 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { X } from 'lucide-react';
 import { z } from 'zod';
 import { addDays, CalendarOption, EVENT_COLORS, Holiday, HouseholdSettings, type EventColorNames, type WeekStart } from '@wecooked/shared';
 import { EVENT_LOOK } from '../../lib/eventColors';
 import { api, formError } from '../../lib/api';
-import { dayInfo, planKey, settingsKey, todayIso, useSettings } from '../../lib/plan';
+import { dateLabel, todayIso, useSettings } from '../../lib/plan';
 import { Alert, Button, Card, TextField } from '../../components/ui';
-import { toast } from 'sonner';
+import { queryKeys } from '../../lib/queryKeys';
 
 function useSaveSettings() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (patch: Partial<HouseholdSettings>) => api.patch('/settings', patch, HouseholdSettings),
     onSuccess: (s) => {
-      qc.setQueryData(settingsKey, s);
-      qc.invalidateQueries({ queryKey: planKey });
-      qc.invalidateQueries({ queryKey: ['holidays'] });
+      qc.setQueryData(queryKeys.settings, s);
+      qc.invalidateQueries({ queryKey: queryKeys.plan.all });
+      qc.invalidateQueries({ queryKey: queryKeys.holidays.all });
     },
   });
 }
 
-/** Give event colours a meaning ("Important", "Kids") so nobody has to guess. Blank = no meaning. */
+/**
+ * Give event colours a meaning ("Important", "Kids") so nobody has to guess. Blank = no meaning.
+ * Mounted with the saved names as its key, so it refills when they change (saved here or by someone else).
+ */
 function EventColourNames({ saved }: { saved: EventColorNames }) {
   const save = useSaveSettings();
   const [names, setNames] = useState<EventColorNames>(saved);
-  // Refill when the saved names change (saved here or by someone else), before the first paint.
-  const savedKey = JSON.stringify(saved);
-  const [filledFrom, setFilledFrom] = useState(savedKey);
-  if (savedKey !== filledFrom) {
-    setFilledFrom(savedKey);
-    setNames(saved);
-  }
   const clean = (n: EventColorNames) => JSON.stringify(Object.fromEntries(EVENT_COLORS.flatMap((c) => (n[c]?.trim() ? [[c, n[c]!.trim()]] : []))));
   const changed = clean(names) !== clean(saved);
   return (
@@ -39,7 +36,11 @@ function EventColourNames({ saved }: { saved: EventColorNames }) {
       className="flex flex-col gap-3 border-t border-line pt-3"
       onSubmit={(e) => {
         e.preventDefault();
-        save.mutate({ eventColorNames: JSON.parse(clean(names)) as EventColorNames }, { onSuccess: () => toast.success('Colour names saved') });
+        // mutateAsync, not mutate callbacks: saving changes the key, so this form is replaced before they would run.
+        save.mutateAsync({ eventColorNames: JSON.parse(clean(names)) as EventColorNames }).then(
+          () => toast.success('Colour names saved'),
+          () => {}, // shown below from the mutation's error
+        );
       }}
     >
       <div>
@@ -77,18 +78,15 @@ function EventColourNames({ saved }: { saved: EventColorNames }) {
   );
 }
 
-const fmt = (iso: string) => {
-  const d = dayInfo(iso);
-  return `${d.dow} ${d.day} ${d.month} ${iso.slice(0, 4)}`;
-};
+const fmt = (iso: string) => dateLabel(iso, { year: true });
 
 export function PlanSettings() {
   const settings = useSettings();
   const save = useSaveSettings();
-  const options = useQuery({ queryKey: ['calendars'], queryFn: () => api.get('/settings/calendars', z.array(CalendarOption)), staleTime: Infinity });
+  const options = useQuery({ queryKey: queryKeys.calendars, queryFn: () => api.get('/settings/calendars', z.array(CalendarOption)), staleTime: Infinity });
   const today = todayIso();
   const upcoming = useQuery({
-    queryKey: ['holidays', today, settings.data?.holidayCalendars, settings.data?.hiddenHolidays, settings.data?.extraHolidays],
+    queryKey: queryKeys.holidays.upcoming(today, settings.data?.holidayCalendars, settings.data?.hiddenHolidays, settings.data?.extraHolidays),
     queryFn: () => api.get(`/settings/holidays?from=${today}&to=${addDays(today, 120)}`, z.array(Holiday)),
     enabled: !!settings.data,
   });
@@ -133,7 +131,7 @@ export function PlanSettings() {
             ))}
           </div>
         </div>
-        <EventColourNames saved={s.eventColorNames} />
+        <EventColourNames key={JSON.stringify(s.eventColorNames)} saved={s.eventColorNames} />
       </Card>
 
       <Card className="flex flex-col gap-3.5">

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { placeKey, type Place } from '@wecooked/shared';
 import { fieldError, formError } from '../lib/api';
 import { placesApi, usePlaceMutation, usePlaces } from '../lib/places';
@@ -12,34 +12,23 @@ import { Alert, Button, TextField } from './ui';
 export function PlaceDialog({ open, placeId, onClose }: { open: boolean; placeId?: number | null; onClose: () => void }) {
   const places = usePlaces(open);
   const place = placeId ? places.data?.find((p) => p.id === placeId) : undefined;
+  // Wait for the place before showing the form, so the box never shows empty for a moment, then
+  // mount a fresh form for it: nothing typed for the last place is left behind.
+  if (!open || (placeId && !place)) return null;
+  return <PlaceForm key={placeId ?? 'new'} place={place} others={(places.data ?? []).filter((p) => p.id !== placeId)} onClose={onClose} />;
+}
+
+function PlaceForm({ place, others, onClose }: { place?: Place; others: Place[]; onClose: () => void }) {
   const save = usePlaceMutation(placesApi.update);
   const create = usePlaceMutation(placesApi.create);
   const merge = usePlaceMutation(placesApi.merge);
   const remove = usePlaceMutation(placesApi.remove);
-  const [name, setName] = useState('');
-  const [mapsUrl, setMapsUrl] = useState('');
+  const [name, setName] = useState(place?.name ?? '');
+  const [mapsUrl, setMapsUrl] = useState(place?.mapsUrl ?? '');
   const [mergeInto, setMergeInto] = useState('');
-  const editing = !!placeId;
+  const placeId = place?.id;
+  const editing = !!place;
 
-  // Fill the form during render, not in an effect, so the box never shows empty for a moment and a
-  // quick typist's first letters are never overwritten by the place's current name.
-  const formFor = open && (!editing || place) ? `${placeId ?? 'new'}` : null;
-  const [filledFor, setFilledFor] = useState<string | null>(null);
-  if (formFor !== filledFor) {
-    setFilledFor(formFor);
-    if (formFor !== null) {
-      setName(place?.name ?? '');
-      setMapsUrl(place?.mapsUrl ?? '');
-      setMergeInto('');
-    }
-  }
-  useEffect(() => {
-    if (formFor !== null) [save, create, merge, remove].forEach((m) => m.reset());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formFor]);
-
-  if (!open || (editing && !place)) return null;
-  const others = (places.data ?? []).filter((p) => p.id !== placeId);
   const key = placeKey(name);
   const twin: Place | undefined = key ? others.find((p) => placeKey(p.name) === key) : undefined;
   const busy = save.isPending || create.isPending || merge.isPending || remove.isPending;
