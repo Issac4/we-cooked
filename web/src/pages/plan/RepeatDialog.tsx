@@ -5,6 +5,7 @@ import { formError } from '../../lib/api';
 import { dayInfo, planApi, usePlanMutation } from '../../lib/plan';
 import { Dialog } from '../../components/Dialog';
 import { Alert, Button } from '../../components/ui';
+import { useMounted } from '../../lib/useMounted';
 import { entryContent, useOfferUndo } from './undo';
 
 interface RepeatProps {
@@ -19,6 +20,7 @@ export function RepeatDialog({ entry, ...rest }: RepeatProps & { entry: PlanEntr
 }
 
 function RepeatForm({ entry, onClose, weekStart, rows }: RepeatProps & { entry: PlanEntry }) {
+  const mounted = useMounted();
   const add = usePlanMutation(planApi.addEntries);
   const offerUndo = useOfferUndo();
   const [month, setMonth] = useState(`${entry.date.slice(0, 7)}-01`);
@@ -90,9 +92,10 @@ function RepeatForm({ entry, onClose, weekStart, rows }: RepeatProps & { entry: 
           busy={add.isPending}
           onClick={() =>
             // mutateAsync, not mutate callbacks: the Undo notice must still appear if the box was closed mid-save.
+            // Closing only if still open: by then another box may be open.
             add.mutateAsync({ dates: [...picked].sort(), rowId: entry.rowId, ...entryContent(entry) }).then(
               (added) => {
-                onClose();
+                if (mounted.current) onClose();
                 offerUndo(`Added “${entry.label}” to ${added.length} ${added.length === 1 ? 'day' : 'days'}`, () => Promise.all(added.map((e) => planApi.removeEntry(e.id))));
               },
               () => {}, // shown in the box from the mutation's error

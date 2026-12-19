@@ -6,6 +6,7 @@ import { useAllRecipes } from '../../lib/recipes';
 import { usePlaces } from '../../lib/places';
 import { Dialog } from '../../components/Dialog';
 import { Alert } from '../../components/ui';
+import { useMounted } from '../../lib/useMounted';
 import { cellName, entryContent, useOfferUndo } from './undo';
 
 /** Day button used in "Also add to". */
@@ -62,6 +63,7 @@ export function AddEntryDialog({ target, ...rest }: AddEntryProps & { target: Ad
 }
 
 function AddEntryForm({ target, onClose, week, awayDates, redDates, rows }: AddEntryProps & { target: AddTarget }) {
+  const mounted = useMounted();
   const editing = target.entry;
   const edit = usePlanMutation(planApi.editEntry);
   const offerUndo = useOfferUndo();
@@ -100,10 +102,10 @@ function AddEntryForm({ target, onClose, week, awayDates, redDates, rows }: AddE
     if (editing) {
       const content = s.recipeId ? { recipeId: s.recipeId } : s.placeId ? { placeId: s.placeId } : { text: s.label, eatingOut };
       // mutateAsync, not mutate callbacks: the Undo notice must still appear if the box was closed mid-save.
-      // A failure is shown in the box from the mutation's error.
+      // Closing only if still open: by then another box may be open. A failure is shown in the box from the mutation's error.
       edit.mutateAsync({ id: editing.id, ...content }).then(
         (now) => {
-          onClose();
+          if (mounted.current) onClose();
           if (now.label !== editing.label || now.recipeId !== editing.recipeId || now.placeId !== editing.placeId)
             offerUndo(`Changed “${editing.label}” to “${now.label}”`, () => planApi.editEntry({ id: editing.id, ...entryContent(editing) }));
         },

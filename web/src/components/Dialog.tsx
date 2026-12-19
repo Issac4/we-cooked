@@ -14,12 +14,27 @@ export function Dialog({ open, onClose, title, children, wide = false }: { open:
   isOpen.current = open;
   // Where the last press started: selecting text inside and letting go over the backdrop is not a backdrop click.
   const pressedOnBackdrop = useRef(false);
+  // What had focus before the box opened. close() hands focus back by itself; a box removed while open
+  // (most forms unmount on close) would leave it nowhere, so the cleanup below hands it back instead.
+  const opener = useRef<Element | null>(null);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (open && !el.open) el.showModal();
+    if (open && !el.open) {
+      opener.current = document.activeElement;
+      el.showModal();
+    }
     if (!open && el.open) el.close();
   }, [open]);
+  useEffect(() => {
+    const el = ref.current;
+    return () => {
+      // Still in the page means this is not a real removal (e.g. React's development double-run).
+      if (!el || el.isConnected) return;
+      const o = opener.current;
+      if (o instanceof HTMLElement && o.isConnected && (document.activeElement === document.body || document.activeElement === null)) o.focus();
+    };
+  }, []);
   return (
     <dialog
       ref={ref}

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { newMember, PNG, SAME_ORIGIN } from './helpers';
+import { holdRequests, newMember, PNG, SAME_ORIGIN } from './helpers';
 
 /** Tuesday 17 Nov 2026 in the browser, so the plan's weeks are stable. */
 const NOW = new Date('2026-11-17T10:00:00');
@@ -13,18 +13,6 @@ async function addRecipe(page: Page, title: string, extra: Record<string, unknow
 async function rowId(page: Page, name: string) {
   const view = await (await page.request.get('/api/plan?from=2026-11-16&to=2026-11-22')).json();
   return view.rows.find((r: { name: string }) => r.name === name).id as number;
-}
-
-/** Holds matching requests until release() is called. */
-async function holdRequests(page: Page, url: string | RegExp, method = 'GET') {
-  let release!: () => void;
-  const gate = new Promise<void>((r) => (release = r));
-  await page.route(url, async (route) => {
-    if (route.request().method() !== method) return route.fallback();
-    await gate;
-    await route.fallback();
-  });
-  return { release };
 }
 
 test.describe.serial('stability', () => {

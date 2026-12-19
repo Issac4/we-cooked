@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { newMember, shot, SAME_ORIGIN } from './helpers';
+import { holdRequests, newMember, shot, SAME_ORIGIN } from './helpers';
 
 /** Tuesday 17 Nov 2026 in the browser, so weeks and "today" are stable. */
 const NOW = new Date('2026-11-17T10:00:00');
@@ -378,6 +378,7 @@ test.describe.serial('meal plan', () => {
     await dialog.getByLabel('What is happening').fill('Changed my mind');
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(dialog).toHaveCount(0);
+    await expect(massage).toBeFocused(); // keyboard users carry on from where they were
     await massage.click();
     await expect(dialog.getByLabel('What is happening')).toHaveValue('Massage - Beth');
     await dialog.getByRole('button', { name: 'Cancel' }).click();
@@ -396,6 +397,36 @@ test.describe.serial('meal plan', () => {
     await cellAdd(page, 'Dinner', 'Thursday 7 Jan').click();
     await expect(dialog.getByLabel('Type a dish, or search your recipes')).toHaveValue('');
     await page.keyboard.press('Escape');
+  });
+
+  test('closing a box while it saves: the change still lands and the next box stays open', async () => {
+    const view = await (await page.request.get('/api/plan?from=2027-01-04&to=2027-01-10')).json();
+    const lunch = view.rows.find((r: { name: string }) => r.name === 'Lunch').id as number;
+    const made = await page.request.post('/api/plan/entries', { headers: SAME_ORIGIN, data: { dates: ['2027-01-08'], rowId: lunch, text: 'Congee' } });
+    expect(made.status()).toBe(201);
+    await page.goto('/plan?week=2027-01-05');
+    await expect(entry(page, 'Congee')).toBeVisible();
+    await page.getByRole('button', { name: 'Edit week' }).click();
+
+    const saving = await holdRequests(page, /\/api\/plan\/entries\/\d+$/, 'PUT');
+    await page.getByRole('button', { name: 'Options for Congee' }).click();
+    await page.getByRole('menuitem', { name: 'Edit…' }).click();
+    const editBox = page.getByRole('dialog', { name: /Edit meal/ });
+    await editBox.getByLabel('Type a dish, or search your recipes').fill('Fried noodles');
+    await editBox.getByRole('button', { name: /Fried noodles/ }).click();
+    await page.keyboard.press('Escape'); // closed before the save answers
+    await expect(editBox).toHaveCount(0);
+
+    await cellAdd(page, 'Dinner', 'Thursday 7 Jan').click();
+    const addBox = page.getByRole('dialog');
+    await expect(addBox.getByLabel('Type a dish, or search your recipes')).toBeVisible();
+    saving.release();
+    // The change and its Undo still arrive, and the box opened since stays open.
+    await expect(page.locator('[data-sonner-toast]', { hasText: 'Changed “Congee” to “Fried noodles”' })).toBeVisible();
+    await expect(entry(page, 'Fried noodles')).toBeVisible();
+    await expect(addBox.getByLabel('Type a dish, or search your recipes')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
   });
 
   test('phone shows one card per day', async ({ browser }) => {

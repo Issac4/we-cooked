@@ -7,6 +7,7 @@ import { COLLECTION_COLORS, RecipeList, type Collection, type CollectionColor } 
 import { api, fieldError, formError } from '../lib/api';
 import { colorHex, useMembership, useRefreshCollections, useSaveCollection } from '../lib/collections';
 import { useAllRecipes } from '../lib/recipes';
+import { useMounted } from '../lib/useMounted';
 import { Dialog } from './Dialog';
 import { RecipePhoto } from './RecipePhoto';
 import { Alert, Button, TextField } from './ui';
@@ -19,6 +20,7 @@ export function CollectionFormDialog({ open, onClose, collection }: { open: bool
 }
 
 function CollectionForm({ onClose, collection }: { onClose: () => void; collection?: Collection }) {
+  const mounted = useMounted();
   const navigate = useNavigate();
   const save = useSaveCollection(collection?.id);
   const [name, setName] = useState(collection?.name ?? '');
@@ -31,9 +33,10 @@ function CollectionForm({ onClose, collection }: { onClose: () => void; collecti
         className="flex flex-col gap-4"
         onSubmit={(e) => {
           e.preventDefault();
-          // mutateAsync, not mutate callbacks: a new collection still opens if the box was closed mid-save.
+          // If the box was closed mid-save the user has moved on: don't close another box or change page.
           save.mutateAsync({ name, description, color }).then(
             (c) => {
+              if (!mounted.current) return;
               onClose();
               if (!collection) navigate(`/?collection=${c.id}`);
             },

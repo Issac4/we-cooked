@@ -4,6 +4,7 @@ import { formError } from '../../lib/api';
 import { planApi, usePlanMutation } from '../../lib/plan';
 import { Dialog } from '../../components/Dialog';
 import { Alert, Button, TextField } from '../../components/ui';
+import { useMounted } from '../../lib/useMounted';
 import { offerMoveUndo, useOfferUndo } from './undo';
 
 interface MoveProps {
@@ -17,15 +18,17 @@ export function MoveDialog({ entry, ...rest }: MoveProps & { entry: PlanEntry | 
 }
 
 function MoveForm({ entry, onClose, rows }: MoveProps & { entry: PlanEntry }) {
+  const mounted = useMounted();
   const move = usePlanMutation(planApi.moveEntry);
   const offerUndo = useOfferUndo();
   const [date, setDate] = useState(entry.date);
   const [rowId, setRowId] = useState(entry.rowId);
   const go = (copy: boolean) =>
     // mutateAsync, not mutate callbacks: the Undo notice must still appear if the box was closed mid-save.
+    // Closing only if still open: by then another box may be open.
     move.mutateAsync({ id: entry.id, date, rowId, copy }).then(
       (r) => {
-        onClose();
+        if (mounted.current) onClose();
         offerMoveUndo(offerUndo, entry, { date, rowId, copy }, r, rows);
       },
       () => {}, // shown in the box from the mutation's error

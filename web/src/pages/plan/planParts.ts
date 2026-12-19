@@ -4,9 +4,9 @@ import type { AddTarget } from './AddEntryDialog';
 
 /** "Sat 21 – Sun 22 Nov" */
 export function eventDates(e: PlanEvent): string {
+  if (e.from === e.to) return dateLabel(e.from);
   const a = dayInfo(e.from);
   const b = dayInfo(e.to);
-  if (e.from === e.to) return dateLabel(e.from);
   return a.month === b.month ? `${a.dow} ${a.day} – ${b.dow} ${b.day} ${b.month}` : `${a.dow} ${a.day} ${a.month} – ${b.dow} ${b.day} ${b.month}`;
 }
 
