@@ -3,7 +3,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { formatTimerInput, parseTimer, timerLabel } from '@wecooked/shared';
-import { cleanOrphanUploads } from './uploads.js';
+import { cleanOrphanUploads } from '../uploads/service.js';
 import { purgeTrash } from '../recipes/service.js';
 import { Client, createMember, makeTestApp, recipeBody } from '../test/helpers.js';
 

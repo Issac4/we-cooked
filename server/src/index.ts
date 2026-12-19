@@ -5,9 +5,9 @@ import { openDb } from './db/index.js';
 import { createApp } from './app.js';
 import { purgeExpiredSessions } from './auth/sessions.js';
 import { purgeTrash } from './recipes/service.js';
-import { seedDefaultTags } from './routes/tags.js';
-import { seedDefaultRows } from './routes/plan.js';
-import { cleanOrphanUploads } from './routes/uploads.js';
+import { seedDefaultTags } from './tags/service.js';
+import { seedDefaultRows } from './plan/rows.js';
+import { cleanOrphanUploads } from './uploads/service.js';
 import { onceShutdown, singleFlight } from './lifecycle.js';
 
 let config: ReturnType<typeof loadConfig>;

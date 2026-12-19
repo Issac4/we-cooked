@@ -1,23 +1,24 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import { and, eq, inArray, isNull, lte, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { IsoDate, RecipeInput, TagName, usernameKey as nameKey } from '@wecooked/shared';
+import { AddEntries, IsoDate, MAX_ENTRY_DATES, RecipeInput, TagName } from '@wecooked/shared';
+import { addToCollection, listCollections, recipeIdsIn } from '../collections/service.js';
+import { addComment, listComments } from '../comments/service.js';
 import type { Db } from '../db/index.js';
-import { planEntries, planRows, recipes, tagGroups, tags } from '../db/schema.js';
 import type { CurrentApiKey, CurrentUser } from '../env.js';
-import { HttpError } from '../http.js';
-import { createRecipe, getRecipe, listRecipes, updateRecipe } from '../recipes/service.js';
+import { HttpError, validate } from '../errors.js';
+import { useAsCover } from '../photos/cover.js';
 import { fetchImage } from '../photos/fetch-image.js';
 import { createPhotoDrop } from '../photos/photo-drop.js';
-import { saveImage } from '../routes/uploads.js';
-import { useAsCover } from '../photos/cover.js';
-import { addToCollection, listCollections, recipeIdsIn } from '../routes/collections.js';
-import { addComment, listComments } from '../routes/comments.js';
-import { addEntries, planView } from '../routes/plan.js';
-import { listPlaces } from '../routes/places.js';
-import { getSettings } from '../routes/settings.js';
-import { listTagGroups } from '../routes/tags.js';
+import { addEntries } from '../plan/entries.js';
+import { cookedStats } from '../plan/history.js';
+import { findRowByName, rowsInOrder } from '../plan/rows.js';
+import { checkPlanRange, planView } from '../plan/view.js';
+import { listPlaces } from '../places/service.js';
+import { createRecipe, getRecipe, listRecipes, recipeNames, UnknownTagsError, updateRecipe } from '../recipes/service.js';
+import { getSettings } from '../settings/service.js';
+import { allTags, createTag, findTag, groupExists, listTagGroups } from '../tags/service.js';
+import { saveImage } from '../uploads/service.js';
 import { guide, instructions } from './guide.js';
 import { recipeWarnings } from './lint.js';
 import { isSimilar } from './similar.js';
@@ -48,19 +49,14 @@ function validTagsMessage(db: Db): string {
     .join('\n');
 }
 
-/** How often and when each recipe was cooked: meal-plan entries up to today. */
-function cookedStats(db: Db, ids: number[]): Map<number, { times: number; last: string }> {
-  const out = new Map<number, { times: number; last: string }>();
-  if (!ids.length) return out;
-  const today = new Date().toISOString().slice(0, 10);
-  const rows = db
-    .select({ recipeId: planEntries.recipeId, times: sql<number>`count(*)`, last: sql<string>`max(${planEntries.date})` })
-    .from(planEntries)
-    .where(and(inArray(planEntries.recipeId, ids), lte(planEntries.date, today)))
-    .groupBy(planEntries.recipeId)
-    .all();
-  for (const r of rows) if (r.recipeId !== null) out.set(r.recipeId, { times: r.times, last: r.last });
-  return out;
+/** Runs a recipe save; unknown tags come back with the valid ones, so the agent can correct itself. */
+function withTagHelp(db: Db, save: () => CallToolResult): CallToolResult {
+  try {
+    return save();
+  } catch (err) {
+    if (err instanceof UnknownTagsError) return fail(`Unknown tag id(s): ${err.ids.join(', ')}. Valid tags:\n${validTagsMessage(db)}`);
+    throw err;
+  }
 }
 
 export interface McpContext {
@@ -157,17 +153,14 @@ export function buildMcpServer({ db, user, apiKey, publicUrl, dataDir, version }
     async ({ groupId, name, confirmNew }) =>
       run(() => {
         if (!canWrite) return readOnly();
-        const group = db.select().from(tagGroups).where(eq(tagGroups.id, groupId)).get();
-        if (!group) return fail(`No group with id ${groupId}. Groups:\n${validTagsMessage(db)}`);
-        const all = db.select().from(tags).all();
-        const exact = all.find((t) => t.groupId === groupId && t.nameKey === nameKey(name));
+        if (!groupExists(db, groupId)) return fail(`No group with id ${groupId}. Groups:\n${validTagsMessage(db)}`);
+        const exact = findTag(db, groupId, name);
         if (exact) return ok({ message: 'Already exists; use this id.', tag: { id: exact.id, name: exact.name } });
-        const similar = all.filter((t) => isSimilar(t.name, name));
+        const similar = allTags(db).filter((t) => isSimilar(t.name, name));
         if (similar.length && !confirmNew) {
           return fail(`Similar tags already exist: ${similar.map((t) => `${t.name} (${t.id})`).join(', ')}. Use one of them, or call again with confirmNew: true if yours is really different.`);
         }
-        const position = all.filter((t) => t.groupId === groupId).length;
-        const t = db.insert(tags).values({ groupId, name, nameKey: nameKey(name), position }).returning().get();
+        const t = createTag(db, groupId, name);
         return ok({ id: t.id, groupId, name: t.name });
       }),
   );
@@ -182,11 +175,7 @@ export function buildMcpServer({ db, user, apiKey, publicUrl, dataDir, version }
     async ({ recipe, confirmNew }) =>
       run(() => {
         if (!canWrite) return readOnly();
-        const existing = db
-          .select({ id: recipes.id, title: recipes.title, otherName: recipes.otherName, links: recipes.links })
-          .from(recipes)
-          .where(isNull(recipes.deletedAt))
-          .all();
+        const existing = recipeNames(db);
         const newUrls = new Set(recipe.links.map((l) => l.url));
         const similar = existing.filter(
           (r) =>
@@ -198,16 +187,15 @@ export function buildMcpServer({ db, user, apiKey, publicUrl, dataDir, version }
             `Possible duplicates: ${similar.map((r) => `"${r.title}" (id ${r.id})`).join(', ')}. Use get_recipe and update_recipe if it is the same dish, or call again with confirmNew: true if it is really different.`,
           );
         }
-        const known = new Set(db.select({ id: tags.id }).from(tags).all().map((t) => t.id));
-        const unknown = recipe.tagIds.filter((id) => !known.has(id));
-        if (unknown.length) return fail(`Unknown tag id(s): ${unknown.join(', ')}. Valid tags:\n${validTagsMessage(db)}`);
-        const created = createRecipe(db, { ...recipe, coverPhoto: null }, actor);
-        const warnings = recipeWarnings(recipe);
-        return ok({
-          id: created.id,
-          url: recipeUrl(created.id),
-          message: 'Created. It shows "Added by AI · needs review" until a member checks it.',
-          ...(warnings.length ? { warnings, action: 'Fix these with update_recipe now, before telling the user it is done.' } : {}),
+        return withTagHelp(db, () => {
+          const created = createRecipe(db, { ...recipe, coverPhoto: null }, actor);
+          const warnings = recipeWarnings(recipe);
+          return ok({
+            id: created.id,
+            url: recipeUrl(created.id),
+            message: 'Created. It shows "Added by AI · needs review" until a member checks it.',
+            ...(warnings.length ? { warnings, action: 'Fix these with update_recipe now, before telling the user it is done.' } : {}),
+          });
         });
       }),
   );
@@ -222,18 +210,17 @@ export function buildMcpServer({ db, user, apiKey, publicUrl, dataDir, version }
     async ({ id, recipe }) =>
       run(() => {
         if (!canWrite) return readOnly();
-        const current = db.select({ coverPhoto: recipes.coverPhoto }).from(recipes).where(and(eq(recipes.id, id), isNull(recipes.deletedAt))).get();
+        const current = getRecipe(db, id);
         if (!current) return fail('Recipe not found.');
-        const known = new Set(db.select({ id: tags.id }).from(tags).all().map((t) => t.id));
-        const unknown = recipe.tagIds.filter((t) => !known.has(t));
-        if (unknown.length) return fail(`Unknown tag id(s): ${unknown.join(', ')}. Valid tags:\n${validTagsMessage(db)}`);
-        updateRecipe(db, id, { ...recipe, coverPhoto: current.coverPhoto }, actor);
-        const warnings = recipeWarnings(recipe);
-        return ok({
-          id,
-          url: recipeUrl(id),
-          message: 'Updated and marked for review.',
-          ...(warnings.length ? { warnings, action: 'Fix these with update_recipe now, before telling the user it is done.' } : {}),
+        return withTagHelp(db, () => {
+          updateRecipe(db, id, { ...recipe, coverPhoto: current.coverPhoto }, actor);
+          const warnings = recipeWarnings(recipe);
+          return ok({
+            id,
+            url: recipeUrl(id),
+            message: 'Updated and marked for review.',
+            ...(warnings.length ? { warnings, action: 'Fix these with update_recipe now, before telling the user it is done.' } : {}),
+          });
         });
       }),
   );
@@ -319,10 +306,8 @@ export function buildMcpServer({ db, user, apiKey, publicUrl, dataDir, version }
     { title: 'Read the meal plan', description: 'Planned meals, rows, events and public holidays between two dates (at most 62 days). Events with kind "days" span whole days ("away" means no meals at home); kind "between" is a one-day appointment sitting after the row afterRowId (null = before the first meal), with an optional time. eventColorNames says what an event colour means to the household (e.g. red = "Important"). A meal with eatingOut: true is from a restaurant or takeaway (placeId, mapsUrl): nobody cooks it at home.', inputSchema: { from: IsoDate, to: IsoDate }, annotations: { readOnlyHint: true } },
     async ({ from, to }) =>
       run(() => {
-        if (to < from) return fail('"to" is before "from".');
-        const days = (Date.parse(to) - Date.parse(from)) / 86_400_000;
-        if (days > 62) return fail('Ask for at most 62 days at a time.');
-        return ok(planView(db, from, to));
+        const range = checkPlanRange(from, to);
+        return ok(planView(db, range.from, range.to));
       }),
   );
 
@@ -338,7 +323,7 @@ export function buildMcpServer({ db, user, apiKey, publicUrl, dataDir, version }
       title: 'Add to the meal plan',
       description: 'Put a recipe (by id) or plain text on one or more days in a row such as "Dinner". Check get_meal_plan for away days first. For a restaurant or takeaway, give the place name as text with eatingOut: true; it joins the household\'s place of that name (see list_places) or adds a new one.',
       inputSchema: {
-        dates: z.array(IsoDate).min(1).max(31),
+        dates: z.array(IsoDate).min(1).max(MAX_ENTRY_DATES),
         row: z.string().describe('Row name, e.g. "Breakfast", "Lunch", "Dinner"'),
         recipeId: z.number().int().optional(),
         text: z.string().trim().max(120).optional().describe('Plain text when there is no recipe, e.g. "Leftovers", or the restaurant name'),
@@ -348,13 +333,11 @@ export function buildMcpServer({ db, user, apiKey, publicUrl, dataDir, version }
     async ({ dates, row, recipeId, text, eatingOut }) =>
       run(() => {
         if (!canWrite) return readOnly();
-        const rows = db.select().from(planRows).all();
-        const match = rows.find((r) => r.name.toLowerCase() === row.trim().toLowerCase());
-        if (!match) return fail(`No row called "${row}". Rows: ${rows.map((r) => r.name).join(', ')}.`);
-        if (!recipeId && !text) return fail('Give a recipeId or some text.');
-        if (recipeId && eatingOut) return fail('A recipe is cooked at home. For eating out, give the restaurant as text with eatingOut: true.');
-        const added = addEntries(db, { dates, rowId: match.id, recipeId: recipeId ?? null, placeId: null, text: text ?? '', eatingOut: eatingOut ?? false }, user.id);
-        return ok({ added: added.length });
+        const match = findRowByName(db, row);
+        if (!match) return fail(`No row called "${row}". Rows: ${rowsInOrder(db).map((r) => r.name).join(', ')}.`);
+        // The website's own rules: a recipe or some text, and a recipe is never eaten out.
+        const input = validate(AddEntries, { dates, rowId: match.id, recipeId: recipeId ?? null, placeId: null, text: text ?? '', eatingOut: eatingOut ?? false }, 'Not added to the plan');
+        return ok({ added: addEntries(db, input, user.id).length });
       }),
   );
 

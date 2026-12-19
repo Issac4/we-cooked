@@ -12,9 +12,9 @@ import {
 } from '@wecooked/shared';
 import type { Db } from '../db/index.js';
 import { recipes, recipeTags, tagGroups, tags, uploads, users } from '../db/schema.js';
-import { HttpError } from '../http.js';
-import { collectionsOf } from '../routes/collections.js';
-import { ratingsFor } from '../routes/comments.js';
+import { HttpError } from '../errors.js';
+import { collectionsOf } from '../collections/service.js';
+import { ratingsFor } from '../comments/service.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -150,7 +150,14 @@ export function getRecipe(db: Db, id: number, { includeDeleted = false } = {}): 
   return { ...rest, tags: tagsFor(db, [id]).get(id) ?? [], rating: ratingsFor(db, [id]).get(id) ?? null, collections: collectionsOf(db, id) };
 }
 
-/** Rejects unknown tag ids with the list of valid ones, so a form or an AI agent can correct itself. */
+/** Tag ids that do not exist. Each caller says where to find the valid ones (the form, or list_tags for an agent). */
+export class UnknownTagsError extends HttpError {
+  constructor(readonly ids: number[]) {
+    super(400, `Unknown tag id(s): ${ids.join(', ')}. Use GET /api/tags for the valid ones.`, { tagIds: 'Some tags no longer exist' });
+  }
+}
+
+/** Rejects unknown tag ids and photos that were never uploaded. */
 function checkReferences(db: Db, input: RecipeInput) {
   const tagIds = [...new Set(input.tagIds)];
   if (tagIds.length) {
@@ -158,15 +165,18 @@ function checkReferences(db: Db, input: RecipeInput) {
     if (found.length !== tagIds.length) {
       const known = new Set(found.map((t) => t.id));
       const missing = tagIds.filter((id) => !known.has(id));
-      throw new HttpError(400, `Unknown tag id(s): ${missing.join(', ')}. Use GET /api/tags for the valid ones.`, {
-        tagIds: 'Some tags no longer exist',
-      });
+      throw new UnknownTagsError(missing);
     }
   }
   if (input.coverPhoto && !db.select({ id: uploads.id }).from(uploads).where(eq(uploads.id, input.coverPhoto)).get()) {
     throw new HttpError(400, 'That photo was not found. Upload it again.', { coverPhoto: 'Photo not found' });
   }
   return tagIds;
+}
+
+/** Names and source links of every recipe not in the Trash, for spotting a duplicate before adding one. */
+export function recipeNames(db: Db): { id: number; title: string; otherName: string; links: { url: string }[] }[] {
+  return db.select({ id: recipes.id, title: recipes.title, otherName: recipes.otherName, links: recipes.links }).from(recipes).where(isNull(recipes.deletedAt)).all();
 }
 
 function values(input: RecipeInput) {

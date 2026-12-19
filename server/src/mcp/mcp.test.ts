@@ -238,6 +238,37 @@ describe('MCP', () => {
     expect((await call('list_places', {})).json).toEqual([expect.objectContaining({ name: '飲茶', timesEaten: 2 })]);
   });
 
+  it('follows the same rules as the website', async () => {
+    const { app, db } = makeTestApp();
+    const { member } = await createMember(app, 'Issac');
+    const { call } = await connect(app, await newKey(member));
+    const days = (n: number) => Array.from({ length: n }, (_, i) => new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10));
+
+    // Up to 62 days at once, like the website.
+    expect((await call('add_plan_entry', { dates: days(62), row: 'Breakfast', text: 'Porridge' })).json?.added).toBe(62);
+    expect((await call('add_plan_entry', { dates: days(63), row: 'Breakfast', text: 'Porridge' })).isError).toBe(true);
+    expect((await member.post('/api/plan/entries', { dates: days(63), rowId: 1, text: 'Porridge' })).status).toBe(400);
+
+    // The same answers for a date range the website refuses.
+    for (const [from, to] of [
+      ['2027-01-10', '2027-01-01'],
+      ['2027-01-01', '2027-03-15'],
+    ]) {
+      const web = await member.get(`/api/plan?from=${from}&to=${to}`);
+      expect(web.status).toBe(400);
+      const agent = await call('get_meal_plan', { from, to });
+      expect(agent.isError).toBe(true);
+      expect(agent.text).toContain(web.json.error);
+    }
+
+    // A new tag goes after the group's last one, even after one was removed.
+    const protein = (await call('list_tags')).json.find((g: any) => g.name === 'Protein');
+    expect((await member.del(`/api/tags/${protein.tags[0].id}`)).status).toBe(200);
+    expect((await call('create_tag', { groupId: protein.id, name: 'Goose' })).isError).toBe(false);
+    const positions = db.$client.prepare('select position from tags where group_id = ?').all(protein.id).map((r: any) => r.position);
+    expect(new Set(positions).size).toBe(positions.length);
+  });
+
   it('updates a recipe but keeps its photo', async () => {
     const { app } = makeTestApp();
     const { member } = await createMember(app, 'Issac');

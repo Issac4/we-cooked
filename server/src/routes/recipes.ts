@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono';
 import { RECIPE_SORTS, RecipeInput, RecipeUpdate, type LinkPreview, type RecipeSort } from '@wecooked/shared';
 import type { AppEnv } from '../env.js';
 import { HttpError, humanOnly, parseBody, requireMember } from '../http.js';
-import { recipeIdsIn } from './collections.js';
+import { recipeIdsIn } from '../collections/service.js';
 import {
   createRecipe,
   getRecipe,
