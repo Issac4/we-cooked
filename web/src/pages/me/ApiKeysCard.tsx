@@ -4,30 +4,15 @@ import { z } from 'zod';
 import { ApiKey, ApiKeyCreated, type ApiKeyScope } from '@wecooked/shared';
 import { api, fieldError, formError } from '../../lib/api';
 import { Alert, Button, Card, TextField, relativeDay } from '../../components/ui';
-
-const keysKey = ['api-keys'];
+import { queryKeys } from '../../lib/queryKeys';
+import { CopyButton } from '../../components/CopyButton';
 
 function CopyBlock({ text, label }: { text: string; label: string }) {
-  const [copied, setCopied] = useState(false);
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center justify-between gap-2">
         <span className="text-[13px] font-semibold text-ink-2">{label}</span>
-        <button
-          type="button"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(text);
-              setCopied(true);
-              setTimeout(() => setCopied(false), 2000);
-            } catch {
-              window.prompt('Copy this:', text);
-            }
-          }}
-          className="cursor-pointer text-[13px] font-semibold text-accent"
-        >
-          {copied ? 'Copied' : 'Copy'}
-        </button>
+        <CopyButton text={text} look="link" />
       </div>
       <pre className="overflow-x-auto rounded-[10px] border border-line bg-page px-3 py-2.5 text-[12px] leading-[18px] whitespace-pre">{text}</pre>
     </div>
@@ -86,7 +71,7 @@ function Setup({ created }: { created: ApiKeyCreated }) {
 
 export function ApiKeysCard() {
   const qc = useQueryClient();
-  const keys = useQuery({ queryKey: keysKey, queryFn: () => api.get('/me/keys', z.array(ApiKey)) });
+  const keys = useQuery({ queryKey: queryKeys.apiKeys, queryFn: () => api.get('/me/keys', z.array(ApiKey)) });
   const [name, setName] = useState('');
   const [scope, setScope] = useState<ApiKeyScope>('write');
   const [created, setCreated] = useState<ApiKeyCreated | null>(null);
@@ -95,14 +80,14 @@ export function ApiKeysCard() {
     onSuccess: (k) => {
       setCreated(k);
       setName('');
-      qc.invalidateQueries({ queryKey: keysKey });
+      qc.invalidateQueries({ queryKey: queryKeys.apiKeys });
     },
   });
   const revoke = useMutation({
     mutationFn: (id: number) => api.del(`/me/keys/${id}`),
     onSuccess: (_r, id) => {
       if (created?.id === id) setCreated(null);
-      qc.invalidateQueries({ queryKey: keysKey });
+      qc.invalidateQueries({ queryKey: queryKeys.apiKeys });
     },
   });
 

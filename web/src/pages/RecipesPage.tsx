@@ -3,17 +3,18 @@ import { toast } from 'sonner';
 import { useQuery } from '@tanstack/react-query';
 import { RecipeList } from '@wecooked/shared';
 import { Link } from 'react-router';
-import { ChevronDown, ChevronLeft, Plus, Search, Heart, X } from 'lucide-react';
-import type { Collection, RecipeCard, RecipeSort } from '@wecooked/shared';
-import { colorHex, useCollections, useMembership } from '../lib/collections';
+import { ChevronDown, ChevronLeft, Plus, Search, X } from 'lucide-react';
+import type { Collection, RecipeSort } from '@wecooked/shared';
+import { colorHex, useCollections } from '../lib/collections';
 import { AddRecipesDialog, CollectionFormDialog, DeleteCollectionButton } from '../components/CollectionDialogs';
 import { useCollectionHref } from '../components/SidebarCollections';
-import { formatMinutes, useRecipeFilters, useRecipeList } from '../lib/recipes';
+import { useRecipeFilters, useRecipeList } from '../lib/recipes';
 import { useMe } from '../lib/session';
 import { api, formError } from '../lib/api';
-import { RecipePhoto } from '../components/RecipePhoto';
 import { ActiveFilterChips, FilterSheet, FiltersButton } from '../components/Filters';
 import { Alert, Button } from '../components/ui';
+import { queryKeys } from '../lib/queryKeys';
+import { RecipeTile } from '../components/RecipeTile';
 
 const SORT_LABELS: Record<RecipeSort, string> = {
   new: 'Newest first',
@@ -78,67 +79,10 @@ function SortMenu() {
   );
 }
 
-function Card({ recipe, removeFrom }: { recipe: RecipeCard; removeFrom?: Collection }) {
-  const time = formatMinutes((recipe.prepMins ?? 0) + (recipe.cookMins ?? 0));
-  const membership = useMembership();
-  return (
-    <div className="relative flex">
-      <Link
-        to={`/recipes/${recipe.id}`}
-        className="flex w-full flex-col overflow-hidden rounded-2xl border border-line bg-surface text-ink no-underline transition hover:border-line-strong hover:shadow-sm"
-      >
-        <div className="relative">
-          <RecipePhoto id={recipe.id} photo={recipe.coverPhoto} className="h-[150px] w-full" />
-          {recipe.needsReview && (
-            <span className="absolute top-2.5 left-2.5 rounded-full bg-warn-soft px-2.5 py-0.5 text-xs font-semibold text-warn-ink">
-              Added by AI · needs review
-            </span>
-          )}
-        </div>
-        <div className="flex flex-col gap-1.5 px-4 pt-3.5 pb-4">
-          <div>
-            <div className="text-base leading-[22px] font-semibold">{recipe.title}</div>
-            {recipe.otherName && <div className="text-[13px] text-muted">{recipe.otherName}</div>}
-          </div>
-          {(time || recipe.servings || recipe.rating) && (
-            <div className="flex flex-wrap gap-x-3 text-[13px] text-ink-2">
-              {recipe.rating && (
-                <span className="inline-flex items-center gap-1" aria-label={`Rated ${recipe.rating.average} out of 5 by ${recipe.rating.count}`}>
-                  <Heart size={13} className="text-heart" fill="currentColor" strokeWidth={0} aria-hidden="true" />
-                  <span aria-hidden="true">{recipe.rating.average.toFixed(1)}</span>
-                </span>
-              )}
-              {time && <span>{time}</span>}
-              {recipe.servings && <span>Serves {recipe.servings}</span>}
-            </div>
-          )}
-          {recipe.tags.length > 0 && <div className="text-xs text-muted">{recipe.tags.map((t) => t.name).join(' · ')}</div>}
-          {removeFrom && <span className="h-7" aria-hidden="true" />}
-        </div>
-      </Link>
-      {removeFrom && (
-        <button
-          type="button"
-          onClick={() =>
-            membership.mutate(
-              { collectionId: removeFrom.id, recipeIds: [recipe.id], add: false },
-              { onError: (err) => toast.error(formError(err) ?? `Could not remove it from ${removeFrom.name}`) },
-            )
-          }
-          disabled={membership.isPending}
-          className="absolute bottom-3 left-4 cursor-pointer text-[13px] text-muted underline hover:text-danger"
-        >
-          Remove from {removeFrom.name}
-        </button>
-      )}
-    </div>
-  );
-}
-
 /** "3 recipes added by AI need a look" with a toggle to show only those. */
 function ReviewBanner() {
   const filters = useRecipeFilters();
-  const pending = useQuery({ queryKey: ['recipes', { review: '1', count: true }], queryFn: () => api.get('/recipes?review=1', RecipeList) });
+  const pending = useQuery({ queryKey: queryKeys.recipes.list({ review: '1', count: true }), queryFn: () => api.get('/recipes?review=1', RecipeList) });
   const n = pending.data?.total ?? 0;
   if (!n && !filters.review) return null;
   return (
@@ -297,7 +241,7 @@ export function RecipesPage() {
       )}
 
       <div className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-5">
-        {list.data?.recipes.map((r) => <Card key={r.id} recipe={r} removeFrom={me ? collection : undefined} />)}
+        {list.data?.recipes.map((r) => <RecipeTile key={r.id} recipe={r} removeFrom={me ? collection : undefined} />)}
       </div>
 
       <FilterSheet open={sheet} onClose={() => setSheet(false)} resultLabel={countLabel} />

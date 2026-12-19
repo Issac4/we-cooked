@@ -8,6 +8,7 @@ import { useLogout, useMe, useSetMe } from '../lib/session';
 import { Alert, Button, Card, TextField, relativeDay } from '../components/ui';
 import { ApiKeysCard } from './me/ApiKeysCard';
 import { ThemeSwitch } from '../components/ThemeSwitch';
+import { queryKeys } from '../lib/queryKeys';
 
 function UsernameCard() {
   const { me } = useMe();
@@ -51,7 +52,7 @@ function PasswordCard() {
     onSuccess: () => {
       setCurrent('');
       setNext('');
-      qc.invalidateQueries({ queryKey: ['sessions'] });
+      qc.invalidateQueries({ queryKey: queryKeys.sessions });
     },
   });
   return (
@@ -84,10 +85,10 @@ function PasswordCard() {
 
 function DevicesCard() {
   const qc = useQueryClient();
-  const devices = useQuery({ queryKey: ['sessions'], queryFn: () => api.get('/me/sessions', z.array(DeviceSession)) });
+  const devices = useQuery({ queryKey: queryKeys.sessions, queryFn: () => api.get('/me/sessions', z.array(DeviceSession)) });
   const remove = useMutation({
     mutationFn: (id: string) => api.del(`/me/sessions/${id}`),
-    onSettled: () => qc.invalidateQueries({ queryKey: ['sessions'] }),
+    onSettled: () => qc.invalidateQueries({ queryKey: queryKeys.sessions }),
   });
   return (
     <Card>

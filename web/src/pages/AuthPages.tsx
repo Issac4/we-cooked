@@ -5,6 +5,7 @@ import { MeResponse, TokenStatus } from '@wecooked/shared';
 import { api, fieldError, formError } from '../lib/api';
 import { useSetMe } from '../lib/session';
 import { Alert, Button, Logo, TextField } from '../components/ui';
+import { queryKeys } from '../lib/queryKeys';
 
 function AuthLayout({ title, intro, children }: { title: string; intro?: ReactNode; children: ReactNode }) {
   return (
@@ -86,7 +87,7 @@ export function JoinPage() {
   const setMe = useSetMe();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const check = useQuery({ queryKey: ['join', token], queryFn: () => api.get(`/auth/join/${token}`, TokenStatus), retry: false });
+  const check = useQuery({ queryKey: queryKeys.join(token), queryFn: () => api.get(`/auth/join/${token}`, TokenStatus), retry: false });
   const join = useMutation({
     mutationFn: () => api.post('/auth/join', { token, username, password }, MeResponse),
     onSuccess: (data) => {
@@ -125,7 +126,7 @@ export function ResetPage() {
   const navigate = useNavigate();
   const setMe = useSetMe();
   const [password, setPassword] = useState('');
-  const check = useQuery({ queryKey: ['reset', token], queryFn: () => api.get(`/auth/reset/${token}`, TokenStatus), retry: false });
+  const check = useQuery({ queryKey: queryKeys.reset(token), queryFn: () => api.get(`/auth/reset/${token}`, TokenStatus), retry: false });
   const reset = useMutation({
     mutationFn: () => api.post('/auth/reset', { token, password }, MeResponse),
     onSuccess: (data) => {

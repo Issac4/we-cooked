@@ -3,11 +3,12 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Plus, Trash2, X } from 'lucide-react';
 import type { TagGroup } from '@wecooked/shared';
 import { api, formError } from '../lib/api';
-import { tagsKey, useTagGroups } from '../lib/recipes';
+import { useTagGroups } from '../lib/recipes';
 import { Alert, Button, Card } from '../components/ui';
 import { PlanSettings } from './settings/PlanSettings';
 import { AiRulesCard } from './settings/AiRulesCard';
 import { PlacesCard } from './settings/PlacesCard';
+import { queryKeys } from '../lib/queryKeys';
 
 /** Small inline "name" editor used for groups and tags. */
 function InlineName({ initial, label, onSave, onCancel, busy }: { initial: string; label: string; onSave: (name: string) => void; onCancel: () => void; busy: boolean }) {
@@ -41,8 +42,8 @@ function InlineName({ initial, label, onSave, onCancel, busy }: { initial: strin
 function GroupEditor({ group }: { group: TagGroup }) {
   const qc = useQueryClient();
   const refresh = () => {
-    qc.invalidateQueries({ queryKey: tagsKey });
-    qc.invalidateQueries({ queryKey: ['recipes'] });
+    qc.invalidateQueries({ queryKey: queryKeys.tags });
+    qc.invalidateQueries({ queryKey: queryKeys.recipes.all });
   };
   const [editing, setEditing] = useState<string | null>(null); // 'group' | 'new' | `tag:<id>`
   const run = useMutation({
@@ -121,7 +122,7 @@ function NewGroup() {
     mutationFn: (name: string) => api.post('/tags/groups', { name }),
     onSuccess: () => {
       setOpen(false);
-      qc.invalidateQueries({ queryKey: tagsKey });
+      qc.invalidateQueries({ queryKey: queryKeys.tags });
     },
   });
   return (

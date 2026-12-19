@@ -9,18 +9,17 @@ import { Avatar } from './AppShell';
 import { Markdown } from './Markdown';
 import { Alert, Button, formatDate } from './ui';
 import { HeartPicker, Hearts } from './Hearts';
-import { recipeKey } from '../lib/recipes';
+import { queryKeys } from '../lib/queryKeys';
 
-const notesKey = (recipeId: number) => ['comments', recipeId] as const;
 type NoteInput = { body: string; rating: number | null };
 
 /** Notes and the recipe's score (page header, cards, "Highest rated") change together. */
 function useRefreshNotes(recipeId: number) {
   const qc = useQueryClient();
   return () => {
-    qc.invalidateQueries({ queryKey: notesKey(recipeId) });
-    qc.invalidateQueries({ queryKey: recipeKey(recipeId) });
-    qc.invalidateQueries({ queryKey: ['recipes'] });
+    qc.invalidateQueries({ queryKey: queryKeys.comments(recipeId) });
+    qc.invalidateQueries({ queryKey: queryKeys.recipe.one(recipeId) });
+    qc.invalidateQueries({ queryKey: queryKeys.recipes.all });
   };
 }
 
@@ -139,7 +138,7 @@ export function RecipeNotes({ recipeId }: { recipeId: number }) {
   const { me } = useMe();
   const refresh = useRefreshNotes(recipeId);
   const location = useLocation();
-  const notes = useQuery({ queryKey: notesKey(recipeId), queryFn: () => api.get(`/recipes/${recipeId}/comments`, z.array(Comment)) });
+  const notes = useQuery({ queryKey: queryKeys.comments(recipeId), queryFn: () => api.get(`/recipes/${recipeId}/comments`, z.array(Comment)) });
   const add = useMutation({
     mutationFn: (n: NoteInput) => api.post(`/recipes/${recipeId}/comments`, n, Comment),
     onSuccess: refresh,

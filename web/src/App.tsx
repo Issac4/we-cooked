@@ -5,7 +5,7 @@ import { RouteError } from './components/ErrorScreen';
 import { AdminPage } from './pages/AdminPage';
 import { JoinPage, LoginPage, ResetPage } from './pages/AuthPages';
 import { MePage } from './pages/MePage';
-import { NotFound } from './pages/Placeholders';
+import { NotFound } from './components/ui';
 import { PlanPage } from './pages/plan/PlanPage';
 import { ShoppingPage } from './pages/plan/ShoppingPage';
 import { CollectionsPage } from './pages/CollectionsPage';
