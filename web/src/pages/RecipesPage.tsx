@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { useQuery } from '@tanstack/react-query';
 import { RecipeList } from '@wecooked/shared';
@@ -26,13 +26,16 @@ const SORT_LABELS: Record<RecipeSort, string> = {
 function SearchBox() {
   const { q, setQuery } = useRecipeFilters();
   const [value, setValue] = useState(q);
+  // setQuery is a new function on every render; keep the latest without restarting the wait.
+  const setQueryRef = useRef(setQuery);
+  setQueryRef.current = setQuery;
   // Follow outside changes (Clear all, back button).
   useEffect(() => setValue(q), [q]);
   useEffect(() => {
     if (value === q) return;
-    const t = setTimeout(() => setQuery(value), 250);
+    const t = setTimeout(() => setQueryRef.current(value), 250);
     return () => clearTimeout(t);
-  }, [value, q, setQuery]);
+  }, [value, q]);
   return (
     <div className="relative flex flex-1 items-center sm:flex-none">
       <label htmlFor="recipe-search" className="sr-only">
@@ -116,7 +119,12 @@ function Card({ recipe, removeFrom }: { recipe: RecipeCard; removeFrom?: Collect
       {removeFrom && (
         <button
           type="button"
-          onClick={() => membership.mutate({ collectionId: removeFrom.id, recipeIds: [recipe.id], add: false })}
+          onClick={() =>
+            membership.mutate(
+              { collectionId: removeFrom.id, recipeIds: [recipe.id], add: false },
+              { onError: (err) => toast.error(formError(err) ?? `Could not remove it from ${removeFrom.name}`) },
+            )
+          }
           disabled={membership.isPending}
           className="absolute bottom-3 left-4 cursor-pointer text-[13px] text-muted underline hover:text-danger"
         >

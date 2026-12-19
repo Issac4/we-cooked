@@ -113,6 +113,7 @@ function DevicesCard() {
         ))}
       </ul>
       {devices.isError && <Alert>{formError(devices.error)}</Alert>}
+      {formError(remove.error) && <Alert>{formError(remove.error)}</Alert>}
     </Card>
   );
 }
@@ -133,6 +134,7 @@ export function MePage() {
           Sign out of this device
         </Button>
       </header>
+      {formError(logout.error) && <Alert>{formError(logout.error)}</Alert>}
       <Card className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold">Colour mode</h2>

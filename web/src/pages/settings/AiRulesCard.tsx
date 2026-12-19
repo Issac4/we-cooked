@@ -10,9 +10,14 @@ export function AiRulesCard() {
   const settings = useSettings();
   const qc = useQueryClient();
   const [rules, setRules] = useState('');
+  // The saved rules the box last showed. Newer saved rules replace the box only if it holds no unsaved edits.
+  const [shown, setShown] = useState<string | null>(null);
+  const saved = settings.data?.aiRules;
   useEffect(() => {
-    if (settings.data) setRules(settings.data.aiRules);
-  }, [settings.data]);
+    if (saved === undefined || saved === shown) return;
+    if (shown === null || rules === shown) setRules(saved);
+    setShown(saved);
+  }, [saved, shown, rules]);
   const save = useMutation({
     mutationFn: () => api.patch('/settings', { aiRules: rules }, HouseholdSettings),
     onSuccess: (s) => qc.setQueryData(settingsKey, s),
@@ -28,6 +33,8 @@ export function AiRulesCard() {
         <span className="sr-only">Rules for AI agents</span>
         <textarea
           rows={5}
+          // Until the saved rules arrive, typing would be overwritten by them (a failed load shows its error above, in Meal plan).
+          disabled={saved === undefined}
           value={rules}
           onChange={(e) => setRules(e.target.value)}
           placeholder={'e.g.\nUse metric units.\nEnglish name as the title, Chinese name as the other name.\nAdd the YouTube link as the source.'}

@@ -379,6 +379,7 @@ export function EventDialog({ open, onClose, event, defaultFrom, rows, colorName
     setDurationMin(event?.durationMin ?? null);
     setColor(event?.color ?? 'lavender');
     save.reset();
+    remove.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, event?.id]);
   const between = kind === 'between';
@@ -389,6 +390,7 @@ export function EventDialog({ open, onClose, event, defaultFrom, rows, colorName
         className="flex flex-col gap-3.5"
         onSubmit={(e) => {
           e.preventDefault();
+          remove.reset();
           save.mutate({ id: event?.id, name, from, to: between ? from : to, away: between ? false : away, kind, afterRowId: between ? afterRowId : null, time: between ? time : '', durationMin: between ? durationMin : null, color }, { onSuccess: onClose });
         }}
         noValidate
@@ -521,10 +523,13 @@ export function EventDialog({ open, onClose, event, defaultFrom, rows, colorName
             {name.trim() || 'Preview'}
           </span>
         </div>
-        {formError(save.error) && <Alert>{formError(save.error)}</Alert>}
+        {formError(save.error ?? remove.error) && <Alert>{formError(save.error ?? remove.error)}</Alert>}
         <div className="flex flex-wrap justify-end gap-2">
           {event && (
-            <Button variant="danger" className="mr-auto" busy={remove.isPending} onClick={() => remove.mutate(event.id, { onSuccess: onClose })}>
+            <Button variant="danger" className="mr-auto" busy={remove.isPending} onClick={() => {
+                save.reset();
+                remove.mutate(event.id, { onSuccess: onClose });
+              }}>
               Delete event
             </Button>
           )}

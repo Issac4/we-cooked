@@ -109,6 +109,9 @@ export function PlanSettings() {
   if (!settings.data) return settings.isError ? <Alert>{formError(settings.error)}</Alert> : null;
   const s = settings.data;
   const regions = options.data?.find((o) => o.code === country)?.regions ?? [];
+  // Each change sends a whole list built from what is on screen: wait for one to save before the next,
+  // or a quick second click would overwrite the first.
+  const busy = save.isPending;
 
   return (
     <>
@@ -145,8 +148,9 @@ export function PlanSettings() {
               <button
                 type="button"
                 aria-label={`Remove ${names.get(code) ?? code}`}
+                disabled={busy}
                 onClick={() => save.mutate({ holidayCalendars: s.holidayCalendars.filter((c) => c !== code) })}
-                className="flex size-7 cursor-pointer items-center justify-center rounded-full"
+                className="flex size-7 cursor-pointer items-center justify-center rounded-full disabled:cursor-wait disabled:opacity-50"
               >
                 <X size={12} />
               </button>
@@ -159,7 +163,7 @@ export function PlanSettings() {
           onSubmit={(e) => {
             e.preventDefault();
             const code = region || country;
-            if (code && !s.holidayCalendars.includes(code)) save.mutate({ holidayCalendars: [...s.holidayCalendars, code] });
+            if (!busy && code && !s.holidayCalendars.includes(code)) save.mutate({ holidayCalendars: [...s.holidayCalendars, code] });
           }}
         >
           <label className="flex min-w-[200px] flex-1 flex-col gap-1.5">
@@ -207,10 +211,11 @@ export function PlanSettings() {
               <Button
                 variant="secondary"
                 size="sm"
+                disabled={busy}
                 onClick={() =>
                   h.calendar === 'Household'
                     ? save.mutate({ extraHolidays: s.extraHolidays.filter((x) => x.date !== h.date) })
-                    : save.mutate({ hiddenHolidays: [...s.hiddenHolidays, h.date] })
+                    : save.mutate({ hiddenHolidays: [...new Set([...s.hiddenHolidays, h.date])] })
                 }
               >
                 {h.calendar === 'Household' ? 'Remove' : 'Hide'}
@@ -220,7 +225,7 @@ export function PlanSettings() {
           {s.hiddenHolidays.length > 0 && (
             <p className="text-[13px] text-muted">
               Hidden: {s.hiddenHolidays.map(fmt).join(', ')}.{' '}
-              <button type="button" onClick={() => save.mutate({ hiddenHolidays: [] })} className="cursor-pointer font-semibold text-accent">
+              <button type="button" disabled={busy} onClick={() => save.mutate({ hiddenHolidays: [] })} className="cursor-pointer font-semibold text-accent disabled:cursor-wait disabled:opacity-50">
                 Show them again
               </button>
             </p>
@@ -231,7 +236,7 @@ export function PlanSettings() {
           className="flex flex-wrap items-end gap-2.5"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!extraDate || !extraName.trim()) return;
+            if (busy || !extraDate || !extraName.trim()) return;
             save.mutate(
               { extraHolidays: [...s.extraHolidays.filter((x) => x.date !== extraDate), { date: extraDate, name: extraName.trim() }] },
               { onSuccess: () => (setExtraDate(''), setExtraName('')) },
@@ -240,7 +245,7 @@ export function PlanSettings() {
         >
           <TextField label="One-off holiday" type="date" value={extraDate} onChange={(e) => setExtraDate(e.target.value)} className="w-44" />
           <TextField label="Name" value={extraName} onChange={(e) => setExtraName(e.target.value)} placeholder="e.g. Typhoon day off" className="min-w-[200px] flex-1" />
-          <Button type="submit" variant="secondary" disabled={!extraDate || !extraName.trim()}>
+          <Button type="submit" variant="secondary" disabled={busy || !extraDate || !extraName.trim()}>
             Add
           </Button>
         </form>

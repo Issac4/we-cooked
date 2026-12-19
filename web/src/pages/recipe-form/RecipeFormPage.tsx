@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useBlocker, useNavigate, useParams } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Recipe } from '@wecooked/shared';
+import { z } from 'zod';
+import { Recipe, StepSection } from '@wecooked/shared';
 import { api, ApiError, formError } from '../../lib/api';
-import { recipeKey, useRecipe, useTagGroups } from '../../lib/recipes';
+import { recipeIdFrom, recipeKey, useRecipe, useTagGroups } from '../../lib/recipes';
+import { NotFound } from '../Placeholders';
 import { Alert, Button, TextField, relativeDay } from '../../components/ui';
 import { CoverPhoto, IngredientsEditor, LinksEditor, SectionCard, StepsEditor, TagPicker } from './parts';
 import { emptyForm, formFromRecipe, toInput, translatePath, type FormErrors, type FormState } from './state';
@@ -16,10 +18,41 @@ interface Draft {
 
 const draftKey = (id: number | null) => `wc-draft:${id ?? 'new'}`;
 
+const text = z.string();
+/** A saved draft must still fit this form; one from an older version (or damaged) is dropped. */
+const DraftSchema: z.ZodType<Draft> = z.object({
+  // The range a date can hold, so "saved 3 days ago" can always be written.
+  savedAt: z.number().min(-8.64e15).max(8.64e15),
+  baseUpdatedAt: z.number().nullable(),
+  form: z.object({
+    title: text,
+    otherName: text,
+    description: text,
+    coverPhoto: text.nullable(),
+    servings: text,
+    prepMins: text,
+    cookMins: text,
+    ingredients: z.array(z.object({ key: text, name: text, items: z.array(z.object({ key: text, quantity: text, unit: text, name: text, note: text })) })),
+    steps: z.array(z.object({ key: text, section: StepSection, title: text, text, timer: text })),
+    links: z.array(z.object({ key: text, url: text, title: text })),
+    tagIds: z.array(z.number()),
+  }),
+});
+
 function readDraft(id: number | null): Draft | null {
   try {
     const raw = localStorage.getItem(draftKey(id));
-    return raw ? (JSON.parse(raw) as Draft) : null;
+    if (!raw) return null;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      parsed = null;
+    }
+    const draft = DraftSchema.safeParse(parsed);
+    if (draft.success) return draft.data;
+    localStorage.removeItem(draftKey(id));
+    return null;
   } catch {
     return null;
   }
@@ -52,11 +85,24 @@ function Form({ recipe }: { recipe: Recipe | null }) {
   };
 
   // Keep an unsaved copy on this device so a closed tab or lost connection loses nothing.
+  // Changes not written yet: written at once if the form closes first (e.g. a lost sign-in swaps it for "Sign in").
+  const unwritten = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (!dirty) return;
-    const t = setTimeout(() => writeDraft(id, { savedAt: Date.now(), baseUpdatedAt, form }), 400);
+    const write = () => {
+      unwritten.current = null;
+      writeDraft(id, { savedAt: Date.now(), baseUpdatedAt, form });
+    };
+    unwritten.current = write;
+    const t = setTimeout(write, 400);
     return () => clearTimeout(t);
   }, [form, dirty, id, baseUpdatedAt]);
+  useEffect(
+    () => () => {
+      if (!saved.current) unwritten.current?.();
+    },
+    [],
+  );
 
   const save = useMutation({
     mutationFn: async () => {
@@ -81,6 +127,7 @@ function Form({ recipe }: { recipe: Recipe | null }) {
     },
     onSuccess: (r) => {
       saved.current = true;
+      unwritten.current = null;
       writeDraft(id, null);
       qc.setQueryData(recipeKey(r.id), r);
       qc.invalidateQueries({ queryKey: ['recipes'] });
@@ -216,7 +263,12 @@ export function NewRecipePage() {
 }
 
 export function EditRecipePage() {
-  const id = Number(useParams().id);
+  const id = recipeIdFrom(useParams().id);
+  if (id === null) return <NotFound />;
+  return <EditRecipe id={id} />;
+}
+
+function EditRecipe({ id }: { id: number }) {
   const recipe = useRecipe(id, { fresh: true });
   if (recipe.isError) return <Alert>{formError(recipe.error)}</Alert>;
   if (!recipe.isFetchedAfterMount || !recipe.data) return null;

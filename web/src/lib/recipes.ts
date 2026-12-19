@@ -13,6 +13,11 @@ export function useTagGroups() {
   return useQuery({ queryKey: tagsKey, queryFn: () => api.get('/tags', z.array(TagGroup)), staleTime: 5 * 60_000 });
 }
 
+/** The recipe id in an address like /recipes/12, or null when it is not one (/recipes/abc). */
+export function recipeIdFrom(param: string | undefined): number | null {
+  return param && /^[1-9][0-9]*$/.test(param) && Number.isSafeInteger(Number(param)) ? Number(param) : null;
+}
+
 export function useRecipe(id: number, { fresh = false } = {}) {
   return useQuery({
     queryKey: recipeKey(id),

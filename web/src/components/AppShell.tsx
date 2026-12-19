@@ -1,8 +1,9 @@
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { NavLink, Outlet, Link, useLocation } from 'react-router';
 import { BookOpen, CalendarDays, House, LayoutGrid, PanelLeftClose, PanelLeftOpen, Plus, SlidersHorizontal, Trash2, UserRound } from 'lucide-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { api } from '../lib/api';
+import { api, formError } from '../lib/api';
 import { ME_KEY, useMe } from '../lib/session';
 import { useRecipeFilters } from '../lib/recipes';
 import { Logo, formatDate } from './ui';
@@ -224,6 +225,7 @@ function ResetNotice() {
   const dismiss = useMutation({
     mutationFn: () => api.post('/me/notice/dismiss'),
     onSuccess: () => qc.invalidateQueries({ queryKey: ME_KEY }),
+    onError: (err) => toast.error(formError(err) ?? 'Could not hide the notice'),
   });
   if (!me?.passwordResetAt) return null;
   return (

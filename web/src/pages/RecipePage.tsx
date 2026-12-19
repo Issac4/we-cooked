@@ -5,7 +5,8 @@ import { toast } from 'sonner';
 import { ChevronLeft, ExternalLink, Minus, Plus, Timer } from 'lucide-react';
 import { formatQuantity, photoUrl, timerLabel, type Recipe, type Step } from '@wecooked/shared';
 import { api, formError } from '../lib/api';
-import { formatMinutes, recipeKey, useRecipe } from '../lib/recipes';
+import { collectionsKey } from '../lib/collections';
+import { formatMinutes, recipeIdFrom, recipeKey, useRecipe } from '../lib/recipes';
 import { useMe } from '../lib/session';
 import { Markdown } from '../components/Markdown';
 import { RatingLine } from '../components/Hearts';
@@ -14,6 +15,7 @@ import { RecipeCollections } from '../components/RecipeCollections';
 import { RecipeNotes } from '../components/RecipeNotes';
 import { AddToPlanButton, CookingHistory } from '../components/RecipePlanning';
 import { Alert, Button, formatDate } from '../components/ui';
+import { NotFound } from './Placeholders';
 
 function Ingredients({ recipe }: { recipe: Recipe }) {
   const base = recipe.servings;
@@ -152,7 +154,13 @@ function Steps({ steps }: { steps: Step[] }) {
 }
 
 export function RecipePage() {
-  const id = Number(useParams().id);
+  const id = recipeIdFrom(useParams().id);
+  if (id === null) return <NotFound />;
+  // Keyed by id: going straight to another recipe starts afresh (servings, timers).
+  return <RecipeView key={id} id={id} />;
+}
+
+function RecipeView({ id }: { id: number }) {
   const { me } = useMe();
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -161,17 +169,28 @@ export function RecipePage() {
   const trash = useMutation({
     mutationFn: () => api.del(`/recipes/${id}`),
     onSuccess: () => {
+      // Collection counts leave out recipes in the Trash.
       qc.invalidateQueries({ queryKey: ['recipes'] });
+      qc.invalidateQueries({ queryKey: collectionsKey });
       qc.removeQueries({ queryKey: recipeKey(id) });
       navigate('/');
+      // The Undo button stays clickable while the notice slides away: restore only once.
+      let undone = false;
       toast(`Moved “${recipe.data?.title}” to the Trash`, {
         action: {
           label: 'Undo',
-          onClick: () =>
-            api.post(`/trash/${id}/restore`).then(() => {
-              qc.invalidateQueries({ queryKey: ['recipes'] });
-              navigate(`/recipes/${id}`);
-            }),
+          onClick: () => {
+            if (undone) return;
+            undone = true;
+            api
+              .post(`/trash/${id}/restore`)
+              .then(() => {
+                qc.invalidateQueries({ queryKey: ['recipes'] });
+                qc.invalidateQueries({ queryKey: collectionsKey });
+                navigate(`/recipes/${id}`);
+              })
+              .catch((err) => toast.error(formError(err) ?? 'Could not bring it back. Try from the Trash.'));
+          },
         },
       });
     },
@@ -274,6 +293,7 @@ export function RecipePage() {
             </div>
           )}
           {trash.isError && <Alert>{formError(trash.error)}</Alert>}
+          {reviewed.isError && <Alert>{formError(reviewed.error)}</Alert>}
           <p className="text-[13px] text-muted">
             Added by {r.createdBy ?? 'a former member'} on {formatDate(r.createdAt)}
             {r.updatedAt !== r.createdAt && ` · last edited by ${r.updatedBy ?? 'a former member'} on ${formatDate(r.updatedAt)}`}
