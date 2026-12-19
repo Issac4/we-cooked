@@ -4,8 +4,7 @@ import type { FormState } from './state';
 
 export type SetForm = (update: (f: FormState) => FormState) => void;
 
-export const inputCls = (error?: string) =>
-  `h-11 w-full min-w-0 rounded-[10px] border bg-surface px-3 text-ink placeholder:text-muted ${error ? 'border-danger' : 'border-line-strong'}`;
+export const inputCls = (error?: string) => `h-11 w-full min-w-0 rounded-[10px] border bg-surface px-3 text-ink placeholder:text-muted ${error ? 'border-danger' : 'border-line-strong'}`;
 
 /** Input with a visually hidden label (for dense rows) and an error line. */
 export function RowInput({ label, error, className = '', ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string; error?: string }) {

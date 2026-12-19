@@ -3,7 +3,7 @@ import { CalendarClock, Plane } from 'lucide-react';
 import { eventTimeLabel, type PlanEvent } from '@wecooked/shared';
 import { byTime, EVENT_LOOK } from '../../lib/eventColors';
 import type { DayInfo } from '../../lib/plan';
-import { AWAY_BG } from './planParts';
+import { AWAY_BG, barColumns } from './planParts';
 
 /** A between-meals event: "14:15 Massage - Beth". Draggable on the week grid. */
 export function BetweenChip({ event, onEdit, draggable = false }: { event: PlanEvent; onEdit: (e: PlanEvent) => void; draggable?: boolean }) {
@@ -61,8 +61,6 @@ export function GapBand({ days, afterRowId, events, onEdit, dragging }: { days: 
 
 /** Whole-day events as bars across the days they cover. */
 export function EventBars({ events, days, onEdit, onAdd }: { events: PlanEvent[]; days: DayInfo[]; onEdit: (e: PlanEvent) => void; onAdd: () => void }) {
-  const first = days[0]!.iso;
-  const last = days[6]!.iso;
   return (
     <div className="grid grid-cols-[116px_repeat(7,minmax(126px,1fr))] gap-y-1 border-b border-line py-1.5">
       <div className="row-span-full flex items-center px-4 text-xs font-semibold tracking-[0.06em] text-muted uppercase" style={{ gridRow: `1 / span ${Math.max(1, events.length)}` }}>
@@ -74,14 +72,12 @@ export function EventBars({ events, days, onEdit, onAdd }: { events: PlanEvent[]
         </button>
       )}
       {events.map((e, i) => {
-        const a = days.findIndex((d) => d.iso >= (e.from < first ? first : e.from));
-        const b = days.findIndex((d) => d.iso === (e.to > last ? last : e.to));
         return (
           <button
             key={e.id}
             type="button"
             onClick={() => onEdit(e)}
-            style={{ gridColumn: `${a + 2} / ${b + 3}`, gridRow: i + 1 }}
+            style={{ gridColumn: barColumns(e, days), gridRow: i + 1 }}
             className={`mx-1.5 flex min-h-[34px] cursor-pointer items-center gap-2 rounded-lg px-3 text-left text-[13px] ${e.away ? `${AWAY_BG} border border-dashed border-muted text-ink-2` : EVENT_LOOK[e.color].chip}`}
           >
             {e.away && <Plane size={14} className="shrink-0" aria-hidden="true" />}

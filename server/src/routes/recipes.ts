@@ -3,16 +3,7 @@ import { RECIPE_SORTS, RecipeInput, RecipeUpdate, type LinkPreview, type RecipeS
 import type { AppEnv } from '../env.js';
 import { HttpError, humanOnly, parseBody, requireMember } from '../http.js';
 import { recipeIdsIn } from '../collections/service.js';
-import {
-  createRecipe,
-  getRecipe,
-  listRecipes,
-  listTrash,
-  markReviewed,
-  restoreRecipe,
-  trashRecipe,
-  updateRecipe,
-} from '../recipes/service.js';
+import { createRecipe, getRecipe, listRecipes, listTrash, markReviewed, restoreRecipe, trashRecipe, updateRecipe } from '../recipes/service.js';
 
 /** Who is acting: the member, plus the API key name when an AI agent made the call. */
 function actorOf(c: Context<AppEnv>) {

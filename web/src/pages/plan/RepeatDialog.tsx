@@ -72,7 +72,13 @@ function RepeatForm({ entry, onClose, weekStart, rows }: RepeatProps & { entry: 
                 })
               }
               className={`h-10 cursor-pointer rounded-lg text-sm ${
-                isEntry ? 'bg-accent-soft font-semibold text-accent-ink' : on ? 'bg-accent font-semibold text-on-accent' : inMonth ? `hover:bg-sidebar ${d.weekend ? 'text-holiday' : ''}` : 'text-muted/60 hover:bg-sidebar'
+                isEntry
+                  ? 'bg-accent-soft font-semibold text-accent-ink'
+                  : on
+                    ? 'bg-accent font-semibold text-on-accent'
+                    : inMonth
+                      ? `hover:bg-sidebar ${d.weekend ? 'text-holiday' : ''}`
+                      : 'text-muted/60 hover:bg-sidebar'
               }`}
             >
               {d.day}

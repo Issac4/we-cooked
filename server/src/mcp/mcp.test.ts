@@ -107,9 +107,21 @@ describe('MCP', () => {
     expect(client.getInstructions()).toMatch(/Titles in English/);
     const names = (await client.listTools()).tools.map((t) => t.name).sort();
     expect(names).toEqual([
-      'add_comment', 'add_plan_entry', 'add_to_collection', 'create_recipe', 'create_tag', 'get_guide',
-      'get_meal_plan', 'get_photo_upload_link', 'get_recipe', 'list_collections', 'list_places', 'list_tags', 'search_recipes',
-      'set_recipe_photo_from_url', 'update_recipe',
+      'add_comment',
+      'add_plan_entry',
+      'add_to_collection',
+      'create_recipe',
+      'create_tag',
+      'get_guide',
+      'get_meal_plan',
+      'get_photo_upload_link',
+      'get_recipe',
+      'list_collections',
+      'list_places',
+      'list_tags',
+      'search_recipes',
+      'set_recipe_photo_from_url',
+      'update_recipe',
     ]);
     expect(names).not.toContain('delete_recipe');
     const guide = await call('get_guide');
@@ -164,7 +176,15 @@ describe('MCP', () => {
     const withNote = (note: string) => ({
       ...base,
       title: 'Warn test',
-      ingredients: [{ name: '', items: [{ quantity: 6, unit: 'tbsp', name: 'rice', note }, { quantity: 1, unit: '', name: 'salt', note: '' }] }],
+      ingredients: [
+        {
+          name: '',
+          items: [
+            { quantity: 6, unit: 'tbsp', name: 'rice', note },
+            { quantity: 1, unit: '', name: 'salt', note: '' },
+          ],
+        },
+      ],
     });
 
     const bad = await call('create_recipe', { recipe: withNote('rinse, soak 1 hour then drain') });
@@ -265,7 +285,10 @@ describe('MCP', () => {
     const protein = (await call('list_tags')).json.find((g: any) => g.name === 'Protein');
     expect((await member.del(`/api/tags/${protein.tags[0].id}`)).status).toBe(200);
     expect((await call('create_tag', { groupId: protein.id, name: 'Goose' })).isError).toBe(false);
-    const positions = db.$client.prepare('select position from tags where group_id = ?').all(protein.id).map((r: any) => r.position);
+    const positions = db.$client
+      .prepare('select position from tags where group_id = ?')
+      .all(protein.id)
+      .map((r: any) => r.position);
     expect(new Set(positions).size).toBe(positions.length);
 
     // A meal needs a recipe or some text, as on the website; the agent is told which field to fix.
@@ -283,7 +306,9 @@ describe('MCP', () => {
   it('updates a recipe but keeps its photo', async () => {
     const { app } = makeTestApp();
     const { member } = await createMember(app, 'Issac');
-    const photo = await sharp({ create: { width: 800, height: 600, channels: 3, background: '#c86' } }).jpeg().toBuffer();
+    const photo = await sharp({ create: { width: 800, height: 600, channels: 3, background: '#c86' } })
+      .jpeg()
+      .toBuffer();
     const upload = (await member.upload('/api/uploads', photo)).json;
     const recipe = (await member.post('/api/recipes', recipeBody({ coverPhoto: upload.id }))).json;
     expect(recipe.coverPhoto).toBe(upload.id);
@@ -313,7 +338,9 @@ describe('MCP', () => {
     const link = res.json.command.match(/(https:\/\/wecooked\.test\/api\/photo-drop\/\S+)/)[1] as string;
     expect(res.json.command).toMatch(/^curl -fsS -F "file=@\/path\/to\/photo\.jpg" https:/);
 
-    const photo = await sharp({ create: { width: 3000, height: 2000, channels: 3, background: '#c86' } }).jpeg().toBuffer();
+    const photo = await sharp({ create: { width: 3000, height: 2000, channels: 3, background: '#c86' } })
+      .jpeg()
+      .toBuffer();
     const send = (data: Uint8Array) => {
       const form = new FormData();
       form.set('file', new File([new Uint8Array(data)], 'photo.jpg', { type: 'image/jpeg' }));
@@ -354,4 +381,3 @@ describe('MCP', () => {
     expect((await app.request('/api/photo-drop/not-a-real-token', { method: 'POST', body: form })).status).toBe(410);
   });
 });
-

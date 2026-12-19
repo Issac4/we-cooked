@@ -111,7 +111,12 @@ function Planner() {
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-[28px] leading-9 font-bold tracking-tight">Meal plan</h1>
           <div className="flex items-center gap-1 rounded-xl border border-line-strong bg-surface p-[3px]">
-            <button type="button" aria-label="Previous week" onClick={() => goWeek(addDays(start, -7))} className="flex size-9 cursor-pointer items-center justify-center rounded-[9px] hover:bg-sidebar">
+            <button
+              type="button"
+              aria-label="Previous week"
+              onClick={() => goWeek(addDays(start, -7))}
+              className="flex size-9 cursor-pointer items-center justify-center rounded-[9px] hover:bg-sidebar"
+            >
               <ChevronLeft size={16} />
             </button>
             <span className="min-w-[150px] px-2 text-center font-semibold" aria-live="polite">
@@ -128,7 +133,10 @@ function Planner() {
           )}
         </div>
         <div className="flex flex-wrap gap-2.5">
-          <Link to={`/plan/shopping?week=${start}`} className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-line-strong bg-surface px-[18px] font-semibold text-ink no-underline transition hover:bg-sidebar">
+          <Link
+            to={`/plan/shopping?week=${start}`}
+            className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-line-strong bg-surface px-[18px] font-semibold text-ink no-underline transition hover:bg-sidebar"
+          >
             <ShoppingCart size={16} aria-hidden="true" /> Shopping list
           </Link>
           <Button variant="secondary" onClick={() => setEventDialog({ open: true })}>
@@ -171,7 +179,9 @@ function Planner() {
 
       {editing ? (
         <p className="hidden text-[13px] text-muted md:block">
-          Green = linked recipe, amber with a shop = eating out or takeaway (manage places in Household settings → Places we eat out), beige = plain text. Drag an entry to move it; hold Alt while dragging to copy. Use an entry’s ⋯ menu to edit it or repeat it on other days. Changes can be undone from the notice that follows. Between-meals events can be dragged to any gap between rows. Press Done when the week is planned.
+          Green = linked recipe, amber with a shop = eating out or takeaway (manage places in Household settings → Places we eat out), beige = plain text. Drag an entry to move it; hold Alt while
+          dragging to copy. Use an entry’s ⋯ menu to edit it or repeat it on other days. Changes can be undone from the notice that follows. Between-meals events can be dragged to any gap between
+          rows. Press Done when the week is planned.
         </p>
       ) : (
         <p className="hidden text-[13px] text-muted md:block">
@@ -183,7 +193,14 @@ function Planner() {
       <RepeatDialog entry={repeating} onClose={() => setRepeating(null)} weekStart={weekStart} rows={view.rows} />
       <MoveDialog entry={moving} onClose={() => setMoving(null)} rows={view.rows} />
       <PlaceDialog open={placeId !== null} placeId={placeId} onClose={() => setPlaceId(null)} />
-      <EventDialog open={eventDialog.open} event={eventDialog.event} onClose={() => setEventDialog({ open: false })} defaultFrom={isThisWeek ? todayIso() : start} rows={view.rows} colorNames={view.eventColorNames} />
+      <EventDialog
+        open={eventDialog.open}
+        event={eventDialog.event}
+        onClose={() => setEventDialog({ open: false })}
+        defaultFrom={isThisWeek ? todayIso() : start}
+        rows={view.rows}
+        colorNames={view.eventColorNames}
+      />
     </div>
   );
 }

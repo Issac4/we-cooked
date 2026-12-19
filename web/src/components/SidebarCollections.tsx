@@ -37,7 +37,12 @@ export function SidebarCollections() {
           Collections
         </h2>
         {me && (
-          <button type="button" aria-label="New collection" onClick={() => setCreating(true)} className="flex size-7 cursor-pointer items-center justify-center rounded-lg text-muted hover:bg-line/60 hover:text-ink">
+          <button
+            type="button"
+            aria-label="New collection"
+            onClick={() => setCreating(true)}
+            className="flex size-7 cursor-pointer items-center justify-center rounded-lg text-muted hover:bg-line/60 hover:text-ink"
+          >
             <Plus size={16} />
           </button>
         )}

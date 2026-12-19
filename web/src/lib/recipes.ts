@@ -7,7 +7,7 @@ import { api } from './api';
 import { queryKeys } from './queryKeys';
 
 export function useTagGroups() {
-  return useQuery({ queryKey: queryKeys.tags, queryFn: () => api.get('/tags', z.array(TagGroup)), staleTime: 5 * 60_000 });
+  return useQuery({ queryKey: queryKeys.tags, queryFn: ({ signal }) => api.get('/tags', z.array(TagGroup), { signal }), staleTime: 5 * 60_000 });
 }
 
 /** The recipe id in an address like /recipes/12, or null when it is not one (/recipes/abc). */
@@ -18,7 +18,7 @@ export function recipeIdFrom(param: string | undefined): number | null {
 export function useRecipe(id: number, { fresh = false } = {}) {
   return useQuery({
     queryKey: queryKeys.recipe.one(id),
-    queryFn: () => api.get(`/recipes/${id}`, Recipe),
+    queryFn: ({ signal }) => api.get(`/recipes/${id}`, Recipe, { signal }),
     enabled: id > 0,
     // The editor needs the latest version, not a cached one.
     ...(fresh ? { refetchOnMount: 'always' as const } : {}),
@@ -59,6 +59,9 @@ export function useRecipeFilters() {
     [location.pathname, navigate, params, setParams],
   );
 
+  /** Opens a collection (or All recipes with null), keeping pills and search. */
+  const setCollection = useCallback((id: number | null) => update((p) => p.set('collection', id ? String(id) : ''), true), [update]);
+
   const toggleTag = (id: number) =>
     update((p) => {
       const set = new Set(tags);
@@ -85,14 +88,13 @@ export function useRecipeFilters() {
         p.delete('q');
         p.delete('review');
       }),
-    /** Opens a collection (or All recipes with null), keeping pills and search. */
-    setCollection: (id: number | null) => update((p) => p.set('collection', id ? String(id) : ''), true),
+    setCollection,
   };
 }
 
 /** Every recipe, for pickers. */
 export function useAllRecipes(enabled = true) {
-  return useQuery({ queryKey: queryKeys.recipes.list({ all: true }), queryFn: () => api.get('/recipes?sort=title', RecipeList), enabled });
+  return useQuery({ queryKey: queryKeys.recipes.list({ all: true }), queryFn: ({ signal }) => api.get('/recipes?sort=title', RecipeList, { signal }), enabled });
 }
 
 export function useRecipeList() {
@@ -100,14 +102,13 @@ export function useRecipeList() {
   const params = { tags: tags.join(','), q: q.trim(), sort, collection: collection ? String(collection) : '', review: review ? '1' : '' };
   return useQuery({
     queryKey: queryKeys.recipes.list(params),
-    queryFn: () => {
+    queryFn: ({ signal }) => {
       const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v) as [string, string][]);
-      return api.get(`/recipes?${qs.toString()}`, RecipeList);
+      return api.get(`/recipes?${qs.toString()}`, RecipeList, { signal });
     },
     // Keep showing the old list while typing or toggling pills, but never carry a list
     // into a different collection (its cards would offer "Remove from" wrongly).
-    placeholderData: (prev, prevQuery) =>
-      (prevQuery?.queryKey[1] as { collection?: string } | undefined)?.collection === params.collection ? prev : undefined,
+    placeholderData: (prev, prevQuery) => ((prevQuery?.queryKey[1] as { collection?: string } | undefined)?.collection === params.collection ? prev : undefined),
   });
 }
 

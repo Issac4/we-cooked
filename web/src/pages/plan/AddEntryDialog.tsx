@@ -196,7 +196,9 @@ function AddEntryForm({ target, onClose, week, awayDates, redDates, rows }: AddE
         ))}
       </div>
       {formError(add.error ?? edit.error) && <Alert>{formError(add.error ?? edit.error)}</Alert>}
-      <p className="text-xs text-muted">{editing ? 'Enter picks the highlighted line. The meal stays on the same day and row.' : 'Enter picks the highlighted line. For other weeks, use Repeat… in the entry’s menu.'}</p>
+      <p className="text-xs text-muted">
+        {editing ? 'Enter picks the highlighted line. The meal stays on the same day and row.' : 'Enter picks the highlighted line. For other weeks, use Repeat… in the entry’s menu.'}
+      </p>
     </Dialog>
   );
 }

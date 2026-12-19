@@ -4,8 +4,7 @@ import { emptyIngredient, newKey, type FormErrors, type IngSection } from './sta
 import { focusLater, IconButton, RowInput, type SetForm } from './formParts';
 
 export function IngredientsEditor({ sections, setForm, errors }: { sections: IngSection[]; setForm: SetForm; errors: FormErrors }) {
-  const updateSection = (key: string, change: (s: IngSection) => IngSection) =>
-    setForm((f) => ({ ...f, ingredients: f.ingredients.map((s) => (s.key === key ? change(s) : s)) }));
+  const updateSection = (key: string, change: (s: IngSection) => IngSection) => setForm((f) => ({ ...f, ingredients: f.ingredients.map((s) => (s.key === key ? change(s) : s)) }));
 
   return (
     <div className="flex flex-col gap-6">
@@ -45,7 +44,15 @@ export function IngredientsEditor({ sections, setForm, errors }: { sections: Ing
             };
             return (
               <div key={row.key} className="grid grid-cols-[84px_minmax(0,1fr)_44px] gap-2 border-b border-line pb-2 md:grid-cols-[84px_100px_minmax(0,1fr)_minmax(0,1fr)_44px] md:border-0 md:pb-0">
-                <RowInput label="Amount" placeholder="Qty" inputMode="decimal" data-focus={row.key} value={row.quantity} onChange={(e) => set('quantity', e.target.value)} error={errors[`${row.key}.quantity`]} />
+                <RowInput
+                  label="Amount"
+                  placeholder="Qty"
+                  inputMode="decimal"
+                  data-focus={row.key}
+                  value={row.quantity}
+                  onChange={(e) => set('quantity', e.target.value)}
+                  error={errors[`${row.key}.quantity`]}
+                />
                 <RowInput label="Unit" placeholder="Unit" value={row.unit} onChange={(e) => set('unit', e.target.value)} />
                 <IconButton label="Remove ingredient" onClick={() => updateSection(section.key, (s) => ({ ...s, items: s.items.filter((r) => r.key !== row.key) }))}>
                   <X size={18} />
@@ -64,7 +71,13 @@ export function IngredientsEditor({ sections, setForm, errors }: { sections: Ing
                   error={errors[`${row.key}.name`]}
                   className="col-span-3 md:col-span-1 md:col-start-3 md:row-start-1"
                 />
-                <RowInput label="Note" placeholder="Note, e.g. finely chopped" value={row.note} onChange={(e) => set('note', e.target.value)} className="col-span-3 md:col-span-1 md:col-start-4 md:row-start-1" />
+                <RowInput
+                  label="Note"
+                  placeholder="Note, e.g. finely chopped"
+                  value={row.note}
+                  onChange={(e) => set('note', e.target.value)}
+                  className="col-span-3 md:col-span-1 md:col-start-4 md:row-start-1"
+                />
               </div>
             );
           })}

@@ -71,9 +71,7 @@ function PlaceForm({ place, others, onClose }: { place?: Place; others: Place[];
           placeholder="https://maps.app.goo.gl/…"
           hint="In Google Maps, open the place, tap Share, then Copy link."
         />
-        {editing && (
-          <p className="text-[13px] text-muted">A new name shows on every meal at this place, past and future.</p>
-        )}
+        {editing && <p className="text-[13px] text-muted">A new name shows on every meal at this place, past and future.</p>}
         {formError(err) && !fieldError(err, 'name') && <Alert>{formError(err)}</Alert>}
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>
@@ -91,7 +89,12 @@ function PlaceForm({ place, others, onClose }: { place?: Place; others: Place[];
             Same place under another name? Merge it
           </label>
           <div className="flex flex-wrap gap-2">
-            <select id="merge-into" value={mergeInto} onChange={(e) => setMergeInto(e.target.value)} className="h-9 min-w-0 flex-1 rounded-[9px] border border-line-strong bg-surface px-2.5 text-[13px]">
+            <select
+              id="merge-into"
+              value={mergeInto}
+              onChange={(e) => setMergeInto(e.target.value)}
+              className="h-9 min-w-0 flex-1 rounded-[9px] border border-line-strong bg-surface px-2.5 text-[13px]"
+            >
               <option value="">Pick the name to keep…</option>
               {others.map((p) => (
                 <option key={p.id} value={p.id}>

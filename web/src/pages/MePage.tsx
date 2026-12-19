@@ -32,13 +32,28 @@ function UsernameCard() {
         }}
         noValidate
       >
-        <TextField label="Username" className="min-w-[220px] flex-1" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} error={fieldError(save.error, 'username')} />
+        <TextField
+          label="Username"
+          className="min-w-[220px] flex-1"
+          autoComplete="username"
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          error={fieldError(save.error, 'username')}
+        />
         <Button type="submit" busy={save.isPending} disabled={unchanged}>
           Save
         </Button>
       </form>
-      {formError(save.error) && <div className="mt-3"><Alert>{formError(save.error)}</Alert></div>}
-      {save.isSuccess && unchanged && <p className="mt-3 text-[13px] text-accent-ink" role="status">Saved.</p>}
+      {formError(save.error) && (
+        <div className="mt-3">
+          <Alert>{formError(save.error)}</Alert>
+        </div>
+      )}
+      {save.isSuccess && unchanged && (
+        <p className="mt-3 text-[13px] text-accent-ink" role="status">
+          Saved.
+        </p>
+      )}
     </Card>
   );
 }
@@ -68,8 +83,23 @@ function PasswordCard() {
         noValidate
       >
         {formError(change.error) && <Alert>{formError(change.error)}</Alert>}
-        <TextField label="Current password" type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrent(e.target.value)} error={fieldError(change.error, 'currentPassword')} />
-        <TextField label="New password" type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNext(e.target.value)} error={fieldError(change.error, 'newPassword')} hint="At least 8 characters." />
+        <TextField
+          label="Current password"
+          type="password"
+          autoComplete="current-password"
+          value={currentPassword}
+          onChange={(e) => setCurrent(e.target.value)}
+          error={fieldError(change.error, 'currentPassword')}
+        />
+        <TextField
+          label="New password"
+          type="password"
+          autoComplete="new-password"
+          value={newPassword}
+          onChange={(e) => setNext(e.target.value)}
+          error={fieldError(change.error, 'newPassword')}
+          hint="At least 8 characters."
+        />
         <Button type="submit" busy={change.isPending} className="self-start">
           Change password
         </Button>
@@ -85,7 +115,7 @@ function PasswordCard() {
 
 function DevicesCard() {
   const qc = useQueryClient();
-  const devices = useQuery({ queryKey: queryKeys.sessions, queryFn: () => api.get('/me/sessions', z.array(DeviceSession)) });
+  const devices = useQuery({ queryKey: queryKeys.sessions, queryFn: ({ signal }) => api.get('/me/sessions', z.array(DeviceSession), { signal }) });
   const remove = useMutation({
     mutationFn: (id: string) => api.del(`/me/sessions/${id}`),
     onSettled: () => qc.invalidateQueries({ queryKey: queryKeys.sessions }),

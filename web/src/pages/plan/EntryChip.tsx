@@ -11,14 +11,33 @@ export function EntryChip({ entry, actions, draggable = false }: { entry: PlanEn
   const style = drag.transform ? { transform: `translate(${drag.transform.x}px, ${drag.transform.y}px)`, zIndex: 40, position: 'relative' as const } : undefined;
   const look = entry.recipeId ? 'bg-accent-soft text-accent-ink' : entry.eatingOut ? 'bg-warn-soft text-warn-ink' : 'bg-sidebar text-ink-2';
   return (
-    <div ref={drag.setNodeRef} style={style} className={`flex items-start gap-0.5 rounded-lg ${drag.isDragging ? 'shadow-lg' : ''}`} {...drag.attributes} {...drag.listeners} role="group" aria-label={entry.label}>
+    <div
+      ref={drag.setNodeRef}
+      style={style}
+      className={`flex items-start gap-0.5 rounded-lg ${drag.isDragging ? 'shadow-lg' : ''}`}
+      {...drag.attributes}
+      {...drag.listeners}
+      role="group"
+      aria-label={entry.label}
+    >
       {entry.recipeId ? (
-        <Link to={`/recipes/${entry.recipeId}`} draggable={false} className={`flex min-w-0 flex-1 gap-1.5 rounded-lg px-2 py-1.5 text-[13px] leading-[17px] font-medium no-underline hover:text-accent-ink ${look}`}>
+        <Link
+          to={`/recipes/${entry.recipeId}`}
+          draggable={false}
+          className={`flex min-w-0 flex-1 gap-1.5 rounded-lg px-2 py-1.5 text-[13px] leading-[17px] font-medium no-underline hover:text-accent-ink ${look}`}
+        >
           <BookOpen size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
           <span className="min-w-0 break-words">{entry.label}</span>
         </Link>
       ) : entry.eatingOut && entry.mapsUrl ? (
-        <a href={entry.mapsUrl} target="_blank" rel="noreferrer" draggable={false} title="Open in Google Maps" className={`flex min-w-0 flex-1 gap-1.5 rounded-lg px-2 py-1.5 text-[13px] leading-[17px] font-medium no-underline hover:underline ${look}`}>
+        <a
+          href={entry.mapsUrl}
+          target="_blank"
+          rel="noreferrer"
+          draggable={false}
+          title="Open in Google Maps"
+          className={`flex min-w-0 flex-1 gap-1.5 rounded-lg px-2 py-1.5 text-[13px] leading-[17px] font-medium no-underline hover:underline ${look}`}
+        >
           <Store size={13} className="mt-0.5 shrink-0" aria-label="Eating out" />
           <span className="min-w-0 break-words">{entry.label}</span>
         </a>
@@ -39,9 +58,7 @@ export function EntryChip({ entry, actions, draggable = false }: { entry: PlanEn
             { label: 'Repeat on other days…', onSelect: () => actions.repeat(entry) },
             { label: 'Move or copy…', onSelect: () => actions.move(entry) },
             ...(entry.placeId ? [{ label: 'Edit place…', onSelect: () => actions.editPlace(entry) }] : []),
-            ...(entry.recipeId
-              ? []
-              : [{ label: entry.eatingOut ? 'Mark as cooked at home' : 'Mark as eating out', onSelect: () => actions.markEatingOut(entry, !entry.eatingOut) }]),
+            ...(entry.recipeId ? [] : [{ label: entry.eatingOut ? 'Mark as cooked at home' : 'Mark as eating out', onSelect: () => actions.markEatingOut(entry, !entry.eatingOut) }]),
             { label: 'Remove', danger: true, onSelect: () => actions.remove(entry) },
           ]}
         />

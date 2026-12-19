@@ -11,11 +11,7 @@ export function findOrCreatePlace(db: Db | Tx, name: string, userId: number): { 
   if (!key) throw new HttpError(400, 'Name the place', { text: 'Name the place' });
   const found = db.select({ id: places.id, name: places.name }).from(places).where(eq(places.nameKey, key)).get();
   if (found) return found;
-  return db
-    .insert(places)
-    .values({ name: name.trim(), nameKey: key, createdBy: userId, createdAt: Date.now() })
-    .returning({ id: places.id, name: places.name })
-    .get();
+  return db.insert(places).values({ name: name.trim(), nameKey: key, createdBy: userId, createdAt: Date.now() }).returning({ id: places.id, name: places.name }).get();
 }
 
 export function getPlace(db: Db | Tx, id: number): { id: number; name: string } {
@@ -56,7 +52,11 @@ function refuseDuplicate(db: Db, name: string, exceptId: number | null): void {
 
 export function createPlace(db: Db, { name, mapsUrl }: PlaceValues, userId: number): Place {
   refuseDuplicate(db, name, null);
-  const row = db.insert(places).values({ name, nameKey: placeKey(name), mapsUrl, createdBy: userId, createdAt: Date.now() }).returning().get();
+  const row = db
+    .insert(places)
+    .values({ name, nameKey: placeKey(name), mapsUrl, createdBy: userId, createdAt: Date.now() })
+    .returning()
+    .get();
   return { id: row.id, name: row.name, mapsUrl: row.mapsUrl, timesEaten: 0, lastDate: null };
 }
 
@@ -64,7 +64,10 @@ export function createPlace(db: Db, { name, mapsUrl }: PlaceValues, userId: numb
 export function updatePlace(db: Db, id: number, { name, mapsUrl }: PlaceValues): void {
   getPlace(db, id);
   refuseDuplicate(db, name, id);
-  db.update(places).set({ name, nameKey: placeKey(name), mapsUrl }).where(eq(places.id, id)).run();
+  db.update(places)
+    .set({ name, nameKey: placeKey(name), mapsUrl })
+    .where(eq(places.id, id))
+    .run();
 }
 
 /** Moves every meal from this place to another, then drops this one. Returns how many meals moved. */
@@ -81,7 +84,11 @@ export function mergePlace(db: Db, id: number, into: number): number {
 
 /** Only a place no meal uses; one in use is merged instead. */
 export function deletePlace(db: Db, id: number): void {
-  const used = db.select({ n: sql<number>`count(*)` }).from(planEntries).where(eq(planEntries.placeId, id)).get()!.n;
+  const used = db
+    .select({ n: sql<number>`count(*)` })
+    .from(planEntries)
+    .where(eq(planEntries.placeId, id))
+    .get()!.n;
   if (used) throw new HttpError(409, `This place is on the meal plan ${used === 1 ? 'once' : `${used} times`}. Merge it into another place instead.`);
   if (!db.delete(places).where(eq(places.id, id)).run().changes) throw new HttpError(404, 'Place not found');
 }

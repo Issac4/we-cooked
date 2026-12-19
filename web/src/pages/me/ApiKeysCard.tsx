@@ -52,10 +52,7 @@ function Setup({ created }: { created: ApiKeyCreated }) {
         </>
       )}
       {tab === 'gemini' && (
-        <CopyBlock
-          label="Add to ~/.gemini/settings.json"
-          text={JSON.stringify({ mcpServers: { wecooked: { httpUrl: url, headers: { Authorization: `Bearer ${created.key}` } } } }, null, 2)}
-        />
+        <CopyBlock label="Add to ~/.gemini/settings.json" text={JSON.stringify({ mcpServers: { wecooked: { httpUrl: url, headers: { Authorization: `Bearer ${created.key}` } } } }, null, 2)} />
       )}
       {tab === 'antigravity' && (
         // Antigravity reads a different file than Gemini CLI, and wants "serverUrl" (not "httpUrl" or "url").
@@ -64,14 +61,16 @@ function Setup({ created }: { created: ApiKeyCreated }) {
           text={JSON.stringify({ mcpServers: { wecooked: { serverUrl: url, headers: { Authorization: `Bearer ${created.key}` } } } }, null, 2)}
         />
       )}
-      <p className="text-[13px] text-accent-ink">Then ask the agent something like “Add this recipe to We Cooked: &lt;link or text&gt;”. Its recipes show “Added by AI · needs review” until someone checks them.</p>
+      <p className="text-[13px] text-accent-ink">
+        Then ask the agent something like “Add this recipe to We Cooked: &lt;link or text&gt;”. Its recipes show “Added by AI · needs review” until someone checks them.
+      </p>
     </div>
   );
 }
 
 export function ApiKeysCard() {
   const qc = useQueryClient();
-  const keys = useQuery({ queryKey: queryKeys.apiKeys, queryFn: () => api.get('/me/keys', z.array(ApiKey)) });
+  const keys = useQuery({ queryKey: queryKeys.apiKeys, queryFn: ({ signal }) => api.get('/me/keys', z.array(ApiKey), { signal }) });
   const [name, setName] = useState('');
   const [scope, setScope] = useState<ApiKeyScope>('write');
   const [created, setCreated] = useState<ApiKeyCreated | null>(null);
@@ -103,8 +102,7 @@ export function ApiKeysCard() {
           <li key={k.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-line py-3 first:border-t-0">
             <span className="flex flex-col">
               <span className="font-semibold">
-                {k.name}{' '}
-                <span className="ml-1 rounded-full bg-sidebar px-2 py-0.5 text-xs font-semibold text-ink-2">{k.scope === 'write' ? 'Read and add' : 'Read only'}</span>
+                {k.name} <span className="ml-1 rounded-full bg-sidebar px-2 py-0.5 text-xs font-semibold text-ink-2">{k.scope === 'write' ? 'Read and add' : 'Read only'}</span>
               </span>
               <span className="text-[13px] text-muted">
                 <code>{k.prefix}…</code> · made {relativeDay(k.createdAt).toLowerCase()} · last used {k.lastUsedAt ? relativeDay(k.lastUsedAt).toLowerCase() : 'never'}

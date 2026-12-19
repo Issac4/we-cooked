@@ -28,9 +28,7 @@ export function StepsEditor({ steps, setForm, errors }: { steps: StepRow[]; setF
         return (
           <div key={section} className="flex flex-col gap-3">
             <h3 className="font-bold">{section === 'preparation' ? 'Preparation' : 'Cooking'}</h3>
-            <p className="-mt-2 text-[13px] text-muted">
-              {section === 'preparation' ? 'Before the heat: washing, cutting, marinating.' : 'On the heat, and serving.'}
-            </p>
+            <p className="-mt-2 text-[13px] text-muted">{section === 'preparation' ? 'Before the heat: washing, cutting, marinating.' : 'On the heat, and serving.'}</p>
             {rows.map((row, i) => {
               n += 1;
               return (
@@ -65,7 +63,11 @@ export function StepsEditor({ steps, setForm, errors }: { steps: StepRow[]; setF
                       {errors[`${row.key}.timerMins`] && <span className="w-full text-xs text-danger">{errors[`${row.key}.timerMins`]}</span>}
                       <label className="flex items-center gap-2 text-[13px] text-ink-2">
                         Part
-                        <select value={row.section} onChange={(e) => update(row.key, { section: e.target.value as StepSection })} className="h-9 rounded-[9px] border border-line-strong bg-surface px-2">
+                        <select
+                          value={row.section}
+                          onChange={(e) => update(row.key, { section: e.target.value as StepSection })}
+                          className="h-9 rounded-[9px] border border-line-strong bg-surface px-2"
+                        >
                           <option value="preparation">Preparation</option>
                           <option value="cooking">Cooking</option>
                         </select>

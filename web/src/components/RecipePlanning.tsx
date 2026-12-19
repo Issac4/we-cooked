@@ -47,16 +47,29 @@ export function AddToPlanButton({ recipeId, title }: { recipeId: number; title: 
       </Button>
       {done && (
         <p role="status" className="w-full rounded-xl bg-accent-soft px-3.5 py-2.5 font-medium text-accent-ink">
-          {done} <Link to="/plan" className="font-semibold">Open meal plan</Link>
+          {done}{' '}
+          <Link to="/plan" className="font-semibold">
+            Open meal plan
+          </Link>
         </p>
       )}
       <Dialog open={open} onClose={() => setOpen(false)} title={`Add “${title}” to the plan`} wide>
         <div className="flex items-center justify-between">
-          <button type="button" aria-label="Previous week" onClick={() => setStart(addDays(currentStart, -7))} className="flex size-9 cursor-pointer items-center justify-center rounded-lg hover:bg-sidebar">
+          <button
+            type="button"
+            aria-label="Previous week"
+            onClick={() => setStart(addDays(currentStart, -7))}
+            className="flex size-9 cursor-pointer items-center justify-center rounded-lg hover:bg-sidebar"
+          >
             <ChevronLeft size={16} />
           </button>
           <span className="font-semibold">{rangeLabel(currentStart)}</span>
-          <button type="button" aria-label="Next week" onClick={() => setStart(addDays(currentStart, 7))} className="flex size-9 cursor-pointer items-center justify-center rounded-lg hover:bg-sidebar">
+          <button
+            type="button"
+            aria-label="Next week"
+            onClick={() => setStart(addDays(currentStart, 7))}
+            className="flex size-9 cursor-pointer items-center justify-center rounded-lg hover:bg-sidebar"
+          >
             <ChevronRight size={16} />
           </button>
         </div>
@@ -134,7 +147,7 @@ export function CookingHistory({ recipeId }: { recipeId: number }) {
   const today = todayIso();
   const history = useQuery({
     queryKey: queryKeys.history.recipe(recipeId, today),
-    queryFn: () => api.get(`/plan/history/${recipeId}?today=${today}`, RecipeHistory),
+    queryFn: ({ signal }) => api.get(`/plan/history/${recipeId}?today=${today}`, RecipeHistory, { signal }),
   });
 
   const { weeks, cooked, last, next } = useMemo(() => {
@@ -211,9 +224,7 @@ export function CookingHistory({ recipeId }: { recipeId: number }) {
                   <span
                     key={d.iso}
                     title={d.tip}
-                    className={`size-[11px] rounded-[2px] ${
-                      d.rows ? (d.future ? 'border-[1.5px] border-accent bg-surface' : 'bg-accent') : d.future ? 'bg-transparent' : 'bg-line'
-                    }`}
+                    className={`size-[11px] rounded-[2px] ${d.rows ? (d.future ? 'border-[1.5px] border-accent bg-surface' : 'bg-accent') : d.future ? 'bg-transparent' : 'bg-line'}`}
                   />
                 ))}
               </div>

@@ -82,14 +82,12 @@ function SortMenu() {
 /** "3 recipes added by AI need a look" with a toggle to show only those. */
 function ReviewBanner() {
   const filters = useRecipeFilters();
-  const pending = useQuery({ queryKey: queryKeys.recipes.list({ review: '1', count: true }), queryFn: () => api.get('/recipes?review=1', RecipeList) });
+  const pending = useQuery({ queryKey: queryKeys.recipes.list({ review: '1', count: true }), queryFn: ({ signal }) => api.get('/recipes?review=1', RecipeList, { signal }) });
   const n = pending.data?.total ?? 0;
   if (!n && !filters.review) return null;
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-warn-soft px-4 py-3 text-warn-ink">
-      <span>
-        {n ? `${n} ${n === 1 ? 'recipe' : 'recipes'} added or changed by an AI agent ${n === 1 ? 'needs' : 'need'} a quick check.` : 'Nothing left to review.'}
-      </span>
+      <span>{n ? `${n} ${n === 1 ? 'recipe' : 'recipes'} added or changed by an AI agent ${n === 1 ? 'needs' : 'need'} a quick check.` : 'Nothing left to review.'}</span>
       <Button size="sm" variant="secondary" onClick={() => filters.setReview(!filters.review)}>
         {filters.review ? 'Show all recipes' : 'Show them'}
       </Button>
@@ -140,19 +138,29 @@ export function RecipesPage() {
 
   // A deleted or mistyped collection: say so and show everything instead.
   const missing = filters.collection !== null && collections.isSuccess && !collections.isFetching && !collection;
+  const { setCollection } = filters;
+  // Once per missing collection, even if the page draws again before the address changes.
+  const toldMissing = useRef<number | null>(null);
   useEffect(() => {
-    if (missing) {
-      toast('That collection no longer exists. Showing all recipes.');
-      filters.setCollection(null);
+    if (!missing) {
+      toldMissing.current = null;
+      return;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [missing]);
+    if (toldMissing.current === filters.collection) return;
+    toldMissing.current = filters.collection;
+    toast('That collection no longer exists. Showing all recipes.');
+    setCollection(null);
+  }, [missing, filters.collection, setCollection]);
 
   return (
     <div className="flex flex-col gap-5">
       {!me && (
         <p className="rounded-xl border border-line bg-surface px-4 py-3 text-ink-2">
-          You are viewing as a guest. Recipes and notes are read-only. <Link to="/login" className="font-semibold">Sign in</Link> to add recipes, comment and plan meals.
+          You are viewing as a guest. Recipes and notes are read-only.{' '}
+          <Link to="/login" className="font-semibold">
+            Sign in
+          </Link>{' '}
+          to add recipes, comment and plan meals.
         </p>
       )}
 
@@ -160,9 +168,7 @@ export function RecipesPage() {
         {collection ? (
           <div className="flex flex-col gap-1">
             <CollectionHeader collection={collection} onAdd={() => setAdding(true)} />
-            <p className="text-muted">
-              {list.isPending ? 'Loading…' : filters.hasFilters ? `${countLabel} of ${collection.recipeCount} match` : countLabel}
-            </p>
+            <p className="text-muted">{list.isPending ? 'Loading…' : filters.hasFilters ? `${countLabel} of ${collection.recipeCount} match` : countLabel}</p>
           </div>
         ) : (
           <div>
@@ -241,7 +247,9 @@ export function RecipesPage() {
       )}
 
       <div className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-5">
-        {list.data?.recipes.map((r) => <RecipeTile key={r.id} recipe={r} removeFrom={me ? collection : undefined} />)}
+        {list.data?.recipes.map((r) => (
+          <RecipeTile key={r.id} recipe={r} removeFrom={me ? collection : undefined} />
+        ))}
       </div>
 
       <FilterSheet open={sheet} onClose={() => setSheet(false)} resultLabel={countLabel} />

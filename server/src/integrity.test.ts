@@ -10,7 +10,10 @@ import { cleanOrphanUploads, saveImage } from './uploads/service.js';
 import { Client, createMember, makeTestApp, recipeBody } from './test/helpers.js';
 
 const WEEK = 'from=2026-11-16&to=2026-11-22';
-const photo = () => sharp({ create: { width: 3000, height: 2000, channels: 3, background: '#c86' } }).jpeg().toBuffer();
+const photo = () =>
+  sharp({ create: { width: 3000, height: 2000, channels: 3, background: '#c86' } })
+    .jpeg()
+    .toBuffer();
 const uploadCount = (db: ReturnType<typeof makeTestApp>['db']) => (db.$client.prepare('select count(*) n from uploads').get() as { n: number }).n;
 const filesIn = (dir: string) => (fs.existsSync(path.join(dir, 'uploads')) ? fs.readdirSync(path.join(dir, 'uploads')) : []);
 

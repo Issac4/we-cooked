@@ -83,7 +83,10 @@ test.describe.serial('collections', () => {
     await shot(page, 'recipe-collections');
 
     await page.goto('/');
-    await page.getByRole('complementary').getByRole('link', { name: /Kids’ favourites/ }).click();
+    await page
+      .getByRole('complementary')
+      .getByRole('link', { name: /Kids’ favourites/ })
+      .click();
     await page.getByRole('button', { name: 'Remove from Kids’ favourites' }).click();
     await expect(page.getByText('Nothing in Kids’ favourites yet')).toBeVisible();
   });
@@ -102,11 +105,25 @@ test.describe.serial('collections', () => {
   test('deleting a collection keeps its recipes', async () => {
     page.on('dialog', (d) => d.accept());
     await page.goto('/');
-    await page.getByRole('complementary').getByRole('link', { name: /Weeknight/ }).click();
+    await page
+      .getByRole('complementary')
+      .getByRole('link', { name: /Weeknight/ })
+      .click();
     await page.getByRole('button', { name: 'Delete collection' }).click();
     await expect(page.getByRole('heading', { name: 'All recipes' })).toBeVisible();
     await expect(page.getByRole('complementary').getByRole('link', { name: /Weeknight/ })).toHaveCount(0);
     await expect(page.getByRole('link', { name: /Tomato Beef Rice/ })).toBeVisible();
+  });
+
+  test('a link to a collection that is gone says so once and shows all recipes', async () => {
+    await page.goto('/?collection=999999');
+    await expect(page.getByText('That collection no longer exists. Showing all recipes.')).toHaveCount(1);
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole('link', { name: /Lemon Tart/ })).toBeVisible();
+    // Typing a search afterwards does not bring the notice back.
+    await page.getByRole('searchbox').first().fill('tart');
+    await expect(page.getByRole('link', { name: /Lemon Tart/ })).toBeVisible();
+    await expect(page.getByText('That collection no longer exists. Showing all recipes.')).toHaveCount(1);
   });
 
   test('phone: Collections tab lists them', async ({ browser }) => {

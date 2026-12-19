@@ -20,22 +20,33 @@ export function DayList({ view, days, actions, onEditEvent }: { view: PlanView; 
           const red = d.weekend || holidays.has(d.iso);
           const look = d.iso === today ? 'bg-accent text-on-accent' : awayEvent(d.iso) ? `${AWAY_BG} border border-dashed border-muted` : 'border border-line bg-surface';
           return (
-            <a key={d.iso} href={`#day-${d.iso}`} className={`flex flex-col items-center rounded-[10px] py-1.5 leading-4 no-underline ${look} ${red && d.iso !== today ? 'text-holiday' : d.iso === today ? '' : 'text-ink-2'}`}>
+            <a
+              key={d.iso}
+              href={`#day-${d.iso}`}
+              className={`flex flex-col items-center rounded-[10px] py-1.5 leading-4 no-underline ${look} ${red && d.iso !== today ? 'text-holiday' : d.iso === today ? '' : 'text-ink-2'}`}
+            >
               <span className="text-[11px]">{d.dow}</span>
               <span className="font-bold">{d.day}</span>
             </a>
           );
         })}
       </div>
-      {view.events.filter((e) => e.kind === 'days').map((e) => (
-        <button key={e.id} type="button" onClick={() => onEditEvent(e)} className={`flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2.5 text-left text-[13px] ${e.away ? `${AWAY_BG} border border-dashed border-muted text-ink-2` : EVENT_LOOK[e.color].chip}`}>
-          {e.away && <Plane size={15} aria-hidden="true" />}
-          <span>
-            <strong className="font-semibold">{e.name}</strong> · {eventDates(e)}
-            {e.away ? ' · away' : ''}
-          </span>
-        </button>
-      ))}
+      {view.events
+        .filter((e) => e.kind === 'days')
+        .map((e) => (
+          <button
+            key={e.id}
+            type="button"
+            onClick={() => onEditEvent(e)}
+            className={`flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2.5 text-left text-[13px] ${e.away ? `${AWAY_BG} border border-dashed border-muted text-ink-2` : EVENT_LOOK[e.color].chip}`}
+          >
+            {e.away && <Plane size={15} aria-hidden="true" />}
+            <span>
+              <strong className="font-semibold">{e.name}</strong> · {eventDates(e)}
+              {e.away ? ' · away' : ''}
+            </span>
+          </button>
+        ))}
       {days.map((d) => {
         const away = awayEvent(d.iso);
         const holiday = holidays.get(d.iso);
@@ -60,29 +71,29 @@ export function DayList({ view, days, actions, onEditEvent }: { view: PlanView; 
             {gap(null)}
             {view.rows.map((row) => (
               <Fragment key={row.id}>
-              <div className="flex items-start gap-2.5 border-t border-line pt-2">
-                <span className="w-[76px] shrink-0 pt-1.5 text-xs font-semibold text-muted">{row.name}</span>
-                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                  {view.entries
-                    .filter((e) => e.date === d.iso && e.rowId === row.id)
-                    .map((e) => (
-                      <EntryChip key={e.id} entry={e} actions={actions} />
-                    ))}
-                  {actions.editing ? (
-                    <button
-                      type="button"
-                      aria-label={`Add to ${row.name}, ${d.long} ${d.day} ${d.month}`}
-                      onClick={() => actions.add({ date: d.iso, row })}
-                      className="flex size-8 cursor-pointer items-center justify-center rounded-lg border border-dashed border-line-strong text-muted"
-                    >
-                      <Plus size={14} aria-hidden="true" />
-                    </button>
-                  ) : (
-                    !view.entries.some((e) => e.date === d.iso && e.rowId === row.id) && <span className="pt-1.5 text-[13px] text-muted">–</span>
-                  )}
+                <div className="flex items-start gap-2.5 border-t border-line pt-2">
+                  <span className="w-[76px] shrink-0 pt-1.5 text-xs font-semibold text-muted">{row.name}</span>
+                  <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                    {view.entries
+                      .filter((e) => e.date === d.iso && e.rowId === row.id)
+                      .map((e) => (
+                        <EntryChip key={e.id} entry={e} actions={actions} />
+                      ))}
+                    {actions.editing ? (
+                      <button
+                        type="button"
+                        aria-label={`Add to ${row.name}, ${d.long} ${d.day} ${d.month}`}
+                        onClick={() => actions.add({ date: d.iso, row })}
+                        className="flex size-8 cursor-pointer items-center justify-center rounded-lg border border-dashed border-line-strong text-muted"
+                      >
+                        <Plus size={14} aria-hidden="true" />
+                      </button>
+                    ) : (
+                      !view.entries.some((e) => e.date === d.iso && e.rowId === row.id) && <span className="pt-1.5 text-[13px] text-muted">–</span>
+                    )}
+                  </div>
                 </div>
-              </div>
-              {gap(row.id)}
+                {gap(row.id)}
               </Fragment>
             ))}
           </section>

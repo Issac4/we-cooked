@@ -42,7 +42,21 @@ function EventForm({ onClose, event, defaultFrom, rows, colorNames }: EventProps
         onSubmit={(e) => {
           e.preventDefault();
           remove.reset();
-          save.mutate({ id: event?.id, name, from, to: between ? from : to, away: between ? false : away, kind, afterRowId: between ? afterRowId : null, time: between ? time : '', durationMin: between ? durationMin : null, color }, { onSuccess: onClose });
+          save.mutate(
+            {
+              id: event?.id,
+              name,
+              from,
+              to: between ? from : to,
+              away: between ? false : away,
+              kind,
+              afterRowId: between ? afterRowId : null,
+              time: between ? time : '',
+              durationMin: between ? durationMin : null,
+              color,
+            },
+            { onSuccess: onClose },
+          );
         }}
         noValidate
       >
@@ -65,9 +79,18 @@ function EventForm({ onClose, event, defaultFrom, rows, colorNames }: EventProps
           ))}
         </div>
         <p className="-mt-1.5 text-[13px] text-muted">
-          {between ? 'One day, shown between two meal rows, e.g. an appointment that means an early lunch. Drag it on the week to move it.' : 'A banner above the week, e.g. a trip or someone visiting.'}
+          {between
+            ? 'One day, shown between two meal rows, e.g. an appointment that means an early lunch. Drag it on the week to move it.'
+            : 'A banner above the week, e.g. a trip or someone visiting.'}
         </p>
-        <TextField label="What is happening" autoFocus value={name} onChange={(e) => setName(e.target.value)} error={fieldError(save.error, 'name')} placeholder={between ? 'e.g. Massage - Beth, Swimming class' : 'e.g. Vacation, Grandma visiting'} />
+        <TextField
+          label="What is happening"
+          autoFocus
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          error={fieldError(save.error, 'name')}
+          placeholder={between ? 'e.g. Massage - Beth, Swimming class' : 'e.g. Vacation, Grandma visiting'}
+        />
         {between ? (
           <>
             <div className="flex flex-wrap gap-3">
@@ -177,10 +200,15 @@ function EventForm({ onClose, event, defaultFrom, rows, colorNames }: EventProps
         {formError(save.error ?? remove.error) && <Alert>{formError(save.error ?? remove.error)}</Alert>}
         <div className="flex flex-wrap justify-end gap-2">
           {event && (
-            <Button variant="danger" className="mr-auto" busy={remove.isPending} onClick={() => {
+            <Button
+              variant="danger"
+              className="mr-auto"
+              busy={remove.isPending}
+              onClick={() => {
                 save.reset();
                 remove.mutate(event.id, { onSuccess: onClose });
-              }}>
+              }}
+            >
               Delete event
             </Button>
           )}

@@ -37,16 +37,9 @@ export async function saveImage(db: Db, dataDir: string, input: Buffer, userId: 
   const id = randomToken(12);
   const dir = uploadsDir(dataDir);
   await fs.mkdir(dir, { recursive: true });
-  const full = await sharp(input)
-    .rotate()
-    .resize({ width: FULL_SIZE, height: FULL_SIZE, fit: 'inside', withoutEnlargement: true })
-    .webp({ quality: 80 })
-    .toBuffer({ resolveWithObject: true });
+  const full = await sharp(input).rotate().resize({ width: FULL_SIZE, height: FULL_SIZE, fit: 'inside', withoutEnlargement: true }).webp({ quality: 80 }).toBuffer({ resolveWithObject: true });
   // From the 1600px copy, so the (up to 15 MB) original is decoded only once.
-  const thumb = await sharp(full.data)
-    .resize({ width: THUMB_SIZE, height: THUMB_SIZE, fit: 'inside', withoutEnlargement: true })
-    .webp({ quality: 75 })
-    .toBuffer();
+  const thumb = await sharp(full.data).resize({ width: THUMB_SIZE, height: THUMB_SIZE, fit: 'inside', withoutEnlargement: true }).webp({ quality: 75 }).toBuffer();
   try {
     await fs.writeFile(path.join(dir, `${id}.webp`), full.data);
     await fs.writeFile(path.join(dir, `${id}-thumb.webp`), thumb);
@@ -74,7 +67,17 @@ async function removePhotoFiles(dataDir: string, id: string): Promise<void> {
 export async function discardUpload(db: Db, dataDir: string, id: string): Promise<boolean> {
   const removed = db
     .delete(uploads)
-    .where(and(eq(uploads.id, id), notExists(db.select({ n: sql`1` }).from(recipes).where(eq(recipes.coverPhoto, id)))))
+    .where(
+      and(
+        eq(uploads.id, id),
+        notExists(
+          db
+            .select({ n: sql`1` })
+            .from(recipes)
+            .where(eq(recipes.coverPhoto, id)),
+        ),
+      ),
+    )
     .run().changes;
   if (removed) await removePhotoFiles(dataDir, id);
   return removed > 0;

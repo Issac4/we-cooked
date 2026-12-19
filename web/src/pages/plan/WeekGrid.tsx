@@ -1,5 +1,17 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { DndContext, MeasuringStrategy, MouseSensor, pointerWithin, rectIntersection, type CollisionDetection, useDroppable, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core';
+import {
+  DndContext,
+  MeasuringStrategy,
+  MouseSensor,
+  pointerWithin,
+  rectIntersection,
+  type CollisionDetection,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type DragStartEvent,
+} from '@dnd-kit/core';
 import { Plus } from 'lucide-react';
 import type { PlanEntry, PlanEvent, PlanRow, PlanView } from '@wecooked/shared';
 import { formError } from '../../lib/api';
@@ -123,7 +135,14 @@ export function WeekGrid({ view, days, actions, onEditEvent, onAddEvent }: { vie
 
   return (
     // Drop lines for events appear only once a drag starts, so keep measuring while dragging.
-    <DndContext sensors={sensors} measuring={{ droppable: { strategy: MeasuringStrategy.Always } }} collisionDetection={collision} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => (setDraggingEvent(false), releaseClick())}>
+    <DndContext
+      sensors={sensors}
+      measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
+      collisionDetection={collision}
+      onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
+      onDragCancel={() => (setDraggingEvent(false), releaseClick())}
+    >
       <div className="overflow-x-auto rounded-2xl border border-line bg-surface">
         <div className="min-w-[1010px]">
           <div className="grid grid-cols-[116px_repeat(7,minmax(126px,1fr))] border-b border-line bg-page">
@@ -133,7 +152,10 @@ export function WeekGrid({ view, days, actions, onEditEvent, onAddEvent }: { vie
               const holiday = holidays.get(d.iso);
               const red = d.weekend || !!holiday;
               return (
-                <div key={d.iso} className={`flex flex-col items-center gap-px px-1.5 pt-2 pb-1.5 ${isToday ? 'bg-accent-soft' : ''} ${red ? 'text-holiday' : isToday ? 'text-accent-ink' : 'text-ink-2'}`}>
+                <div
+                  key={d.iso}
+                  className={`flex flex-col items-center gap-px px-1.5 pt-2 pb-1.5 ${isToday ? 'bg-accent-soft' : ''} ${red ? 'text-holiday' : isToday ? 'text-accent-ink' : 'text-ink-2'}`}
+                >
                   <span className="text-xs font-semibold tracking-[0.06em] uppercase">{isToday ? 'Today' : d.dow}</span>
                   <span className="text-lg font-bold">{d.day}</span>
                   <span className="min-h-[14px] text-center text-[11px] leading-[14px] font-semibold">{holiday ?? ''}</span>
@@ -145,22 +167,22 @@ export function WeekGrid({ view, days, actions, onEditEvent, onAddEvent }: { vie
           <GapBand days={days} afterRowId={null} events={inGap(null)} onEdit={onEditEvent} dragging={draggingEvent} />
           {view.rows.map((row, ri) => (
             <Fragment key={row.id}>
-            <div className="grid grid-cols-[116px_repeat(7,minmax(126px,1fr))] border-b border-line">
-              <RowLabel row={row} index={ri} rows={view.rows} editing={actions.editing} />
-              {days.map((d) => (
-                <Cell
-                  key={d.iso}
-                  day={d}
-                  row={row}
-                  entries={view.entries.filter((e) => e.date === d.iso && e.rowId === row.id)}
-                  away={away(d.iso)}
-                  today={d.iso === today}
-                  red={d.weekend || holidays.has(d.iso)}
-                  actions={actions}
-                />
-              ))}
-            </div>
-            <GapBand days={days} afterRowId={row.id} events={inGap(row.id)} onEdit={onEditEvent} dragging={draggingEvent} />
+              <div className="grid grid-cols-[116px_repeat(7,minmax(126px,1fr))] border-b border-line">
+                <RowLabel row={row} index={ri} rows={view.rows} editing={actions.editing} />
+                {days.map((d) => (
+                  <Cell
+                    key={d.iso}
+                    day={d}
+                    row={row}
+                    entries={view.entries.filter((e) => e.date === d.iso && e.rowId === row.id)}
+                    away={away(d.iso)}
+                    today={d.iso === today}
+                    red={d.weekend || holidays.has(d.iso)}
+                    actions={actions}
+                  />
+                ))}
+              </div>
+              <GapBand days={days} afterRowId={row.id} events={inGap(row.id)} onEdit={onEditEvent} dragging={draggingEvent} />
             </Fragment>
           ))}
           {actions.editing && (
