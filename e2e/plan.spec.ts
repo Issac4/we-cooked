@@ -370,6 +370,34 @@ test.describe.serial('meal plan', () => {
     await expect(key).toHaveText('Red: Important');
   });
 
+  test('a box opens fresh: a cancelled change is not shown next time', async () => {
+    await page.goto('/plan?week=2027-01-05');
+    const dialog = page.getByRole('dialog');
+    const massage = page.getByRole('button', { name: /^Massage - Beth$/ });
+    await massage.click();
+    await dialog.getByLabel('What is happening').fill('Changed my mind');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toHaveCount(0);
+    await massage.click();
+    await expect(dialog.getByLabel('What is happening')).toHaveValue('Massage - Beth');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    // A new event starts empty, not with the last one's details.
+    await page.getByRole('button', { name: 'Add event' }).click();
+    await expect(dialog.getByLabel('What is happening')).toHaveValue('');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+    // Same for a meal: text typed into one cell's box is gone when another cell's box opens.
+    const editWeek = page.getByRole('button', { name: 'Edit week' });
+    if (await editWeek.isVisible()) await editWeek.click();
+    await cellAdd(page, 'Lunch', 'Wednesday 6 Jan').click();
+    await dialog.getByLabel('Type a dish, or search your recipes').fill('Not this one');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await cellAdd(page, 'Dinner', 'Thursday 7 Jan').click();
+    await expect(dialog.getByLabel('Type a dish, or search your recipes')).toHaveValue('');
+    await page.keyboard.press('Escape');
+  });
+
   test('phone shows one card per day', async ({ browser }) => {
     const phone = (await newMember(browser, 'Phone cook', 'member-password-1', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).page;
     await phone.clock.setFixedTime(NOW);
