@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, sql, type SQL } fro
 import { alias } from 'drizzle-orm/sqlite-core';
 import {
   TRASH_DAYS,
+  type IngredientSection,
   type Recipe,
   type RecipeCard,
   type RecipeInput,
@@ -77,7 +78,7 @@ export function listRecipes(db: Db, opts: ListOptions = {}): RecipeList {
   if (q) {
     const p = likePattern(q);
     where.push(
-      sql`(${recipes.title} like ${p} escape '\\' or ${recipes.otherName} like ${p} escape '\\' or ${recipes.ingredients} like ${p} escape '\\')`,
+      sql`(${recipes.title} like ${p} escape '\\' or ${recipes.otherName} like ${p} escape '\\' or ${recipes.ingredientText} like ${p} escape '\\')`,
     );
   }
   const tagIds = [...new Set(opts.tagIds ?? [])];
@@ -179,7 +180,19 @@ export function recipeNames(db: Db): { id: number; title: string; otherName: str
   return db.select({ id: recipes.id, title: recipes.title, otherName: recipes.otherName, links: recipes.links }).from(recipes).where(isNull(recipes.deletedAt)).all();
 }
 
+/**
+ * The words of a recipe's ingredients, one line per section name or item ("光雞 約1.4公斤"), for search.
+ * Migration 0011 fills it in the same way for older recipes.
+ */
+export function ingredientText(sections: IngredientSection[]): string {
+  return sections
+    .flatMap((s) => [s.name.trim(), ...s.items.map((i) => `${i.name} ${i.note}`.trim())])
+    .filter((line) => line !== '')
+    .join('\n');
+}
+
 function values(input: RecipeInput) {
+  const ingredients = input.ingredients.filter((s) => s.items.length > 0);
   return {
     title: input.title,
     otherName: input.otherName,
@@ -189,7 +202,8 @@ function values(input: RecipeInput) {
     prepMins: input.prepMins,
     cookMins: input.cookMins,
     // Drop empty ingredient sections so the page never shows a lonely heading.
-    ingredients: input.ingredients.filter((s) => s.items.length > 0),
+    ingredients,
+    ingredientText: ingredientText(ingredients),
     steps: input.steps,
     links: input.links,
   };
