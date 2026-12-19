@@ -7,6 +7,7 @@ import { addComment, listComments } from '../comments/service.js';
 import type { Db } from '../db/index.js';
 import type { CurrentApiKey, CurrentUser } from '../env.js';
 import { CHECK_FIELDS, HttpError, validate } from '../errors.js';
+import { logError } from '../log.js';
 import { useAsCover } from '../photos/cover.js';
 import { fetchImage } from '../photos/fetch-image.js';
 import { createPhotoDrop } from '../photos/photo-drop.js';
@@ -37,7 +38,7 @@ async function run(fn: () => CallToolResult | Promise<CallToolResult>): Promise<
       const fields = err.fields ? ` Details: ${JSON.stringify(err.fields)}` : '';
       return fail(`${message}.${fields}`);
     }
-    console.error('MCP tool failed:', err);
+    logError('mcp_tool_failed', err);
     return fail('Something went wrong on the server.');
   }
 }
