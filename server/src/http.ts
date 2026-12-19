@@ -6,18 +6,11 @@ import { getConnInfo } from '@hono/node-server/conninfo';
 import type { z } from 'zod';
 import type { ApiError } from '@wecooked/shared';
 import type { AppEnv } from './env.js';
+import { HttpError, validate } from './errors.js';
 import { ADMIN_COOKIE, readSession, SESSION_COOKIE } from './auth/sessions.js';
 import { isApiKeyHeader, readApiKey } from './auth/api-keys.js';
 
-export class HttpError extends Error {
-  constructor(
-    readonly status: 400 | 401 | 403 | 404 | 409 | 410 | 413 | 429,
-    message: string,
-    readonly fields?: Record<string, string>,
-  ) {
-    super(message);
-  }
-}
+export { HttpError };
 
 /** Parses the JSON body with a shared zod schema; field messages go back to the form. */
 export async function parseBody<S extends z.ZodType>(c: Context<AppEnv>, schema: S): Promise<z.infer<S>> {
@@ -27,16 +20,7 @@ export async function parseBody<S extends z.ZodType>(c: Context<AppEnv>, schema:
   } catch {
     throw new HttpError(400, 'Expected a JSON body');
   }
-  const result = schema.safeParse(raw);
-  if (!result.success) {
-    const fields: Record<string, string> = {};
-    for (const issue of result.error.issues) {
-      const key = issue.path.join('.') || '_';
-      fields[key] ??= issue.message;
-    }
-    throw new HttpError(400, 'Please check the highlighted fields', fields);
-  }
-  return result.data;
+  return validate(schema, raw);
 }
 
 export function errorResponse(c: Context, err: HttpError) {
