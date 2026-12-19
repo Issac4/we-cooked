@@ -122,6 +122,8 @@ test.describe.serial('collections', () => {
     await expect(page.getByRole('link', { name: /Lemon Tart/ })).toBeVisible();
     // Typing a search afterwards does not bring the notice back.
     await page.getByRole('searchbox').first().fill('tart');
+    await expect(page).toHaveURL(/\?q=tart/); // the search has really run (it waits for typing to stop)
+    await expect(page.getByRole('link', { name: /Tomato Beef Rice/ })).toHaveCount(0);
     await expect(page.getByRole('link', { name: /Lemon Tart/ })).toBeVisible();
     await expect(page.getByText('That collection no longer exists. Showing all recipes.')).toHaveCount(1);
   });

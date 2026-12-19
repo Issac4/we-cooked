@@ -28,7 +28,7 @@ const ok = (data: unknown): CallToolResult => ({ content: [{ type: 'text', text:
 const fail = (message: string): CallToolResult => ({ isError: true, content: [{ type: 'text', text: message }] });
 
 /** Runs a tool body, turning our HTTP-style errors into tool errors the agent can read and act on. */
-async function run(fn: () => CallToolResult | Promise<CallToolResult>): Promise<CallToolResult> {
+async function run(tool: string, fn: () => CallToolResult | Promise<CallToolResult>): Promise<CallToolResult> {
   try {
     return await fn();
   } catch (err) {
@@ -38,7 +38,7 @@ async function run(fn: () => CallToolResult | Promise<CallToolResult>): Promise<
       const fields = err.fields ? ` Details: ${JSON.stringify(err.fields)}` : '';
       return fail(`${message}.${fields}`);
     }
-    logError('mcp_tool_failed', err);
+    logError('mcp_tool_failed', err, { tool });
     return fail('Something went wrong on the server.');
   }
 }
@@ -106,7 +106,7 @@ export function buildMcpServer({ db, user, apiKey, publicUrl, dataDir, version }
       annotations: { readOnlyHint: true },
     },
     async ({ query, tagIds, collectionId, sort }) =>
-      run(() => {
+      run('search_recipes', () => {
         let recipeIds: number[] | undefined;
         if (collectionId) {
           const ids = recipeIdsIn(db, collectionId);
@@ -146,7 +146,7 @@ export function buildMcpServer({ db, user, apiKey, publicUrl, dataDir, version }
       annotations: { readOnlyHint: true },
     },
     async ({ id }) =>
-      run(() => {
+      run('get_recipe', () => {
         const r = getRecipe(db, id);
         if (!r) return fail('Recipe not found.');
         const notes = listComments(db, r.id, user.id).map((c) => ({ author: c.author, date: new Date(c.createdAt).toISOString().slice(0, 10), rating: c.rating, note: c.body }));
@@ -168,7 +168,7 @@ export function buildMcpServer({ db, user, apiKey, publicUrl, dataDir, version }
       inputSchema: { groupId: z.number().int(), name: TagName, confirmNew: z.boolean().optional().describe('Set true only after checking the similar tags are really different') },
     },
     async ({ groupId, name, confirmNew }) =>
-      run(() => {
+      run('create_tag', () => {
         if (!canWrite) return readOnly();
         if (!groupExists(db, groupId)) return fail(`No group with id ${groupId}. Groups:\n${validTagsMessage(db)}`);
         const exact = findTag(db, groupId, name);
@@ -191,7 +191,7 @@ export function buildMcpServer({ db, user, apiKey, publicUrl, dataDir, version }
       inputSchema: { recipe: AgentRecipe, confirmNew: z.boolean().optional().describe('Set true only after checking the similar recipes are really different dishes') },
     },
     async ({ recipe, confirmNew }) =>
-      run(() => {
+      run('create_recipe', () => {
         if (!canWrite) return readOnly();
         const existing = recipeNames(db);
         const newUrls = new Set(recipe.links.map((l) => l.url));
@@ -223,7 +223,7 @@ export function buildMcpServer({ db, user, apiKey, publicUrl, dataDir, version }
       inputSchema: { id: z.number().int(), recipe: AgentRecipe },
     },
     async ({ id, recipe }) =>
-      run(() => {
+      run('update_recipe', () => {
         if (!canWrite) return readOnly();
         const current = getRecipe(db, id);
         if (!current) return fail('Recipe not found.');
@@ -249,7 +249,7 @@ export function buildMcpServer({ db, user, apiKey, publicUrl, dataDir, version }
       inputSchema: { recipeId: z.number().int(), url: z.string().url().max(2000) },
     },
     async ({ recipeId, url }) =>
-      run(async () => {
+      run('set_recipe_photo_from_url', async () => {
         if (!canWrite) return readOnly();
         if (!getRecipe(db, recipeId)) return fail('Recipe not found.');
         const upload = await saveImage(db, dataDir, await fetchImage(url), user.id);
@@ -267,7 +267,7 @@ export function buildMcpServer({ db, user, apiKey, publicUrl, dataDir, version }
       inputSchema: { recipeId: z.number().int() },
     },
     async ({ recipeId }) =>
-      run(() => {
+      run('get_photo_upload_link', () => {
         if (!canWrite) return readOnly();
         if (!getRecipe(db, recipeId)) return fail('Recipe not found.');
         const { token, expiresAt } = createPhotoDrop(recipeId, actor);
@@ -294,7 +294,7 @@ export function buildMcpServer({ db, user, apiKey, publicUrl, dataDir, version }
       inputSchema: { collectionId: z.number().int(), recipeIds: z.array(z.number().int()).min(1).max(100) },
     },
     async ({ collectionId, recipeIds }) =>
-      run(() => {
+      run('add_to_collection', () => {
         if (!canWrite) return readOnly();
         return ok({ added: addToCollection(db, collectionId, recipeIds) });
       }),
@@ -313,7 +313,7 @@ export function buildMcpServer({ db, user, apiKey, publicUrl, dataDir, version }
       },
     },
     async ({ recipeId, body, rating }) =>
-      run(() => {
+      run('add_comment', () => {
         if (!canWrite) return readOnly();
         return ok(addComment(db, recipeId, user.id, { body: body ?? '', rating: rating ?? null }));
       }),
@@ -329,7 +329,7 @@ export function buildMcpServer({ db, user, apiKey, publicUrl, dataDir, version }
       annotations: { readOnlyHint: true },
     },
     async ({ from, to }) =>
-      run(() => {
+      run('get_meal_plan', () => {
         return ok(planView(db, from, to));
       }),
   );
@@ -342,7 +342,7 @@ export function buildMcpServer({ db, user, apiKey, publicUrl, dataDir, version }
       inputSchema: {},
       annotations: { readOnlyHint: true },
     },
-    async () => run(() => ok(listPlaces(db))),
+    async () => run('list_places', () => ok(listPlaces(db))),
   );
 
   server.registerTool(
@@ -360,7 +360,7 @@ export function buildMcpServer({ db, user, apiKey, publicUrl, dataDir, version }
       },
     },
     async ({ dates, row, recipeId, text, eatingOut }) =>
-      run(() => {
+      run('add_plan_entry', () => {
         if (!canWrite) return readOnly();
         const match = findRowByName(db, row);
         if (!match)

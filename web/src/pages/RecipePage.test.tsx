@@ -37,7 +37,7 @@ let container: HTMLDivElement;
 
 beforeEach(() => {
   // Only the two recipes are known; anything else the page asks for is "not found".
-  vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ error: 'Not found' }), { status: 404 }));
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify({ error: 'Not found' }), { status: 404 }));
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);

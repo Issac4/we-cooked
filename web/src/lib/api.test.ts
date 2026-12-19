@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { api, ApiError, fieldError, formError, onSignedOut } from './api';
 
 function answer(status: number, body: string, contentType = 'application/json') {
-  return vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(body, { status, headers: { 'content-type': contentType } }));
+  // A new Response each call: a body can only be read once.
+  return vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(body, { status, headers: { 'content-type': contentType } }));
 }
 
 afterEach(() => onSignedOut(() => {}));
@@ -45,10 +46,17 @@ describe('api', () => {
     const signedOut = vi.fn();
     onSignedOut(signedOut);
     answer(401, JSON.stringify({ error: 'Sign in first' }));
-    await api.get('/plan').catch(() => {});
+    const failed = (p: Promise<unknown>) =>
+      p.then(
+        () => null,
+        (e: unknown) => e as ApiError,
+      );
+    expect(await failed(api.get('/plan'))).toMatchObject({ status: 401, message: 'Sign in first' });
     expect(signedOut).toHaveBeenCalledTimes(1);
-    await api.post('/auth/login', {}).catch(() => {});
-    await api.get('/admin/members').catch(() => {});
+    for (const err of [await failed(api.post('/auth/login', {})), await failed(api.get('/admin/members'))]) {
+      expect(err).toBeInstanceOf(ApiError);
+      expect(err).toMatchObject({ status: 401, message: 'Sign in first' });
+    }
     expect(signedOut).toHaveBeenCalledTimes(1);
   });
 

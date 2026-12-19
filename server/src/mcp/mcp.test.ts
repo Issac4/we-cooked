@@ -1,5 +1,5 @@
 import sharp from 'sharp';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Client as McpClient } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { Client as ApiClient, createMember, makeTestApp, recipeBody, type Client } from '../test/helpers.js';
@@ -379,5 +379,23 @@ describe('MCP', () => {
     const form = new FormData();
     form.set('file', new File([new Uint8Array([1, 2, 3])], 'x.jpg'));
     expect((await app.request('/api/photo-drop/not-a-real-token', { method: 'POST', body: form })).status).toBe(410);
+  });
+});
+
+describe('a tool that fails on the server', () => {
+  it('tells the agent briefly and logs which tool failed', async () => {
+    const { app, db } = makeTestApp();
+    const { member } = await createMember(app, 'Issac');
+    const { call } = await connect(app, await newKey(member));
+    db.$client.exec('drop table places'); // list_places now throws
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const res = await call('list_places');
+      expect(res).toMatchObject({ isError: true, text: 'Something went wrong on the server.' });
+      const lines = spy.mock.calls.map((args) => JSON.parse(String(args[0])));
+      expect(lines).toEqual([expect.objectContaining({ event: 'mcp_tool_failed', tool: 'list_places' })]);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

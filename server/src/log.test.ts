@@ -36,6 +36,16 @@ describe('error log', () => {
     expect(safePath('/api/plan/history/7')).toBe('/api/plan/history/7');
   });
 
+  it('keeps tokens out even when a pasted link brought extra characters', () => {
+    expect(safePath('/api/auth/join/Zx81_kq-3nRwYb7Lr2Pq0aTe.')).toBe('/api/auth/join/:token');
+    expect(safePath('/api/auth/reset/Zx81_kq-3nRwYb7Lr2Pq0aTe%20')).toBe('/api/auth/reset/:token');
+    expect(safePath('/api/photo-drop/abcdefghijklmnopqrstuv)')).toBe('/api/photo-drop/:token');
+    // Short or odd tokens after a secret route are hidden too; a long random part anywhere is hidden.
+    expect(safePath('/api/auth/join/abc')).toBe('/api/auth/join/:token');
+    expect(safePath('/api/me/sessions/"Zx81_kq-3nRwYb7Lr2"')).toBe('/api/me/sessions/:token');
+    expect(safePath('/api/auth/join')).toBe('/api/auth/join');
+  });
+
   it('records a request that failed on the server: method, path, status, error', async () => {
     const { app, db } = makeTestApp();
     db.$client.close(); // every database call now throws

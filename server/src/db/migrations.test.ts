@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { openDb, type Db } from './index.js';
+import { ingredientText } from '../recipes/service.js';
 
 const MIGRATIONS = 'drizzle';
 const dirs: string[] = [];
@@ -129,6 +130,8 @@ describe('ingredient search text', () => {
       { id: 1, ingredient_text: '光雞 約1.4公斤\n鹽\nSauce\nSoy sauce' },
       { id: 2, ingredient_text: '' },
     ]);
+    // The same text the app writes on save, so the two can't drift apart.
+    expect(all(db, 'select ingredient_text from recipes where id = 1')).toEqual([{ ingredient_text: ingredientText(JSON.parse(ingredients)) }]);
     db.$client.close();
   });
 });
