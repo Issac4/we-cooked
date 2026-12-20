@@ -19,11 +19,41 @@ test('the left column collapses to icons, is remembered, and expands again', asy
   expect(await grid.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await shot(page, 'sidebar-collapsed-plan');
 
+  // The logo is the expand button: no separate button, and the icons start right under it.
+  const logo = sidebar.getByRole('button', { name: 'Expand sidebar' });
+  await expect(logo).toHaveCount(1);
+  await expect(sidebar.getByRole('link', { name: 'We Cooked' })).toHaveCount(0);
+  const logoBox = (await logo.boundingBox())!;
+  const recipesBox = (await sidebar.getByRole('link', { name: 'Recipes' }).boundingBox())!;
+  expect(recipesBox.y - (logoBox.y + logoBox.height)).toBeLessThan(30);
+
+  // Hovering swaps the logo for the expand icon, in the same spot; moving away swaps it back.
+  const [pot, expandIcon] = [logo.locator(':scope > span').nth(0), logo.locator(':scope > span').nth(1)];
+  await expect(expandIcon).toHaveCSS('opacity', '0');
+  await logo.hover();
+  await expect(expandIcon).toHaveCSS('opacity', '1');
+  await expect(pot).toHaveCSS('opacity', '0');
+  expect(await logo.boundingBox()).toEqual(logoBox);
+  expect((await sidebar.getByRole('link', { name: 'Recipes' }).boundingBox())!.y).toBe(recipesBox.y);
+  await shot(page, 'sidebar-collapsed-logo-hover');
+  await page.mouse.move(600, 400);
+  await expect(expandIcon).toHaveCSS('opacity', '0');
+
   // Icons still go places; the choice survives a reload.
   await sidebar.getByRole('link', { name: 'Household settings' }).click();
   await expect(page).toHaveURL(/\/settings$/);
   await page.reload();
-  await expect(sidebar.getByRole('button', { name: 'Expand sidebar' })).toBeVisible();
+  await expect(logo).toBeVisible();
+
+  // Keyboard: Tab reaches the logo, which shows the expand icon; Enter expands.
+  await page.keyboard.press('Tab');
+  await expect(logo).toBeFocused();
+  await expect(expandIcon).toHaveCSS('opacity', '1');
+  await page.keyboard.press('Enter');
+  await expect(sidebar.getByRole('button', { name: 'Collapse sidebar' })).toBeVisible();
+  await expect(sidebar.getByRole('link', { name: 'We Cooked' })).toBeVisible();
+  await sidebar.getByRole('button', { name: 'Collapse sidebar' }).click();
+
   await sidebar.getByRole('link', { name: 'Collections' }).click();
   await expect(page.getByRole('heading', { name: 'Collections', level: 1 })).toBeVisible();
 
@@ -34,4 +64,11 @@ test('the left column collapses to icons, is remembered, and expands again', asy
   await expect(sidebar.getByRole('button', { name: 'Collapse sidebar' })).toBeVisible();
   await page.reload();
   await expect(sidebar.getByRole('heading', { name: 'Filters' })).toBeVisible();
+
+  // Clicking the logo expands the column; while collapsed it no longer goes to Recipes.
+  await sidebar.getByRole('button', { name: 'Collapse sidebar' }).click();
+  await page.goto('/collections');
+  await logo.click();
+  await expect(sidebar.getByRole('button', { name: 'Collapse sidebar' })).toBeVisible();
+  await expect(page).toHaveURL(/\/collections$/);
 });
