@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
-import { ChevronLeft, ChevronRight, Copy, Share2 } from 'lucide-react';
-import { addDays, shoppingKey, startOfWeek, type ShoppingItem, type ShoppingTyped } from '@wecooked/shared';
+import { ChevronLeft, ChevronRight, Copy, Send, Share2 } from 'lucide-react';
+import { addDays, shoppingKey, startOfWeek, type ShoppingItem, type ShoppingTyped, type SproutResult } from '@wecooked/shared';
 import { formError } from '../../lib/api';
-import { dayInfo, planApi, rangeLabel, usePlanMutation, useSettings, useShoppingList, weekFromUrl } from '../../lib/plan';
+import { dayInfo, planApi, rangeLabel, usePlanMutation, useSettings, useShoppingList, useSprout, weekFromUrl } from '../../lib/plan';
 import { RequireMember } from '../../components/RequireMember';
 import { Alert, Button } from '../../components/ui';
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../../lib/queryKeys';
 
 /** "Tue dinner" */
@@ -25,6 +25,13 @@ function slotsLabel(slots: ShoppingTyped['slots']): string {
 }
 
 const line = (name: string, n: number) => (n > 1 ? `${name} × ${n}` : name);
+
+/** "14 – 20 Dec sent to Home in Sprout: 4 new, 1 updated. Review them in its inbox." Names the week, as the page may show another by now. */
+function sentMessage(week: string, { list, added, updated, removed }: SproutResult): string {
+  const changes = [added && `${added} new`, updated && `${updated} updated`, removed && `${removed} removed`].filter(Boolean);
+  if (!changes.length) return `${list} in Sprout already has everything on the ${week} list.`;
+  return `${week} sent to ${list} in Sprout: ${changes.join(', ')}.${added || updated ? ' Review them in its inbox.' : ''}`;
+}
 
 /** Ticks are kept in this browser per week, so leaving and coming back keeps them. Old weeks are tidied away. */
 const TICKS = 'wc-shopping:';
@@ -104,22 +111,35 @@ function Shopping() {
   const list = useShoppingList(start);
   const qc = useQueryClient();
   const staple = usePlanMutation(planApi.setStaple);
+  const sproutUrl = useSprout().data?.url ?? null;
+  const send = useMutation({ mutationFn: planApi.sendToSprout });
   const [ticks, setTicks] = useState<{ week: string | null; map: Record<string, boolean> }>({ week: null, map: {} });
   if (start && ticks.week !== start) setTicks({ week: start, map: loadTicks(start) });
   useEffect(() => {
     if (ticks.week) saveTicks(ticks.week, ticks.map);
   }, [ticks]);
   const canShare = typeof navigator !== 'undefined' && 'share' in navigator;
-  // Notices appear above the sticky Copy bar instead of on top of it.
+  // Notices appear just above the sticky Copy bar, however many rows it wraps onto.
+  const [bar, setBar] = useState<HTMLDivElement | null>(null);
   useEffect(() => {
+    if (!bar) return;
     const root = document.documentElement.style;
-    root.setProperty('--wc-toast-bottom', '112px');
-    root.setProperty('--wc-toast-bottom-mobile', '160px');
+    const place = () => {
+      const offset = `${Math.ceil((parseFloat(getComputedStyle(bar).bottom) || 0) + bar.offsetHeight + 12)}px`;
+      root.setProperty('--wc-toast-bottom', offset);
+      root.setProperty('--wc-toast-bottom-mobile', offset);
+    };
+    place();
+    const watch = new ResizeObserver(place);
+    watch.observe(bar);
+    window.addEventListener('resize', place);
     return () => {
+      watch.disconnect();
+      window.removeEventListener('resize', place);
       root.removeProperty('--wc-toast-bottom');
       root.removeProperty('--wc-toast-bottom-mobile');
     };
-  }, []);
+  }, [bar]);
 
   if (!start || !list.data) {
     const error = settings.error ?? list.error;
@@ -138,6 +158,23 @@ function Shopping() {
   const staples = data.items.filter((i) => i.staple);
   const lines = [...data.items.filter(itemTicked).map((i) => line(i.name, i.uses.length)), ...data.typed.filter(typedTicked).map((t) => line(t.name, t.slots.length))];
   const text = lines.join('\n');
+
+  // The notice comes from the promise, not mutate's callbacks, so it still shows after leaving the page.
+  const sendList = () => {
+    const week = rangeLabel(start);
+    send
+      .mutateAsync({ from: start, items: data.items.filter(itemTicked).map((i) => i.name), typed: data.typed.filter(typedTicked).map((t) => t.name) })
+      .then(
+        (result) => toast.success(sentMessage(week, result), { duration: 8000, action: { label: 'Open Sprout', onClick: () => window.open(sproutUrl!, '_blank', 'noopener') } }),
+        (err) => toast.error(formError(err) ?? 'Could not send the list'),
+      )
+      .finally(() => {
+        // Someone else may have changed the plan or the week's first day: show what is there now.
+        qc.invalidateQueries({ queryKey: [...queryKeys.plan.all, 'shopping'] });
+        qc.invalidateQueries({ queryKey: queryKeys.settings });
+      });
+  };
+  const sendingThisWeek = send.isPending && send.variables?.from === start;
 
   /** Mark or unmark as usually at home; the notice offers Undo, which puts it back the way it was. */
   const setStaple = (i: ShoppingItem, to: boolean, undoable = true, origin = start) =>
@@ -224,7 +261,7 @@ function Shopping() {
       )}
 
       {toBuy.length > 0 && (
-        <Section title="To buy" hint="Untick anything you already have. Ticked items are copied." count={`${toBuy.filter(itemTicked).length} of ${toBuy.length}`}>
+        <Section title="To buy" hint={`Untick anything you already have. Ticked items are ${sproutUrl ? 'sent or copied' : 'copied'}.`} count={`${toBuy.filter(itemTicked).length} of ${toBuy.length}`}>
           {toBuy.map((i) => (
             <Row key={i.name} name={i.name} count={i.uses.length} ticked={itemTicked(i)} onTick={(v) => tick(itemKey(i), v)} action={stapleButton(i)}>
               {i.optional && <span className="ml-1.5 text-[13px] text-muted">optional</span>}
@@ -254,7 +291,7 @@ function Shopping() {
       )}
 
       {data.typed.length > 0 && (
-        <Section title="Meals without a recipe" hint="Typed meals, grouped when repeated. Tick any you need to buy for, like 菜 or Toast, and they are copied too.">
+        <Section title="Meals without a recipe" hint="Typed meals, grouped when repeated. Tick any you need to buy for, like 菜 or Toast, and they are included too.">
           {data.typed.map((t) => (
             <Row key={t.name} name={t.name} count={t.slots.length} ticked={typedTicked(t)} onTick={(v) => tick(typedKey(t), v)}>
               <div className="mt-0.5 text-[13px] text-muted">{slotsLabel(t.slots)}</div>
@@ -266,9 +303,10 @@ function Shopping() {
       {!empty && (
         // Stays at the bottom of the screen (above the phone's menu bar) while the list scrolls.
         <div
+          ref={setBar}
           role="group"
           aria-label="Copy or share the list"
-          className="sticky bottom-[84px] z-10 flex items-center gap-2 rounded-2xl border border-line bg-surface/95 p-2.5 shadow-lg backdrop-blur md:bottom-5"
+          className="sticky bottom-[84px] z-10 flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-surface/95 p-2.5 shadow-lg backdrop-blur md:bottom-5"
         >
           <span className="hidden flex-1 pl-1.5 text-[13px] text-muted sm:block">
             {lines.length ? `${lines.length} ticked ${lines.length === 1 ? 'item' : 'items'}, one per line` : 'Nothing ticked'}
@@ -284,6 +322,7 @@ function Shopping() {
             </Button>
           )}
           <Button
+            variant={sproutUrl ? 'secondary' : 'primary'}
             className="flex-1 sm:flex-none"
             disabled={!lines.length}
             onClick={async () => {
@@ -293,6 +332,12 @@ function Shopping() {
           >
             <Copy size={16} aria-hidden="true" /> Copy list ({lines.length})
           </Button>
+          {sproutUrl && (
+            // While the week is changing the old week is still shown: wait, so the right one is sent.
+            <Button className="w-full sm:w-auto" disabled={!lines.length || list.isPlaceholderData || send.isPending} busy={sendingThisWeek} onClick={sendList}>
+              <Send size={16} aria-hidden="true" /> {sendingThisWeek ? 'Sending…' : `Send to Sprout (${lines.length})`}
+            </Button>
+          )}
         </div>
       )}
     </div>

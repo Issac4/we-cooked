@@ -38,6 +38,8 @@ export const queryKeys = {
     recent: ['plan', 'recent'] as const,
   },
   settings: ['settings'] as const,
+  /** The connected Sprout site (set on the server). */
+  sprout: ['sprout'] as const,
   calendars: ['calendars'] as const,
   holidays: {
     all: ['holidays'] as const,

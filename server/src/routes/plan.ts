@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { AddEntries, CopyWeek, EditEntry, EventInput, MarkEatingOut, MoveEntry, MoveEvent, RestoreEntry, RowInput, RowOrder, StapleInput } from '@wecooked/shared';
+import { AddEntries, CopyWeek, EditEntry, EventInput, MarkEatingOut, MoveEntry, MoveEvent, RestoreEntry, RowInput, RowOrder, SendToSprout, StapleInput } from '@wecooked/shared';
 import type { AppEnv } from '../env.js';
 import { humanOnly, parseBody, requireMember } from '../http.js';
 import { addEntries, copyWeek, editEntry, markEatingOut, moveEntry, removeEntry, restoreEntry } from '../plan/entries.js';
@@ -8,6 +8,7 @@ import { recentItems, recipeHistory } from '../plan/history.js';
 import { addRow, deleteRow, renameRow, reorderRows } from '../plan/rows.js';
 import { setStaple, shoppingList } from '../plan/shopping.js';
 import { planView } from '../plan/view.js';
+import { sendToSprout } from '../sprout.js';
 
 export function planRoutes() {
   const app = new Hono<AppEnv>();
@@ -19,6 +20,14 @@ export function planRoutes() {
   // ---- Shopping list ----
 
   app.get('/shopping', (c) => c.json(shoppingList(c.var.db, c.req.query('from'), c.req.query('to'))));
+
+  app.get('/sprout', (c) => {
+    const { sprout } = c.var.config;
+    return c.json({ url: sprout && new URL(sprout.url).origin });
+  });
+
+  // A person sends it, never an agent: it leaves this site.
+  app.post('/sprout', humanOnly, async (c) => c.json(await sendToSprout(c.var.db, c.var.config.sprout, await parseBody(c, SendToSprout))));
 
   app.put('/staples', humanOnly, async (c) => {
     const { name, staple } = await parseBody(c, StapleInput);
