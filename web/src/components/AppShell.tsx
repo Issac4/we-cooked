@@ -41,8 +41,6 @@ function useCollapsed() {
   return [collapsed, set] as const;
 }
 
-const toggleButton = 'flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-[9px] text-muted hover:bg-line/60 hover:text-ink';
-
 /** Desktop: just the icons, so pages like the meal plan get the full width. */
 function SidebarRail({ onExpand }: { onExpand: () => void }) {
   const { me } = useMe();
@@ -50,11 +48,23 @@ function SidebarRail({ onExpand }: { onExpand: () => void }) {
   const { tags } = useRecipeFilters();
   return (
     <aside aria-label="Sidebar" className="hidden w-[68px] shrink-0 flex-col items-center gap-5 overflow-y-auto border-r border-line bg-sidebar py-6 md:sticky md:top-0 md:flex md:h-screen">
-      <Link to="/" aria-label="We Cooked" title="We Cooked" className="no-underline">
-        <Logo />
-      </Link>
-      <button type="button" onClick={onExpand} aria-label="Expand sidebar" title="Expand sidebar" className={toggleButton}>
-        <PanelLeftOpen size={18} aria-hidden="true" />
+      {/* The logo is the expand button: on hover or keyboard focus it fades into the expand icon, in the same spot so nothing below moves. */}
+      <button
+        type="button"
+        onClick={onExpand}
+        aria-label="Expand sidebar"
+        title="Expand sidebar"
+        className="group relative flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-[10px]"
+      >
+        <span aria-hidden="true" className="motion-safe:transition-opacity motion-safe:duration-150 group-hover:opacity-0 group-focus-visible:opacity-0">
+          <Logo />
+        </span>
+        <span
+          aria-hidden="true"
+          className="absolute inset-0 flex items-center justify-center rounded-[10px] bg-line/60 text-ink opacity-0 motion-safe:transition-opacity motion-safe:duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
+        >
+          <PanelLeftOpen size={18} />
+        </span>
       </button>
       <nav aria-label="Main" className="flex flex-col items-center gap-1">
         <NavLink to="/" end aria-label="Recipes" title="Recipes" className={iconItem}>
@@ -118,7 +128,13 @@ function Sidebar() {
           <Logo />
           <span className="text-lg font-bold tracking-tight">We Cooked</span>
         </Link>
-        <button type="button" onClick={() => setCollapsed(true)} aria-label="Collapse sidebar" title="Collapse sidebar" className={`${toggleButton} -mr-2`}>
+        <button
+          type="button"
+          onClick={() => setCollapsed(true)}
+          aria-label="Collapse sidebar"
+          title="Collapse sidebar"
+          className="-mr-2 flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-[9px] text-muted hover:bg-line/60 hover:text-ink"
+        >
           <PanelLeftClose size={18} aria-hidden="true" />
         </button>
       </div>
