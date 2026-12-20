@@ -2,12 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { Place, type PlaceInput } from '@wecooked/shared';
 import { api } from './api';
-import { planKey } from './plan';
-
-export const placesKey = ['places'] as const;
+import { queryKeys } from './queryKeys';
 
 export function usePlaces(enabled = true) {
-  return useQuery({ queryKey: placesKey, queryFn: () => api.get('/places', z.array(Place)), enabled });
+  return useQuery({ queryKey: queryKeys.places, queryFn: ({ signal }) => api.get('/places', z.array(Place), { signal }), enabled });
 }
 
 export const placesApi = {
@@ -23,8 +21,8 @@ export function usePlaceMutation<T>(fn: (vars: T) => Promise<unknown>) {
   return useMutation({
     mutationFn: fn,
     onSettled: () => {
-      qc.invalidateQueries({ queryKey: placesKey });
-      qc.invalidateQueries({ queryKey: planKey });
+      qc.invalidateQueries({ queryKey: queryKeys.places });
+      qc.invalidateQueries({ queryKey: queryKeys.plan.all });
     },
   });
 }

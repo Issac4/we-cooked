@@ -71,6 +71,20 @@
       "when": 1795940560001,
       "tag": "0009_event_duration",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1797547863236,
+      "tag": "0010_integrity",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1797671833679,
+      "tag": "0011_ingredient_text",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+export * from './text.js';
 export * from './auth.js';
 export * from './recipes.js';
 export * from './collections.js';

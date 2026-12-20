@@ -5,6 +5,7 @@ import { MeResponse, TokenStatus } from '@wecooked/shared';
 import { api, fieldError, formError } from '../lib/api';
 import { useSetMe } from '../lib/session';
 import { Alert, Button, Logo, TextField } from '../components/ui';
+import { queryKeys } from '../lib/queryKeys';
 
 function AuthLayout({ title, intro, children }: { title: string; intro?: ReactNode; children: ReactNode }) {
   return (
@@ -51,14 +52,29 @@ export function LoginPage() {
     <AuthLayout title="Sign in" intro="You only need to do this once on each device.">
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
         {formError(login.error) && <Alert>{formError(login.error)}</Alert>}
-        <TextField label="Username" autoComplete="username" autoCapitalize="none" autoCorrect="off" value={username} onChange={(e) => setUsername(e.target.value)} error={fieldError(login.error, 'username')} required />
-        <TextField label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} error={fieldError(login.error, 'password')} required />
+        <TextField
+          label="Username"
+          autoComplete="username"
+          autoCapitalize="none"
+          autoCorrect="off"
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          error={fieldError(login.error, 'username')}
+          required
+        />
+        <TextField
+          label="Password"
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          error={fieldError(login.error, 'password')}
+          required
+        />
         <Button type="submit" busy={login.isPending}>
           Sign in
         </Button>
-        <p className="text-[13px] text-muted">
-          Forgot your password? Ask someone in your household to make you a reset link on the admin page.
-        </p>
+        <p className="text-[13px] text-muted">Forgot your password? Ask someone in your household to make you a reset link on the admin page.</p>
       </form>
       <p className="mt-5 border-t border-line pt-4 text-center text-[13px]">
         <Link to="/">Browse recipes without signing in</Link>
@@ -86,7 +102,7 @@ export function JoinPage() {
   const setMe = useSetMe();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const check = useQuery({ queryKey: ['join', token], queryFn: () => api.get(`/auth/join/${token}`, TokenStatus), retry: false });
+  const check = useQuery({ queryKey: queryKeys.join(token), queryFn: ({ signal }) => api.get(`/auth/join/${token}`, TokenStatus, { signal }), retry: false });
   const join = useMutation({
     mutationFn: () => api.post('/auth/join', { token, username, password }, MeResponse),
     onSuccess: (data) => {
@@ -109,8 +125,25 @@ export function JoinPage() {
         noValidate
       >
         {formError(join.error) && <Alert>{formError(join.error)}</Alert>}
-        <TextField label="Username" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} error={fieldError(join.error, 'username')} hint="Any language. You can change it later." required />
-        <TextField label="Password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} error={fieldError(join.error, 'password')} hint="At least 8 characters." required />
+        <TextField
+          label="Username"
+          autoComplete="username"
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          error={fieldError(join.error, 'username')}
+          hint="Any language. You can change it later."
+          required
+        />
+        <TextField
+          label="Password"
+          type="password"
+          autoComplete="new-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          error={fieldError(join.error, 'password')}
+          hint="At least 8 characters."
+          required
+        />
         <Button type="submit" busy={join.isPending}>
           Join
         </Button>
@@ -125,7 +158,7 @@ export function ResetPage() {
   const navigate = useNavigate();
   const setMe = useSetMe();
   const [password, setPassword] = useState('');
-  const check = useQuery({ queryKey: ['reset', token], queryFn: () => api.get(`/auth/reset/${token}`, TokenStatus), retry: false });
+  const check = useQuery({ queryKey: queryKeys.reset(token), queryFn: ({ signal }) => api.get(`/auth/reset/${token}`, TokenStatus, { signal }), retry: false });
   const reset = useMutation({
     mutationFn: () => api.post('/auth/reset', { token, password }, MeResponse),
     onSuccess: (data) => {
@@ -138,7 +171,14 @@ export function ResetPage() {
   if (check.isError) return <BadLink what="reset" error={check.error} />;
 
   return (
-    <AuthLayout title="Choose a new password" intro={<>For <strong className="text-ink">{check.data.username}</strong>. Your other devices will be signed out.</>}>
+    <AuthLayout
+      title="Choose a new password"
+      intro={
+        <>
+          For <strong className="text-ink">{check.data.username}</strong>. Your other devices will be signed out.
+        </>
+      }
+    >
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -150,7 +190,16 @@ export function ResetPage() {
         {/* Lets password managers save the new password under the right username. */}
         <input type="text" name="username" autoComplete="username" value={check.data.username ?? ''} readOnly hidden />
         {formError(reset.error) && <Alert>{formError(reset.error)}</Alert>}
-        <TextField label="New password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} error={fieldError(reset.error, 'password')} hint="At least 8 characters." required />
+        <TextField
+          label="New password"
+          type="password"
+          autoComplete="new-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          error={fieldError(reset.error, 'password')}
+          hint="At least 8 characters."
+          required
+        />
         <Button type="submit" busy={reset.isPending}>
           Save and sign in
         </Button>

@@ -18,10 +18,19 @@ export function createApiKey(db: Db, userId: number, name: string, scope: ApiKey
   return { key, row };
 }
 
+/**
+ * True when an Authorization header carries one of our keys ("Bearer wc_…").
+ * The word Bearer may be in any case, as the HTTP standard allows; the wc_
+ * prefix is exact, so another service's token is never taken for ours.
+ */
+export function isApiKeyHeader(header: string | undefined): boolean {
+  return /^bearer\s+(.*)$/i.exec(header ?? '')?.[1]?.startsWith('wc_') ?? false;
+}
+
 /** Resolves "Authorization: Bearer wc_…" to the member it belongs to. */
 export function readApiKey(db: Db, header: string | undefined): { user: CurrentUser; apiKey: CurrentApiKey } | null {
-  const match = header?.match(/^Bearer\s+(wc_[A-Za-z0-9_-]+)$/);
-  if (!match) return null;
+  const match = header?.match(/^bearer\s+(\S+)$/i);
+  if (!match || !/^wc_[A-Za-z0-9_-]+$/.test(match[1]!)) return null;
   const row = db
     .select({
       keyId: apiKeys.id,

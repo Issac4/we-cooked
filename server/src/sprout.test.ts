@@ -13,10 +13,24 @@ async function setup(connected = true) {
   if (connected) t.config.sprout = { url: URL_, key: KEY };
   const { member } = await createMember(t.app, 'Issac');
   const dinner = (await member.get(`/api/plan?from=${FROM}&to=${FROM}`)).json.rows.find((r: any) => r.name === 'Dinner').id as number;
-  const id = (await member.post('/api/recipes', recipeBody({
-    title: '番茄炒蛋',
-    ingredients: [{ name: '', items: [{ quantity: 3, unit: '個', name: '雞蛋', note: 'large' }, { quantity: 1, unit: '個', name: '雞蛋', note: '' }, { quantity: 15, unit: 'ml', name: '生抽', note: '' }] }],
-  }))).json.id;
+  const id = (
+    await member.post(
+      '/api/recipes',
+      recipeBody({
+        title: '番茄炒蛋',
+        ingredients: [
+          {
+            name: '',
+            items: [
+              { quantity: 3, unit: '個', name: '雞蛋', note: 'large' },
+              { quantity: 1, unit: '個', name: '雞蛋', note: '' },
+              { quantity: 15, unit: 'ml', name: '生抽', note: '' },
+            ],
+          },
+        ],
+      }),
+    )
+  ).json.id;
   await member.post('/api/plan/entries', { dates: ['2026-11-17'], rowId: dinner, recipeId: id });
   await member.post('/api/plan/entries', { dates: ['2026-11-18'], rowId: dinner, text: '菜' });
   return { ...t, member };
@@ -80,7 +94,10 @@ describe('send to Sprout', () => {
       expect(res.json.error).toMatch(message);
       expect(res.json.error).not.toContain(KEY);
     }
-    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('fetch failed'))));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Promise.reject(new TypeError('fetch failed'))),
+    );
     expect((await send()).json.error).toMatch(/Could not reach Sprout/);
     const mock = answer(200, ANSWER);
     expect((await send(['gone'])).json.error).toMatch(/plan has changed/);
@@ -108,7 +125,10 @@ describe('send to Sprout', () => {
         c.error(new TypeError('terminated'));
       },
     });
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(broken, { status: 200 })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(broken, { status: 200 })),
+    );
     const res = await member.post('/api/plan/sprout', { from: FROM, items: ['雞蛋'], typed: [] });
     expect(res.json.error).toMatch(/Could not reach Sprout.*never adds items twice/);
     answer(500, { error: 'Database is down' });
@@ -140,7 +160,10 @@ describe('send to Sprout', () => {
     // Deleting a recipe keeps its title on the plan as text, and titles can be longer than Sprout takes.
     const a = 'Leftover ' + 'cake '.repeat(28) + 'one';
     const b = 'Leftover ' + 'cake '.repeat(28) + 'two';
-    for (const [title, date] of [[a, '2026-11-19'], [b, '2026-11-20']]) {
+    for (const [title, date] of [
+      [a, '2026-11-19'],
+      [b, '2026-11-20'],
+    ]) {
       const id = (await member.post('/api/recipes', recipeBody({ title }))).json.id;
       await member.post('/api/plan/entries', { dates: [date], rowId: dinner, recipeId: id });
       expect((await member.del(`/api/recipes/${id}`)).status).toBeLessThan(300);
@@ -164,7 +187,13 @@ describe('send to Sprout', () => {
     expect(read('', '')).toBeNull();
     expect(read(` ${URL_} `, KEY)).toEqual({ url: URL_, key: KEY });
     expect(read('http://localhost:3000/api/connect/items', KEY)).not.toBeNull();
-    for (const [url, key] of [[URL_, ''], ['', KEY], ['https://sprout.test', KEY], ['http://sprout.test/api/connect/items', KEY], [URL_, 'wc_secret']] as const) {
+    for (const [url, key] of [
+      [URL_, ''],
+      ['', KEY],
+      ['https://sprout.test', KEY],
+      ['http://sprout.test/api/connect/items', KEY],
+      [URL_, 'wc_secret'],
+    ] as const) {
       expect(() => read(url, key)).toThrow(/SPROUT_/);
     }
     expect(() => read(URL_, 'wc_secret')).not.toThrow(/wc_secret/);

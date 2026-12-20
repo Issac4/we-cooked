@@ -7,6 +7,7 @@ import type { HealthResponse } from '@wecooked/shared';
 import type { Config } from './config.js';
 import type { Db } from './db/index.js';
 import type { AppEnv } from './env.js';
+import { logError, safePath } from './log.js';
 import { errorResponse, HttpError, jsonBodyLimit, loadSession, sameOrigin } from './http.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { readApiKey } from './auth/api-keys.js';
@@ -25,7 +26,7 @@ import { settingsRoutes } from './routes/settings.js';
 import { linkPreviewRoutes, recipeRoutes, trashRoutes } from './routes/recipes.js';
 import { tagRoutes } from './routes/tags.js';
 import { servePhotos, uploadRoutes } from './routes/uploads.js';
-import { photoDropRoutes } from './photos/photo-drop.js';
+import { photoDropRoutes } from './routes/photo-drop.js';
 
 export interface AppDeps {
   config: Config;
@@ -44,7 +45,7 @@ export function createApp({ config, db }: AppDeps) {
 
   app.onError((err, c) => {
     if (err instanceof HttpError) return errorResponse(c, err);
-    console.error(err);
+    logError('request_failed', err, { method: c.req.method, path: safePath(c.req.path), status: 500 });
     return c.json({ error: 'Something went wrong on the server' }, 500);
   });
 

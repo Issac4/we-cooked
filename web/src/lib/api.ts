@@ -12,31 +12,54 @@ export class ApiError extends Error {
   }
 }
 
-async function call<T>(method: string, path: string, body?: unknown, schema?: z.ZodType<T>): Promise<T> {
+let signedOut: (() => void) | null = null;
+
+/** Called when a request is refused because this device is not signed in (401). */
+export function onSignedOut(handler: () => void) {
+  signedOut = handler;
+}
+
+/** JSON, or undefined when the body is empty or not JSON (a proxy's error page). */
+function parseJson(text: string): { ok: true; data: unknown } | { ok: false } {
+  if (!text) return { ok: true, data: undefined };
+  try {
+    return { ok: true, data: JSON.parse(text) };
+  } catch {
+    return { ok: false };
+  }
+}
+
+const badAnswer = (status: number) => new ApiError(status, `The server did not answer properly (${status}). Try again in a moment.`);
+
+async function call<T>(method: string, path: string, body?: unknown, schema?: z.ZodType<T>, signal?: AbortSignal): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
       method,
       headers: body === undefined ? undefined : { 'content-type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
     });
-  } catch {
+  } catch (err) {
+    // Cancelled on purpose (a newer search replaced it): pass that on, it is not a lost connection.
+    if (signal?.aborted) throw signal.reason ?? err;
     throw new ApiError(0, 'Cannot reach the server. Check your connection and try again.');
   }
 
-  const text = await res.text();
-  const data: unknown = text ? JSON.parse(text) : undefined;
+  // Sign-in requests answer 401 for a wrong password, and /admin has its own lock: not a lost sign-in.
+  if (res.status === 401 && !path.startsWith('/auth/') && !path.startsWith('/admin/')) signedOut?.();
+  const json = parseJson(await res.text());
+  if (!json.ok) throw badAnswer(res.status);
   if (!res.ok) {
-    const parsed = ApiErrorSchema.safeParse(data);
-    throw parsed.success
-      ? new ApiError(res.status, parsed.data.error, parsed.data.fields)
-      : new ApiError(res.status, `Request failed (${res.status})`);
+    const parsed = ApiErrorSchema.safeParse(json.data);
+    throw parsed.success ? new ApiError(res.status, parsed.data.error, parsed.data.fields) : new ApiError(res.status, `Request failed (${res.status})`);
   }
-  return schema ? schema.parse(data) : (data as T);
+  return schema ? schema.parse(json.data) : (json.data as T);
 }
 
 export const api = {
-  get: <T>(path: string, schema?: z.ZodType<T>) => call<T>('GET', path, undefined, schema),
+  /** `signal` lets TanStack Query cancel a request nobody waits for any more (pass the queryFn's `signal`). */
+  get: <T>(path: string, schema?: z.ZodType<T>, { signal }: { signal?: AbortSignal } = {}) => call<T>('GET', path, undefined, schema, signal),
   post: <T>(path: string, body: unknown = {}, schema?: z.ZodType<T>) => call<T>('POST', path, body, schema),
   put: <T>(path: string, body: unknown, schema?: z.ZodType<T>) => call<T>('PUT', path, body, schema),
   patch: <T>(path: string, body: unknown, schema?: z.ZodType<T>) => call<T>('PATCH', path, body, schema),
@@ -53,7 +76,10 @@ export async function uploadPhoto(file: File): Promise<{ id: string }> {
   } catch {
     throw new ApiError(0, 'Cannot reach the server. Check your connection and try again.');
   }
-  const data = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
+  if (res.status === 401) signedOut?.();
+  const json = parseJson(await res.text());
+  if (!json.ok) throw badAnswer(res.status);
+  const data = (json.data ?? {}) as { id?: string; error?: string };
   if (!res.ok || !data.id) throw new ApiError(res.status, data.error ?? `Upload failed (${res.status})`);
   return { id: data.id };
 }

@@ -5,9 +5,11 @@ import { openDb } from './db/index.js';
 import { createApp } from './app.js';
 import { purgeExpiredSessions } from './auth/sessions.js';
 import { purgeTrash } from './recipes/service.js';
-import { seedDefaultTags } from './routes/tags.js';
-import { seedDefaultRows } from './routes/plan.js';
-import { cleanOrphanUploads } from './routes/uploads.js';
+import { seedDefaultTags } from './tags/service.js';
+import { seedDefaultRows } from './plan/rows.js';
+import { cleanOrphanUploads } from './uploads/service.js';
+import { runChores } from './housekeeping.js';
+import { onceShutdown, singleFlight } from './lifecycle.js';
 
 let config: ReturnType<typeof loadConfig>;
 try {
@@ -24,30 +26,31 @@ seedDefaultTags(db);
 seedDefaultRows(db);
 const app = createApp({ config, db });
 
-/** Hourly housekeeping: old sessions, 30-day-old Trash, photos no recipe uses. */
-async function housekeeping() {
-  try {
-    purgeExpiredSessions(db);
-    purgeTrash(db);
-    await cleanOrphanUploads(db, config.dataDir);
-  } catch (err) {
-    console.error('Housekeeping failed:', err);
-  }
-}
-void housekeeping();
-setInterval(() => void housekeeping(), 60 * 60 * 1000).unref();
+/** Hourly housekeeping: old sessions, 30-day-old Trash, photos no recipe uses. One run at a time. */
+const housekeeping = singleFlight(() =>
+  runChores([
+    { name: 'sessions', run: () => purgeExpiredSessions(db) },
+    { name: 'trash', run: () => purgeTrash(db) },
+    { name: 'photos', run: () => cleanOrphanUploads(db, config.dataDir) },
+  ]),
+);
+void housekeeping.run();
+const timer = setInterval(() => void housekeeping.run(), 60 * 60 * 1000);
+timer.unref();
 
 const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
   console.log(`We Cooked ${config.version} listening on http://localhost:${info.port}`);
 });
 
-function shutdown(signal: string) {
-  console.log(`${signal} received, shutting down`);
-  server.close(() => {
-    db.$client.close();
-    process.exit(0);
-  });
-  setTimeout(() => process.exit(1), 10_000).unref();
-}
+const shutdown = onceShutdown({
+  closeServer: () =>
+    new Promise<void>((resolve, reject) => {
+      clearInterval(timer);
+      server.close((err) => (err ? reject(err) : resolve()));
+    }),
+  idle: housekeeping.idle,
+  closeDb: () => db.$client.close(),
+  exit: (code) => process.exit(code),
+});
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));

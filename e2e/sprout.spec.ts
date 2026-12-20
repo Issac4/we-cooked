@@ -54,7 +54,12 @@ test('shopping list: a slow send to Sprout, on a tablet', async ({ browser }) =>
     headers,
     data: {
       title: 'Slow soup (Sprout)',
-      ingredients: [{ name: '', items: ['Leek', 'Carrot', 'Celery', 'Potato', 'Onion', 'Garlic', 'Thyme', 'Bay leaf', 'Stock', 'Cream', 'Butter', 'Bread'].map((name) => ({ name, quantity: 1, unit: '', note: '' })) }],
+      ingredients: [
+        {
+          name: '',
+          items: ['Leek', 'Carrot', 'Celery', 'Potato', 'Onion', 'Garlic', 'Thyme', 'Bay leaf', 'Stock', 'Cream', 'Butter', 'Bread'].map((name) => ({ name, quantity: 1, unit: '', note: '' })),
+        },
+      ],
       steps: [{ section: 'cooking', text: 'Cook.' }],
     },
   });
@@ -84,7 +89,6 @@ test('shopping list: a slow send to Sprout, on a tablet', async ({ browser }) =>
 
   // Back on the list, notices sit above the bar, however it wraps.
   await page.goto(`/plan/shopping?week=${WEEK}`);
-  release = () => {};
   await page.unroute('**/api/plan/sprout');
   await page.route('**/api/plan/sprout', (route) =>
     route.request().method() === 'GET' ? route.fulfill({ json: { url: 'https://sprout.test' } }) : route.fulfill({ status: 409, json: { error: 'Could not reach Sprout.' } }),
@@ -97,6 +101,11 @@ test('shopping list: a slow send to Sprout, on a tablet', async ({ browser }) =>
   // The list is long, so the bar is stuck to the bottom of the screen.
   expect(bar.y + bar.height).toBeGreaterThan(1180 - 100);
   // Measured once the notice has finished sliding in.
-  await expect.poll(async () => { const b = (await toast.boundingBox())!; return b.y + b.height; }).toBeLessThanOrEqual(bar.y);
+  await expect
+    .poll(async () => {
+      const b = (await toast.boundingBox())!;
+      return b.y + b.height;
+    })
+    .toBeLessThanOrEqual(bar.y);
   await shot(page, 'shopping-list-sprout-tablet');
 });

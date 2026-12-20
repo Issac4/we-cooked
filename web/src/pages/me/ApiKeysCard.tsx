@@ -4,30 +4,15 @@ import { z } from 'zod';
 import { ApiKey, ApiKeyCreated, type ApiKeyScope } from '@wecooked/shared';
 import { api, fieldError, formError } from '../../lib/api';
 import { Alert, Button, Card, TextField, relativeDay } from '../../components/ui';
-
-const keysKey = ['api-keys'];
+import { queryKeys } from '../../lib/queryKeys';
+import { CopyButton } from '../../components/CopyButton';
 
 function CopyBlock({ text, label }: { text: string; label: string }) {
-  const [copied, setCopied] = useState(false);
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center justify-between gap-2">
         <span className="text-[13px] font-semibold text-ink-2">{label}</span>
-        <button
-          type="button"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(text);
-              setCopied(true);
-              setTimeout(() => setCopied(false), 2000);
-            } catch {
-              window.prompt('Copy this:', text);
-            }
-          }}
-          className="cursor-pointer text-[13px] font-semibold text-accent"
-        >
-          {copied ? 'Copied' : 'Copy'}
-        </button>
+        <CopyButton text={text} look="link" />
       </div>
       <pre className="overflow-x-auto rounded-[10px] border border-line bg-page px-3 py-2.5 text-[12px] leading-[18px] whitespace-pre">{text}</pre>
     </div>
@@ -67,10 +52,7 @@ function Setup({ created }: { created: ApiKeyCreated }) {
         </>
       )}
       {tab === 'gemini' && (
-        <CopyBlock
-          label="Add to ~/.gemini/settings.json"
-          text={JSON.stringify({ mcpServers: { wecooked: { httpUrl: url, headers: { Authorization: `Bearer ${created.key}` } } } }, null, 2)}
-        />
+        <CopyBlock label="Add to ~/.gemini/settings.json" text={JSON.stringify({ mcpServers: { wecooked: { httpUrl: url, headers: { Authorization: `Bearer ${created.key}` } } } }, null, 2)} />
       )}
       {tab === 'antigravity' && (
         // Antigravity reads a different file than Gemini CLI, and wants "serverUrl" (not "httpUrl" or "url").
@@ -79,14 +61,16 @@ function Setup({ created }: { created: ApiKeyCreated }) {
           text={JSON.stringify({ mcpServers: { wecooked: { serverUrl: url, headers: { Authorization: `Bearer ${created.key}` } } } }, null, 2)}
         />
       )}
-      <p className="text-[13px] text-accent-ink">Then ask the agent something like “Add this recipe to We Cooked: &lt;link or text&gt;”. Its recipes show “Added by AI · needs review” until someone checks them.</p>
+      <p className="text-[13px] text-accent-ink">
+        Then ask the agent something like “Add this recipe to We Cooked: &lt;link or text&gt;”. Its recipes show “Added by AI · needs review” until someone checks them.
+      </p>
     </div>
   );
 }
 
 export function ApiKeysCard() {
   const qc = useQueryClient();
-  const keys = useQuery({ queryKey: keysKey, queryFn: () => api.get('/me/keys', z.array(ApiKey)) });
+  const keys = useQuery({ queryKey: queryKeys.apiKeys, queryFn: ({ signal }) => api.get('/me/keys', z.array(ApiKey), { signal }) });
   const [name, setName] = useState('');
   const [scope, setScope] = useState<ApiKeyScope>('write');
   const [created, setCreated] = useState<ApiKeyCreated | null>(null);
@@ -95,14 +79,14 @@ export function ApiKeysCard() {
     onSuccess: (k) => {
       setCreated(k);
       setName('');
-      qc.invalidateQueries({ queryKey: keysKey });
+      qc.invalidateQueries({ queryKey: queryKeys.apiKeys });
     },
   });
   const revoke = useMutation({
     mutationFn: (id: number) => api.del(`/me/keys/${id}`),
     onSuccess: (_r, id) => {
       if (created?.id === id) setCreated(null);
-      qc.invalidateQueries({ queryKey: keysKey });
+      qc.invalidateQueries({ queryKey: queryKeys.apiKeys });
     },
   });
 
@@ -118,8 +102,7 @@ export function ApiKeysCard() {
           <li key={k.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-line py-3 first:border-t-0">
             <span className="flex flex-col">
               <span className="font-semibold">
-                {k.name}{' '}
-                <span className="ml-1 rounded-full bg-sidebar px-2 py-0.5 text-xs font-semibold text-ink-2">{k.scope === 'write' ? 'Read and add' : 'Read only'}</span>
+                {k.name} <span className="ml-1 rounded-full bg-sidebar px-2 py-0.5 text-xs font-semibold text-ink-2">{k.scope === 'write' ? 'Read and add' : 'Read only'}</span>
               </span>
               <span className="text-[13px] text-muted">
                 <code>{k.prefix}…</code> · made {relativeDay(k.createdAt).toLowerCase()} · last used {k.lastUsedAt ? relativeDay(k.lastUsedAt).toLowerCase() : 'never'}
@@ -158,6 +141,8 @@ export function ApiKeysCard() {
         </Button>
       </form>
       {formError(create.error) && <Alert>{formError(create.error)}</Alert>}
+      {formError(revoke.error) && <Alert>{formError(revoke.error)}</Alert>}
+      {keys.isError && <Alert>{formError(keys.error)}</Alert>}
     </Card>
   );
 }

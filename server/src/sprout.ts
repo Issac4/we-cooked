@@ -1,9 +1,9 @@
 import { addDays, shoppingKey, startOfWeek, type SendToSprout, type SproutResult, SproutResult as SproutResultSchema } from '@wecooked/shared';
 import type { Config } from './config.js';
 import type { Db } from './db/index.js';
-import { HttpError } from './http.js';
-import { getSettings } from './routes/settings.js';
-import { shoppingList } from './routes/shopping.js';
+import { HttpError } from './errors.js';
+import { shoppingList } from './plan/shopping.js';
+import { getSettings } from './settings/service.js';
 
 const TIMEOUT_MS = 15_000;
 /** Sprout takes names of up to 120 characters (counted as JavaScript does). */

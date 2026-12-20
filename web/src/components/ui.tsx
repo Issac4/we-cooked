@@ -32,14 +32,7 @@ export function Button({
   );
 }
 
-export function TextField({
-  label,
-  error,
-  hint,
-  type = 'text',
-  className = '',
-  ...props
-}: InputHTMLAttributes<HTMLInputElement> & { label: string; error?: string; hint?: ReactNode }) {
+export function TextField({ label, error, hint, type = 'text', className = '', ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string; error?: string; hint?: ReactNode }) {
   const id = useId();
   const [show, setShow] = useState(false);
   const isPassword = type === 'password';
@@ -55,9 +48,7 @@ export function TextField({
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-err` : hint ? `${id}-hint` : undefined}
           {...props}
-          className={`h-11 w-full rounded-[10px] border bg-surface px-3 text-ink placeholder:text-muted ${
-            error ? 'border-danger' : 'border-line-strong'
-          } ${isPassword ? 'pr-11' : ''}`}
+          className={`h-11 w-full rounded-[10px] border bg-surface px-3 text-ink placeholder:text-muted ${error ? 'border-danger' : 'border-line-strong'} ${isPassword ? 'pr-11' : ''}`}
         />
         {isPassword && (
           <button
@@ -102,17 +93,30 @@ export function Alert({ tone = 'error', children }: { tone?: 'error' | 'success'
 
 export function Logo({ size = 36 }: { size?: number }) {
   return (
-    <span
-      className="flex items-center justify-center rounded-[10px] bg-accent text-on-accent"
-      style={{ width: size, height: size }}
-    >
-      <svg width={size * 0.56} height={size * 0.56} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M3 11h18" />
-        <path d="M5 11v6a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3v-6" />
-        <path d="M9 7c0-1 .5-2 1-2.5" />
-        <path d="M14 7c0-1 .5-2 1-2.5" />
-      </svg>
+    <span className="flex items-center justify-center rounded-[10px] bg-accent text-on-accent" style={{ width: size, height: size }}>
+      <PotIcon size={size * 0.56} strokeWidth={1.8} />
     </span>
+  );
+}
+
+/** The We Cooked pot: in the logo, and on recipes that have no photo. */
+export function PotIcon({ size, strokeWidth = 1.4 }: { size: number; strokeWidth?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 11h18" />
+      <path d="M5 11v6a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3v-6" />
+      <path d="M9 7c0-1 .5-2 1-2.5" />
+      <path d="M14 7c0-1 .5-2 1-2.5" />
+    </svg>
+  );
+}
+
+export function NotFound() {
+  return (
+    <div className="flex flex-col gap-2">
+      <h1 className="text-[28px] leading-9 font-bold tracking-tight">Page not found</h1>
+      <p className="text-muted">That page does not exist.</p>
+    </div>
   );
 }
 

@@ -6,8 +6,8 @@ import { Lock } from 'lucide-react';
 import { AdminInvite, AdminLink, AdminLogEntry, AdminMember, AdminState } from '@wecooked/shared';
 import { api, ApiError, fieldError, formError } from '../lib/api';
 import { Alert, Button, Card, TextField, formatDate, relativeDay } from '../components/ui';
-
-const STATE_KEY = ['admin', 'state'];
+import { queryKeys } from '../lib/queryKeys';
+import { CopyButton } from '../components/CopyButton';
 
 function useNow(intervalMs: number) {
   const [now, setNow] = useState(Date.now());
@@ -18,35 +18,6 @@ function useNow(intervalMs: number) {
   return now;
 }
 
-async function copy(text: string) {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function CopyButton({ text, label = 'Copy' }: { text: string; label?: string }) {
-  const [done, setDone] = useState(false);
-  return (
-    <Button
-      variant="secondary"
-      size="sm"
-      onClick={async () => {
-        if (await copy(text)) {
-          setDone(true);
-          setTimeout(() => setDone(false), 2000);
-        } else {
-          window.prompt('Copy this link:', text);
-        }
-      }}
-    >
-      {done ? 'Copied' : label}
-    </Button>
-  );
-}
-
 function UnlockForm() {
   const qc = useQueryClient();
   const [password, setPassword] = useState('');
@@ -54,7 +25,7 @@ function UnlockForm() {
     mutationFn: () => api.post('/admin/unlock', { password }, AdminState),
     onSuccess: (state) => {
       setPassword('');
-      qc.setQueryData(STATE_KEY, state);
+      qc.setQueryData(queryKeys.admin.state, state);
     },
   });
   return (
@@ -91,12 +62,12 @@ function UnlockForm() {
 function useAdminQuery<T>(key: string, path: string, schema: z.ZodType<T>) {
   const qc = useQueryClient();
   return useQuery({
-    queryKey: ['admin', key],
-    queryFn: async () => {
+    queryKey: queryKeys.admin.list(key),
+    queryFn: async ({ signal }) => {
       try {
-        return await api.get(path, schema);
+        return await api.get(path, schema, { signal });
       } catch (err) {
-        if (err instanceof ApiError && err.status === 401) qc.invalidateQueries({ queryKey: STATE_KEY });
+        if (err instanceof ApiError && err.status === 401) qc.invalidateQueries({ queryKey: queryKeys.admin.state });
         throw err;
       }
     },
@@ -108,20 +79,20 @@ function Dashboard({ expiresAt }: { expiresAt: number }) {
   const now = useNow(15_000);
   const minutesLeft = Math.max(0, Math.ceil((expiresAt - now) / 60_000));
   useEffect(() => {
-    if (expiresAt <= now) qc.invalidateQueries({ queryKey: STATE_KEY });
+    if (expiresAt <= now) qc.invalidateQueries({ queryKey: queryKeys.admin.state });
   }, [expiresAt, now, qc]);
 
   const members = useAdminQuery('members', '/admin/members', z.array(AdminMember));
   const invites = useAdminQuery('invites', '/admin/invites', z.array(AdminInvite));
   const log = useAdminQuery('log', '/admin/log', z.array(AdminLogEntry));
   const [link, setLink] = useState<{ title: string; url: string; hint: string } | null>(null);
-  const refresh = () => qc.invalidateQueries({ queryKey: ['admin'] });
+  const refresh = () => qc.invalidateQueries({ queryKey: queryKeys.admin.all });
 
   const lock = useMutation({
     mutationFn: () => api.post('/admin/lock', {}, AdminState),
     onSuccess: (s) => {
-      qc.removeQueries({ queryKey: ['admin'] });
-      qc.setQueryData(STATE_KEY, s);
+      qc.removeQueries({ queryKey: queryKeys.admin.all });
+      qc.setQueryData(queryKeys.admin.state, s);
     },
   });
   const createInvite = useMutation({
@@ -146,7 +117,7 @@ function Dashboard({ expiresAt }: { expiresAt: number }) {
   const signOut = useMutation({ mutationFn: (m: AdminMember) => api.post(`/admin/members/${m.id}/sign-out`), onSettled: refresh });
   const remove = useMutation({ mutationFn: (m: AdminMember) => api.del(`/admin/members/${m.id}`), onSettled: refresh });
 
-  const actionError = [createInvite, cancelInvite, resetLink, signOut, remove].map((m) => formError(m.error)).find(Boolean);
+  const actionError = [lock, createInvite, cancelInvite, resetLink, signOut, remove, members, invites, log].map((m) => formError(m.error)).find(Boolean);
 
   return (
     <div className="min-h-screen">
@@ -265,9 +236,7 @@ function Dashboard({ expiresAt }: { expiresAt: number }) {
             {log.data?.length === 0 && <li className="p-4 text-muted">Nothing yet.</li>}
             {log.data?.map((e) => (
               <li key={e.id} className="flex gap-4 border-b border-line px-4 py-2.5 last:border-b-0">
-                <span className="w-[130px] shrink-0 text-[13px] text-muted">
-                  {formatDate(e.at, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
-                </span>
+                <span className="w-[130px] shrink-0 text-[13px] text-muted">{formatDate(e.at, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
                 <span>{e.message}</span>
               </li>
             ))}
@@ -280,8 +249,13 @@ function Dashboard({ expiresAt }: { expiresAt: number }) {
 }
 
 export function AdminPage() {
-  const state = useQuery({ queryKey: STATE_KEY, queryFn: () => api.get('/admin/state', AdminState), refetchInterval: 60_000 });
+  const state = useQuery({ queryKey: queryKeys.admin.state, queryFn: ({ signal }) => api.get('/admin/state', AdminState, { signal }), refetchInterval: 60_000 });
   if (state.isPending) return null;
-  if (state.isError) return <main className="p-8"><Alert>{formError(state.error)}</Alert></main>;
+  if (state.isError)
+    return (
+      <main className="p-8">
+        <Alert>{formError(state.error)}</Alert>
+      </main>
+    );
   return state.data.unlocked && state.data.expiresAt ? <Dashboard expiresAt={state.data.expiresAt} /> : <UnlockForm />;
 }

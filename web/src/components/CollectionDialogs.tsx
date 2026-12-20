@@ -1,45 +1,46 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { toast } from 'sonner';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Check, Search } from 'lucide-react';
 import { COLLECTION_COLORS, RecipeList, type Collection, type CollectionColor } from '@wecooked/shared';
 import { api, fieldError, formError } from '../lib/api';
 import { colorHex, useMembership, useRefreshCollections, useSaveCollection } from '../lib/collections';
-import { recipesKey, useAllRecipes } from '../lib/recipes';
+import { useAllRecipes } from '../lib/recipes';
+import { useMounted } from '../lib/useMounted';
 import { Dialog } from './Dialog';
 import { RecipePhoto } from './RecipePhoto';
 import { Alert, Button, TextField } from './ui';
+import { queryKeys } from '../lib/queryKeys';
 
 /** Create (no `collection`) or edit a collection. */
 export function CollectionFormDialog({ open, onClose, collection }: { open: boolean; onClose: () => void; collection?: Collection }) {
+  // A fresh form each time it opens, so a cancelled edit is not shown next time.
+  return open ? <CollectionForm key={collection?.id ?? 'new'} onClose={onClose} collection={collection} /> : null;
+}
+
+function CollectionForm({ onClose, collection }: { onClose: () => void; collection?: Collection }) {
+  const mounted = useMounted();
   const navigate = useNavigate();
   const save = useSaveCollection(collection?.id);
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [color, setColor] = useState<CollectionColor>('green');
-  useEffect(() => {
-    if (!open) return;
-    setName(collection?.name ?? '');
-    setDescription(collection?.description ?? '');
-    setColor(collection?.color ?? 'green');
-    save.reset();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, collection]);
+  const [name, setName] = useState(collection?.name ?? '');
+  const [description, setDescription] = useState(collection?.description ?? '');
+  const [color, setColor] = useState<CollectionColor>(collection?.color ?? 'green');
 
   return (
-    <Dialog open={open} onClose={onClose} title={collection ? 'Edit collection' : 'New collection'}>
+    <Dialog open onClose={onClose} title={collection ? 'Edit collection' : 'New collection'}>
       <form
         className="flex flex-col gap-4"
         onSubmit={(e) => {
           e.preventDefault();
-          save.mutate(
-            { name, description, color },
-            {
-              onSuccess: (c) => {
-                onClose();
-                if (!collection) navigate(`/?collection=${c.id}`);
-              },
+          // If the box was closed mid-save the user has moved on: don't close another box or change page.
+          save.mutateAsync({ name, description, color }).then(
+            (c) => {
+              if (!mounted.current) return;
+              onClose();
+              if (!collection) navigate(`/?collection=${c.id}`);
             },
+            () => {}, // shown in the box from the mutation's error
           );
         }}
         noValidate
@@ -88,6 +89,7 @@ export function DeleteCollectionButton({ collection }: { collection: Collection 
       refresh();
       navigate('/');
     },
+    onError: (err) => toast.error(formError(err) ?? 'Could not delete the collection'),
   });
   return (
     <Button
@@ -105,24 +107,19 @@ export function DeleteCollectionButton({ collection }: { collection: Collection 
 
 /** Searchable checklist for adding many recipes to a collection at once. */
 export function AddRecipesDialog({ open, onClose, collection }: { open: boolean; onClose: () => void; collection: Collection }) {
-  const all = useAllRecipes(open);
+  return open ? <AddRecipesForm key={collection.id} onClose={onClose} collection={collection} /> : null;
+}
+
+function AddRecipesForm({ onClose, collection }: { onClose: () => void; collection: Collection }) {
+  const all = useAllRecipes();
   const members = useQuery({
-    queryKey: recipesKey({ collection: collection.id, all: true }),
-    queryFn: () => api.get(`/recipes?collection=${collection.id}`, RecipeList),
-    enabled: open,
+    queryKey: queryKeys.recipes.list({ collection: collection.id, all: true }),
+    queryFn: ({ signal }) => api.get(`/recipes?collection=${collection.id}`, RecipeList, { signal }),
   });
   const inCollection = useMemo(() => new Set(members.data?.recipes.map((r) => r.id) ?? []), [members.data]);
   const membership = useMembership();
   const [query, setQuery] = useState('');
-  const [picked, setPicked] = useState<Set<number>>(new Set());
-  useEffect(() => {
-    if (open) {
-      setPicked(new Set());
-      setQuery('');
-      membership.reset();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  const [picked, setPicked] = useState<Set<number>>(() => new Set());
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -138,7 +135,7 @@ export function AddRecipesDialog({ open, onClose, collection }: { open: boolean;
     });
 
   return (
-    <Dialog open={open} onClose={onClose} title={`Add recipes to ${collection.name}`} wide>
+    <Dialog open onClose={onClose} title={`Add recipes to ${collection.name}`} wide>
       <div className="relative flex items-center">
         <Search size={16} className="pointer-events-none absolute left-3.5 text-muted" aria-hidden="true" />
         <input
@@ -173,11 +170,7 @@ export function AddRecipesDialog({ open, onClose, collection }: { open: boolean;
         <Button variant="ghost" onClick={onClose}>
           Cancel
         </Button>
-        <Button
-          disabled={picked.size === 0}
-          busy={membership.isPending}
-          onClick={() => membership.mutate({ collectionId: collection.id, recipeIds: [...picked], add: true }, { onSuccess: onClose })}
-        >
+        <Button disabled={picked.size === 0} busy={membership.isPending} onClick={() => membership.mutate({ collectionId: collection.id, recipeIds: [...picked], add: true }, { onSuccess: onClose })}>
           {picked.size ? `Add ${picked.size} ${picked.size === 1 ? 'recipe' : 'recipes'}` : 'Add recipes'}
         </Button>
       </div>

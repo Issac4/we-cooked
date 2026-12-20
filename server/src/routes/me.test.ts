@@ -46,9 +46,14 @@ describe('Me page', () => {
     const { app } = makeTestApp();
     const { member } = await createMember(app, 'Issac', 'pw-12345678');
     const laptop = new Client(app);
-    await laptop.request('POST', '/api/auth/login', { username: 'Issac', password: 'pw-12345678' }, {
-      'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) Chrome/130.0',
-    });
+    await laptop.request(
+      'POST',
+      '/api/auth/login',
+      { username: 'Issac', password: 'pw-12345678' },
+      {
+        'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) Chrome/130.0',
+      },
+    );
 
     const list = (await member.get('/api/me/sessions')).json;
     expect(list).toHaveLength(2);

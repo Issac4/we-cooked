@@ -2,17 +2,8 @@ import { Hono, type Context } from 'hono';
 import { RECIPE_SORTS, RecipeInput, RecipeUpdate, type LinkPreview, type RecipeSort } from '@wecooked/shared';
 import type { AppEnv } from '../env.js';
 import { HttpError, humanOnly, parseBody, requireMember } from '../http.js';
-import { recipeIdsIn } from './collections.js';
-import {
-  createRecipe,
-  getRecipe,
-  listRecipes,
-  listTrash,
-  markReviewed,
-  restoreRecipe,
-  trashRecipe,
-  updateRecipe,
-} from '../recipes/service.js';
+import { recipeIdsIn } from '../collections/service.js';
+import { createRecipe, getRecipe, listRecipes, listTrash, markReviewed, restoreRecipe, trashRecipe, updateRecipe } from '../recipes/service.js';
 
 /** Who is acting: the member, plus the API key name when an AI agent made the call. */
 function actorOf(c: Context<AppEnv>) {
@@ -36,7 +27,11 @@ export function recipeRoutes() {
       .split(',')
       .map(Number)
       .filter((n) => Number.isInteger(n) && n > 0);
-    const collection = Number(c.req.query('collection') ?? 0);
+    const collectionParam = c.req.query('collection') ?? '';
+    const collection = Number(collectionParam);
+    if (collectionParam && (!/^[1-9][0-9]*$/.test(collectionParam) || !Number.isSafeInteger(collection))) {
+      throw new HttpError(400, 'collection must be a collection id');
+    }
     let recipeIds: number[] | undefined;
     if (collection) {
       const ids = recipeIdsIn(c.var.db, collection);

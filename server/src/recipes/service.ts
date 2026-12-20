@@ -1,20 +1,11 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
-import {
-  TRASH_DAYS,
-  type Recipe,
-  type RecipeCard,
-  type RecipeInput,
-  type RecipeList,
-  type RecipeSort,
-  type Tag,
-  type TrashItem,
-} from '@wecooked/shared';
+import { TRASH_DAYS, type IngredientSection, type Recipe, type RecipeCard, type RecipeInput, type RecipeList, type RecipeSort, type Tag, type TrashItem } from '@wecooked/shared';
 import type { Db } from '../db/index.js';
 import { recipes, recipeTags, tagGroups, tags, uploads, users } from '../db/schema.js';
-import { HttpError } from '../http.js';
-import { collectionsOf } from '../routes/collections.js';
-import { ratingsFor } from '../routes/comments.js';
+import { HttpError } from '../errors.js';
+import { collectionsOf } from '../collections/service.js';
+import { ratingsFor } from '../comments/service.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -76,15 +67,20 @@ export function listRecipes(db: Db, opts: ListOptions = {}): RecipeList {
   const q = opts.q?.trim();
   if (q) {
     const p = likePattern(q);
-    where.push(
-      sql`(${recipes.title} like ${p} escape '\\' or ${recipes.otherName} like ${p} escape '\\' or ${recipes.ingredients} like ${p} escape '\\')`,
-    );
+    where.push(sql`(${recipes.title} like ${p} escape '\\' or ${recipes.otherName} like ${p} escape '\\' or ${recipes.ingredientText} like ${p} escape '\\')`);
   }
   const tagIds = [...new Set(opts.tagIds ?? [])];
   if (tagIds.length) {
     // Any selected tag within a group (Beef or Chicken), every group that has a selection
     // (… and Dinner). Unknown ids form their own group, so they match nothing.
-    const groupOf = new Map(db.select({ id: tags.id, groupId: tags.groupId }).from(tags).where(inArray(tags.id, tagIds)).all().map((t) => [t.id, t.groupId]));
+    const groupOf = new Map(
+      db
+        .select({ id: tags.id, groupId: tags.groupId })
+        .from(tags)
+        .where(inArray(tags.id, tagIds))
+        .all()
+        .map((t) => [t.id, t.groupId]),
+    );
     const byGroup = new Map<string, number[]>();
     for (const id of tagIds) {
       const key = groupOf.has(id) ? `g${groupOf.get(id)}` : `t${id}`;
@@ -106,7 +102,12 @@ export function listRecipes(db: Db, opts: ListOptions = {}): RecipeList {
           ? [desc(recipes.updatedAt)]
           : [desc(recipes.createdAt), desc(recipes.id)];
 
-  const rows = db.select(cardColumns).from(recipes).where(and(...where)).orderBy(...order).all();
+  const rows = db
+    .select(cardColumns)
+    .from(recipes)
+    .where(and(...where))
+    .orderBy(...order)
+    .all();
   const tagMap = tagsFor(
     db,
     rows.map((r) => r.id),
@@ -150,7 +151,14 @@ export function getRecipe(db: Db, id: number, { includeDeleted = false } = {}): 
   return { ...rest, tags: tagsFor(db, [id]).get(id) ?? [], rating: ratingsFor(db, [id]).get(id) ?? null, collections: collectionsOf(db, id) };
 }
 
-/** Rejects unknown tag ids with the list of valid ones, so a form or an AI agent can correct itself. */
+/** Tag ids that do not exist. Each caller says where to find the valid ones (the form, or list_tags for an agent). */
+export class UnknownTagsError extends HttpError {
+  constructor(readonly ids: number[]) {
+    super(400, `Unknown tag id(s): ${ids.join(', ')}. Use GET /api/tags for the valid ones.`, { tagIds: 'Some tags no longer exist' });
+  }
+}
+
+/** Rejects unknown tag ids and photos that were never uploaded. */
 function checkReferences(db: Db, input: RecipeInput) {
   const tagIds = [...new Set(input.tagIds)];
   if (tagIds.length) {
@@ -158,9 +166,7 @@ function checkReferences(db: Db, input: RecipeInput) {
     if (found.length !== tagIds.length) {
       const known = new Set(found.map((t) => t.id));
       const missing = tagIds.filter((id) => !known.has(id));
-      throw new HttpError(400, `Unknown tag id(s): ${missing.join(', ')}. Use GET /api/tags for the valid ones.`, {
-        tagIds: 'Some tags no longer exist',
-      });
+      throw new UnknownTagsError(missing);
     }
   }
   if (input.coverPhoto && !db.select({ id: uploads.id }).from(uploads).where(eq(uploads.id, input.coverPhoto)).get()) {
@@ -169,7 +175,24 @@ function checkReferences(db: Db, input: RecipeInput) {
   return tagIds;
 }
 
+/** Names and source links of every recipe not in the Trash, for spotting a duplicate before adding one. */
+export function recipeNames(db: Db): { id: number; title: string; otherName: string; links: { url: string }[] }[] {
+  return db.select({ id: recipes.id, title: recipes.title, otherName: recipes.otherName, links: recipes.links }).from(recipes).where(isNull(recipes.deletedAt)).all();
+}
+
+/**
+ * The words of a recipe's ingredients, one line per section name or item ("光雞 約1.4公斤"), for search.
+ * Migration 0011 fills it in the same way for older recipes.
+ */
+export function ingredientText(sections: IngredientSection[]): string {
+  return sections
+    .flatMap((s) => [s.name.trim(), ...s.items.map((i) => `${i.name} ${i.note}`.trim())])
+    .filter((line) => line !== '')
+    .join('\n');
+}
+
 function values(input: RecipeInput) {
+  const ingredients = input.ingredients.filter((s) => s.items.length > 0);
   return {
     title: input.title,
     otherName: input.otherName,
@@ -179,7 +202,8 @@ function values(input: RecipeInput) {
     prepMins: input.prepMins,
     cookMins: input.cookMins,
     // Drop empty ingredient sections so the page never shows a lonely heading.
-    ingredients: input.ingredients.filter((s) => s.items.length > 0),
+    ingredients,
+    ingredientText: ingredientText(ingredients),
     steps: input.steps,
     links: input.links,
   };
@@ -218,10 +242,7 @@ export function updateRecipe(db: Db, id: number, input: RecipeInput, actor: Acto
       .get();
     if (!current || current.deletedAt) throw new HttpError(404, 'Recipe not found');
     if (baseUpdatedAt !== undefined && current.updatedAt !== baseUpdatedAt) {
-      throw new HttpError(
-        409,
-        'Someone else saved this recipe while you were editing. Your changes are kept on this page; reload to see theirs.',
-      );
+      throw new HttpError(409, 'Someone else saved this recipe while you were editing. Your changes are kept on this page; reload to see theirs.');
     }
     tx.update(recipes)
       .set({

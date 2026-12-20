@@ -4,9 +4,11 @@ export const MAX_RATING = 5;
 export const Rating = z.number().int().min(1, 'Pick 1 to 5 hearts').max(MAX_RATING, 'Pick 1 to 5 hearts');
 
 /** A note is some text, a 1–5 rating (hearts), or both. */
+export const CommentBody = z.string().trim().max(2000, 'Keep it under 2000 characters');
+
 export const CommentInput = z
   .object({
-    body: z.string().trim().max(2000, 'Keep it under 2000 characters').default(''),
+    body: CommentBody.default(''),
     rating: Rating.nullable().default(null),
   })
   .refine((c) => c.body.length > 0 || c.rating !== null, { message: 'Write something or pick a rating first', path: ['body'] });

@@ -39,9 +39,7 @@ describe('server skeleton', () => {
   });
 
   it('creates the settings table through migrations', () => {
-    const row = db.$client
-      .prepare("select name from sqlite_master where type = 'table' and name = 'settings'")
-      .get();
+    const row = db.$client.prepare("select name from sqlite_master where type = 'table' and name = 'settings'").get();
     expect(row).toBeTruthy();
   });
 });
@@ -55,7 +53,7 @@ describe('share previews', () => {
     fs.writeFileSync(path.join(dir, 'index.html'), '<!doctype html><html><head><title>We Cooked</title></head><body></body></html>');
     const app2 = createApp({ config: { ...t.config, webDir: dir }, db: t.db });
     const { member } = await createMember(app2, 'Issac');
-    const { id } = (await member.post('/api/recipes', recipeBody({ title: 'Mum\'s <Best> Chicken', otherName: '豉油雞' }))).json;
+    const { id } = (await member.post('/api/recipes', recipeBody({ title: "Mum's <Best> Chicken", otherName: '豉油雞' }))).json;
     const html = await (await app2.request(`/recipes/${id}`)).text();
     expect(html).toContain('<meta property="og:title" content="Mum&#39;s &lt;Best&gt; Chicken · 豉油雞" />');
     expect(html).toContain('<title>Mum&#39;s &lt;Best&gt; Chicken · 豉油雞 · We Cooked</title>');

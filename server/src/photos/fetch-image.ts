@@ -2,8 +2,8 @@ import dns from 'node:dns';
 import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
-import { HttpError } from '../http.js';
-import { MAX_UPLOAD_BYTES } from '../routes/uploads.js';
+import { HttpError } from '../errors.js';
+import { MAX_UPLOAD_BYTES } from '../uploads/service.js';
 
 /** Longest silence while waiting for the site. */
 const IDLE_TIMEOUT_MS = 15_000;
@@ -96,38 +96,34 @@ function getOnce(url: URL, signal: AbortSignal): Promise<{ status: number; locat
       reject(new HttpError(400, `Could not download the photo (${err.code ?? err.message})`));
     };
     const client = url.protocol === 'https:' ? https : http;
-    const req = client.get(
-      url,
-      { lookup: safeLookup, signal, timeout: IDLE_TIMEOUT_MS, headers: { 'User-Agent': 'WeCooked/2 (recipe photo)', Accept: 'image/*' } },
-      (res) => {
-        const status = res.statusCode ?? 0;
-        // Nothing below needs the body of a redirect or an error, so stop receiving it.
-        if (status >= 300 && status < 400) {
+    const req = client.get(url, { lookup: safeLookup, signal, timeout: IDLE_TIMEOUT_MS, headers: { 'User-Agent': 'WeCooked/2 (recipe photo)', Accept: 'image/*' } }, (res) => {
+      const status = res.statusCode ?? 0;
+      // Nothing below needs the body of a redirect or an error, so stop receiving it.
+      if (status >= 300 && status < 400) {
+        res.destroy();
+        return resolve({ status, location: res.headers.location, type: '' });
+      }
+      if (status !== 200) {
+        res.destroy();
+        return resolve({ status, type: '' });
+      }
+      const declared = Number(res.headers['content-length'] ?? 0);
+      if (declared > MAX_UPLOAD_BYTES) {
+        res.destroy();
+        return reject(new HttpError(400, 'That photo is larger than 15 MB'));
+      }
+      const chunks: Buffer[] = [];
+      let size = 0;
+      res.on('data', (chunk: Buffer) => {
+        size += chunk.length;
+        if (size > MAX_UPLOAD_BYTES) {
           res.destroy();
-          return resolve({ status, location: res.headers.location, type: '' });
-        }
-        if (status !== 200) {
-          res.destroy();
-          return resolve({ status, type: '' });
-        }
-        const declared = Number(res.headers['content-length'] ?? 0);
-        if (declared > MAX_UPLOAD_BYTES) {
-          res.destroy();
-          return reject(new HttpError(400, 'That photo is larger than 15 MB'));
-        }
-        const chunks: Buffer[] = [];
-        let size = 0;
-        res.on('data', (chunk: Buffer) => {
-          size += chunk.length;
-          if (size > MAX_UPLOAD_BYTES) {
-            res.destroy();
-            reject(new HttpError(400, 'That photo is larger than 15 MB'));
-          } else chunks.push(chunk);
-        });
-        res.on('end', () => resolve({ status, type: String(res.headers['content-type'] ?? ''), body: Buffer.concat(chunks) }));
-        res.on('error', failed);
-      },
-    );
+          reject(new HttpError(400, 'That photo is larger than 15 MB'));
+        } else chunks.push(chunk);
+      });
+      res.on('end', () => resolve({ status, type: String(res.headers['content-type'] ?? ''), body: Buffer.concat(chunks) }));
+      res.on('error', failed);
+    });
     req.on('timeout', () => req.destroy(tooSlow()));
     req.on('error', failed);
   });

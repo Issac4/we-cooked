@@ -3,15 +3,10 @@ import { Link } from 'react-router';
 import { ChevronLeft, MapPin, Plus, Search, Store } from 'lucide-react';
 import { placeKey, type Place } from '@wecooked/shared';
 import { formError } from '../../lib/api';
-import { dayInfo } from '../../lib/plan';
+import { dateLabel } from '../../lib/plan';
 import { usePlaces } from '../../lib/places';
 import { PlaceDialog } from '../../components/PlaceDialog';
 import { Alert, Button, Card } from '../../components/ui';
-
-const when = (iso: string) => {
-  const d = dayInfo(iso);
-  return `${d.day} ${d.month} ${iso.slice(0, 4)}`;
-};
 
 const SORTS = {
   name: { label: 'A–Z', fn: (a: Place, b: Place) => a.name.localeCompare(b.name) },
@@ -85,11 +80,17 @@ export function PlacesPage() {
                 <div className="flex min-w-0 flex-1 flex-col">
                   <span className="font-semibold break-words">{p.name}</span>
                   <span className="text-[13px] text-muted">
-                    {p.timesEaten === 0 ? 'Not on the plan yet' : `${p.timesEaten === 1 ? 'Once' : `${p.timesEaten} times`} · last ${when(p.lastDate!)}`}
+                    {p.timesEaten === 0 ? 'Not on the plan yet' : `${p.timesEaten === 1 ? 'Once' : `${p.timesEaten} times`} · last ${dateLabel(p.lastDate!, { weekday: false, year: true })}`}
                   </span>
                 </div>
                 {p.mapsUrl && (
-                  <a href={p.mapsUrl} target="_blank" rel="noreferrer" aria-label={`${p.name} on Google Maps`} className="flex size-9 items-center justify-center rounded-[9px] text-muted hover:bg-sidebar hover:text-ink">
+                  <a
+                    href={p.mapsUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={`${p.name} on Google Maps`}
+                    className="flex size-9 items-center justify-center rounded-[9px] text-muted hover:bg-sidebar hover:text-ink"
+                  >
                     <MapPin size={16} />
                   </a>
                 )}

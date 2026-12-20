@@ -3,16 +3,26 @@ import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from 'react-router/dom';
 import { Toaster } from 'sonner';
-import { ApiError } from './lib/api';
+import { ApiError, onSignedOut } from './lib/api';
+import { AppErrorBoundary } from './components/ErrorScreen';
 import { initTheme, useTheme } from './lib/theme';
 import { router } from './App';
+import { queryKeys } from './lib/queryKeys';
 import './index.css';
 
 initTheme();
 
 function Toasts() {
   const choice = useTheme();
-  return <Toaster position="bottom-center" offset={{ bottom: 'var(--wc-toast-bottom, 88px)' }} mobileOffset={{ bottom: 'var(--wc-toast-bottom-mobile, 16px)' }} closeButton theme={choice === 'auto' ? 'system' : choice} />;
+  return (
+    <Toaster
+      position="bottom-center"
+      offset={{ bottom: 'var(--wc-toast-bottom, 88px)' }}
+      mobileOffset={{ bottom: 'var(--wc-toast-bottom-mobile, 16px)' }}
+      closeButton
+      theme={choice === 'auto' ? 'system' : choice}
+    />
+  );
 }
 
 const queryClient = new QueryClient({
@@ -26,11 +36,17 @@ const queryClient = new QueryClient({
   },
 });
 
+// A request refused because this device is no longer signed in (expired, signed out elsewhere):
+// ask who is signed in again, so every page switches to the signed-out view.
+onSignedOut(() => queryClient.invalidateQueries({ queryKey: queryKeys.me }));
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-      <Toasts />
-    </QueryClientProvider>
+    <AppErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+        <Toasts />
+      </QueryClientProvider>
+    </AppErrorBoundary>
   </StrictMode>,
 );

@@ -18,9 +18,7 @@ import {
   type SendToSprout,
 } from '@wecooked/shared';
 import { api } from './api';
-
-export const planKey = ['plan'] as const;
-export const settingsKey = ['settings'] as const;
+import { queryKeys } from './queryKeys';
 
 /** Today in the browser's own time zone, as YYYY-MM-DD. */
 export function todayIso(): string {
@@ -58,6 +56,12 @@ export function dayInfo(iso: string): DayInfo {
   };
 }
 
+/** "Thu 19 Nov"; leave out the weekday or add the year as needed: "19 Nov 2026". */
+export function dateLabel(iso: string, { weekday = true, year = false }: { weekday?: boolean; year?: boolean } = {}): string {
+  const d = dayInfo(iso);
+  return [weekday ? d.dow : '', d.day, d.month, year ? iso.slice(0, 4) : ''].filter((p) => p !== '').join(' ');
+}
+
 export function weekDays(start: string): DayInfo[] {
   return Array.from({ length: 7 }, (_, i) => dayInfo(addDays(start, i)));
 }
@@ -72,14 +76,14 @@ export function rangeLabel(start: string): string {
 }
 
 export function useSettings(enabled = true) {
-  return useQuery({ queryKey: settingsKey, queryFn: () => api.get('/settings', HouseholdSettings), enabled, staleTime: 5 * 60_000 });
+  return useQuery({ queryKey: queryKeys.settings, queryFn: ({ signal }) => api.get('/settings', HouseholdSettings, { signal }), enabled, staleTime: 5 * 60_000 });
 }
 
 /** One week of the plan. Refreshes every 15 s and on focus so two people see each other's changes. */
 export function usePlan(start: string | null) {
   return useQuery({
-    queryKey: [...planKey, start],
-    queryFn: () => api.get(`/plan?from=${start}&to=${addDays(start!, 6)}`, PlanView),
+    queryKey: queryKeys.plan.week(start),
+    queryFn: ({ signal }) => api.get(`/plan?from=${start}&to=${addDays(start!, 6)}`, PlanView, { signal }),
     enabled: !!start,
     refetchInterval: 15_000,
     placeholderData: (prev) => prev,
@@ -89,8 +93,8 @@ export function usePlan(start: string | null) {
 /** What to buy for one week's meals. Under the plan key so any plan change refreshes it. */
 export function useShoppingList(start: string | null) {
   return useQuery({
-    queryKey: [...planKey, 'shopping', start],
-    queryFn: () => api.get(`/plan/shopping?from=${start}&to=${addDays(start!, 6)}`, ShoppingList),
+    queryKey: queryKeys.plan.shopping(start),
+    queryFn: ({ signal }) => api.get(`/plan/shopping?from=${start}&to=${addDays(start!, 6)}`, ShoppingList, { signal }),
     enabled: !!start,
     placeholderData: (prev) => prev,
   });
@@ -98,11 +102,11 @@ export function useShoppingList(start: string | null) {
 
 /** The connected Sprout site, or null. Set on the server, so it hardly ever changes. */
 export function useSprout() {
-  return useQuery({ queryKey: ['sprout'], queryFn: () => api.get('/plan/sprout', SproutStatus), staleTime: Infinity });
+  return useQuery({ queryKey: queryKeys.sprout, queryFn: ({ signal }) => api.get('/plan/sprout', SproutStatus, { signal }), staleTime: Infinity });
 }
 
 export function useRecent(enabled: boolean) {
-  return useQuery({ queryKey: [...planKey, 'recent'], queryFn: () => api.get('/plan/recent', z.array(RecentItem)), enabled });
+  return useQuery({ queryKey: queryKeys.plan.recent, queryFn: ({ signal }) => api.get('/plan/recent', z.array(RecentItem), { signal }), enabled });
 }
 
 /** Every plan mutation refreshes the plan (and the recipe history it feeds). */
@@ -111,9 +115,9 @@ export function usePlanMutation<T, R = unknown>(fn: (vars: T) => Promise<R>) {
   return useMutation({
     mutationFn: fn,
     onSettled: () => {
-      qc.invalidateQueries({ queryKey: planKey });
-      qc.invalidateQueries({ queryKey: ['history'] });
-      qc.invalidateQueries({ queryKey: ['places'] });
+      qc.invalidateQueries({ queryKey: queryKeys.plan.all });
+      qc.invalidateQueries({ queryKey: queryKeys.history.all });
+      qc.invalidateQueries({ queryKey: queryKeys.places });
     },
   });
 }

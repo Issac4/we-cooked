@@ -1,10 +1,11 @@
 import { createBrowserRouter } from 'react-router';
 import { AppShell } from './components/AppShell';
 import { RequireMember } from './components/RequireMember';
+import { RouteError } from './components/ErrorScreen';
 import { AdminPage } from './pages/AdminPage';
 import { JoinPage, LoginPage, ResetPage } from './pages/AuthPages';
 import { MePage } from './pages/MePage';
-import { NotFound } from './pages/Placeholders';
+import { NotFound } from './components/ui';
 import { PlanPage } from './pages/plan/PlanPage';
 import { ShoppingPage } from './pages/plan/ShoppingPage';
 import { CollectionsPage } from './pages/CollectionsPage';
@@ -21,6 +22,7 @@ export const router = createBrowserRouter([
   {
     path: '/',
     element: <AppShell />,
+    errorElement: <RouteError />,
     children: [
       { index: true, element: <RecipesPage /> },
       { path: 'recipes/new', element: members('Adding recipes', <NewRecipePage />) },
@@ -36,8 +38,8 @@ export const router = createBrowserRouter([
       { path: '*', element: <NotFound /> },
     ],
   },
-  { path: '/login', element: <LoginPage /> },
-  { path: '/join/:token', element: <JoinPage /> },
-  { path: '/reset/:token', element: <ResetPage /> },
-  { path: '/admin', element: <AdminPage /> },
+  { path: '/login', element: <LoginPage />, errorElement: <RouteError /> },
+  { path: '/join/:token', element: <JoinPage />, errorElement: <RouteError /> },
+  { path: '/reset/:token', element: <ResetPage />, errorElement: <RouteError /> },
+  { path: '/admin', element: <AdminPage />, errorElement: <RouteError /> },
 ]);

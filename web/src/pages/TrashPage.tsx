@@ -5,15 +5,17 @@ import { TrashItem } from '@wecooked/shared';
 import { api, formError } from '../lib/api';
 import { RecipePhoto } from '../components/RecipePhoto';
 import { Alert, Button, formatDate } from '../components/ui';
+import { queryKeys } from '../lib/queryKeys';
 
 export function TrashPage() {
   const qc = useQueryClient();
-  const trash = useQuery({ queryKey: ['trash'], queryFn: () => api.get('/trash', z.array(TrashItem)) });
+  const trash = useQuery({ queryKey: queryKeys.trash, queryFn: ({ signal }) => api.get('/trash', z.array(TrashItem), { signal }) });
   const restore = useMutation({
     mutationFn: (id: number) => api.post(`/trash/${id}/restore`),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['trash'] });
-      qc.invalidateQueries({ queryKey: ['recipes'] });
+      qc.invalidateQueries({ queryKey: queryKeys.trash });
+      qc.invalidateQueries({ queryKey: queryKeys.recipes.all });
+      qc.invalidateQueries({ queryKey: queryKeys.collections });
     },
   });
   return (

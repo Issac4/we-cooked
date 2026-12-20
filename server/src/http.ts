@@ -6,18 +6,12 @@ import { getConnInfo } from '@hono/node-server/conninfo';
 import type { z } from 'zod';
 import type { ApiError } from '@wecooked/shared';
 import type { AppEnv } from './env.js';
+import { HttpError, validate } from './errors.js';
+import { MAX_UPLOAD_BYTES } from './uploads/service.js';
 import { ADMIN_COOKIE, readSession, SESSION_COOKIE } from './auth/sessions.js';
-import { readApiKey } from './auth/api-keys.js';
+import { isApiKeyHeader, readApiKey } from './auth/api-keys.js';
 
-export class HttpError extends Error {
-  constructor(
-    readonly status: 400 | 401 | 403 | 404 | 409 | 410 | 413 | 429,
-    message: string,
-    readonly fields?: Record<string, string>,
-  ) {
-    super(message);
-  }
-}
+export { HttpError };
 
 /** Parses the JSON body with a shared zod schema; field messages go back to the form. */
 export async function parseBody<S extends z.ZodType>(c: Context<AppEnv>, schema: S): Promise<z.infer<S>> {
@@ -27,16 +21,7 @@ export async function parseBody<S extends z.ZodType>(c: Context<AppEnv>, schema:
   } catch {
     throw new HttpError(400, 'Expected a JSON body');
   }
-  const result = schema.safeParse(raw);
-  if (!result.success) {
-    const fields: Record<string, string> = {};
-    for (const issue of result.error.issues) {
-      const key = issue.path.join('.') || '_';
-      fields[key] ??= issue.message;
-    }
-    throw new HttpError(400, 'Please check the highlighted fields', fields);
-  }
-  return result.data;
+  return validate(schema, raw);
 }
 
 export function errorResponse(c: Context, err: HttpError) {
@@ -66,10 +51,12 @@ export function clientIp(c: Context<AppEnv>): string {
 /**
  * Puts the signed-in member (or null for guests) on the context. An
  * "Authorization: Bearer wc_…" header signs the request in as the key's owner.
+ * Other Authorization headers (a proxy's login, another service's token) are
+ * not ours and are ignored.
  */
 export const loadSession: MiddlewareHandler<AppEnv> = async (c, next) => {
   const auth = c.req.header('authorization');
-  if (auth) {
+  if (isApiKeyHeader(auth)) {
     const found = readApiKey(c.var.db, auth);
     if (!found) throw new HttpError(401, 'That API key is not valid (it may have been revoked)');
     c.set('user', found.user);
@@ -130,6 +117,23 @@ function fromThisSite(c: Context<AppEnv>): boolean {
 
 /** Largest JSON request; photos have their own, higher limit. */
 const MAX_BODY_BYTES = 1024 * 1024;
+
+/** Photos: the largest accepted upload, plus room for the multipart wrapping. */
+export const photoBodyLimit = bodyLimit({
+  maxSize: MAX_UPLOAD_BYTES + 64 * 1024,
+  onError: () => {
+    throw new HttpError(400, 'That photo is too large. The limit is 15 MB.');
+  },
+});
+
+/** Reads the "file" field of a multipart upload, within the size limit. */
+export async function readPhotoField(c: Context): Promise<Buffer> {
+  const body = await c.req.parseBody();
+  const file = body.file;
+  if (!(file instanceof File)) throw new HttpError(400, 'Send the photo as a multipart field named "file"');
+  if (file.size > MAX_UPLOAD_BYTES) throw new HttpError(400, 'That photo is too large. The limit is 15 MB.');
+  return Buffer.from(await file.arrayBuffer());
+}
 
 export const jsonBodyLimit = bodyLimit({
   maxSize: MAX_BODY_BYTES,

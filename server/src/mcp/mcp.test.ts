@@ -1,5 +1,5 @@
 import sharp from 'sharp';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Client as McpClient } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { Client as ApiClient, createMember, makeTestApp, recipeBody, type Client } from '../test/helpers.js';
@@ -107,9 +107,21 @@ describe('MCP', () => {
     expect(client.getInstructions()).toMatch(/Titles in English/);
     const names = (await client.listTools()).tools.map((t) => t.name).sort();
     expect(names).toEqual([
-      'add_comment', 'add_plan_entry', 'add_to_collection', 'create_recipe', 'create_tag', 'get_guide',
-      'get_meal_plan', 'get_photo_upload_link', 'get_recipe', 'list_collections', 'list_places', 'list_tags', 'search_recipes',
-      'set_recipe_photo_from_url', 'update_recipe',
+      'add_comment',
+      'add_plan_entry',
+      'add_to_collection',
+      'create_recipe',
+      'create_tag',
+      'get_guide',
+      'get_meal_plan',
+      'get_photo_upload_link',
+      'get_recipe',
+      'list_collections',
+      'list_places',
+      'list_tags',
+      'search_recipes',
+      'set_recipe_photo_from_url',
+      'update_recipe',
     ]);
     expect(names).not.toContain('delete_recipe');
     const guide = await call('get_guide');
@@ -164,7 +176,15 @@ describe('MCP', () => {
     const withNote = (note: string) => ({
       ...base,
       title: 'Warn test',
-      ingredients: [{ name: '', items: [{ quantity: 6, unit: 'tbsp', name: 'rice', note }, { quantity: 1, unit: '', name: 'salt', note: '' }] }],
+      ingredients: [
+        {
+          name: '',
+          items: [
+            { quantity: 6, unit: 'tbsp', name: 'rice', note },
+            { quantity: 1, unit: '', name: 'salt', note: '' },
+          ],
+        },
+      ],
     });
 
     const bad = await call('create_recipe', { recipe: withNote('rinse, soak 1 hour then drain') });
@@ -223,7 +243,7 @@ describe('MCP', () => {
 
     expect((await call('add_comment', { recipeId: recipe.id, body: 'Try less sugar.' })).json.author).toBe('Issac');
     expect((await call('add_comment', { recipeId: recipe.id, body: 'Loved it', rating: 5 })).json).toMatchObject({ rating: 5 });
-    expect((await call('add_comment', { recipeId: recipe.id })).text).toMatch(/note, a rating, or both/);
+    expect((await call('add_comment', { recipeId: recipe.id })).text).toMatch(/Write something or pick a rating first/);
     expect((await call('get_recipe', { id: recipe.id })).json.rating).toMatchObject({ average: 5, count: 1 });
     expect((await call('add_to_collection', { collectionId: col.id, recipeIds: [recipe.id] })).json.added).toBe(1);
     expect((await call('add_plan_entry', { dates: ['2026-11-18'], row: 'dinner', recipeId: recipe.id })).json.added).toBe(1);
@@ -238,15 +258,65 @@ describe('MCP', () => {
     expect((await call('list_places', {})).json).toEqual([expect.objectContaining({ name: '飲茶', timesEaten: 2 })]);
   });
 
+  it('follows the same rules as the website', async () => {
+    const { app, db } = makeTestApp();
+    const { member } = await createMember(app, 'Issac');
+    const { call } = await connect(app, await newKey(member));
+    const days = (n: number) => Array.from({ length: n }, (_, i) => new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10));
+
+    // Up to 62 days at once, like the website.
+    expect((await call('add_plan_entry', { dates: days(62), row: 'Breakfast', text: 'Porridge' })).json?.added).toBe(62);
+    expect((await call('add_plan_entry', { dates: days(63), row: 'Breakfast', text: 'Porridge' })).isError).toBe(true);
+    expect((await member.post('/api/plan/entries', { dates: days(63), rowId: 1, text: 'Porridge' })).status).toBe(400);
+
+    // The same answers for a date range the website refuses.
+    for (const [from, to] of [
+      ['2027-01-10', '2027-01-01'],
+      ['2027-01-01', '2027-03-15'],
+    ]) {
+      const web = await member.get(`/api/plan?from=${from}&to=${to}`);
+      expect(web.status).toBe(400);
+      const agent = await call('get_meal_plan', { from, to });
+      expect(agent.isError).toBe(true);
+      expect(agent.text).toContain(web.json.error);
+    }
+
+    // A new tag goes after the group's last one, even after one was removed.
+    const protein = (await call('list_tags')).json.find((g: any) => g.name === 'Protein');
+    expect((await member.del(`/api/tags/${protein.tags[0].id}`)).status).toBe(200);
+    expect((await call('create_tag', { groupId: protein.id, name: 'Goose' })).isError).toBe(false);
+    const positions = db.$client
+      .prepare('select position from tags where group_id = ?')
+      .all(protein.id)
+      .map((r: any) => r.position);
+    expect(new Set(positions).size).toBe(positions.length);
+
+    // A meal needs a recipe or some text, as on the website; the agent is told which field to fix.
+    const empty = await call('add_plan_entry', { dates: ['2027-01-01'], row: 'Lunch' });
+    expect(empty.isError).toBe(true);
+    expect(empty.text).toMatch(/^Some values were not accepted\. Details: .*Type something or pick a recipe/);
+
+    // Unknown tags on an update come back with the valid ones too.
+    const recipe = (await member.post('/api/recipes', recipeBody())).json;
+    const badTags = await call('update_recipe', { id: recipe.id, recipe: agentRecipe({ tagIds: [9999] }) });
+    expect(badTags.isError).toBe(true);
+    expect(badTags.text).toMatch(/Unknown tag id\(s\): 9999\. Valid tags:\n.*Egg \(\d+\)/s);
+  });
+
   it('updates a recipe but keeps its photo', async () => {
     const { app } = makeTestApp();
     const { member } = await createMember(app, 'Issac');
-    const recipe = (await member.post('/api/recipes', recipeBody())).json;
+    const photo = await sharp({ create: { width: 800, height: 600, channels: 3, background: '#c86' } })
+      .jpeg()
+      .toBuffer();
+    const upload = (await member.upload('/api/uploads', photo)).json;
+    const recipe = (await member.post('/api/recipes', recipeBody({ coverPhoto: upload.id }))).json;
+    expect(recipe.coverPhoto).toBe(upload.id);
     const { call } = await connect(app, await newKey(member));
     const res = await call('update_recipe', { id: recipe.id, recipe: agentRecipe({ title: 'Soy Sauce Chicken (less sugar)' }) });
     expect(res.isError).toBe(false);
     const saved = (await member.get(`/api/recipes/${recipe.id}`)).json;
-    expect(saved).toMatchObject({ title: 'Soy Sauce Chicken (less sugar)', needsReview: true, updatedBy: 'Issac' });
+    expect(saved).toMatchObject({ title: 'Soy Sauce Chicken (less sugar)', needsReview: true, updatedBy: 'Issac', coverPhoto: upload.id });
   });
 
   it('lists the photo tools', async () => {
@@ -268,7 +338,9 @@ describe('MCP', () => {
     const link = res.json.command.match(/(https:\/\/wecooked\.test\/api\/photo-drop\/\S+)/)[1] as string;
     expect(res.json.command).toMatch(/^curl -fsS -F "file=@\/path\/to\/photo\.jpg" https:/);
 
-    const photo = await sharp({ create: { width: 3000, height: 2000, channels: 3, background: '#c86' } }).jpeg().toBuffer();
+    const photo = await sharp({ create: { width: 3000, height: 2000, channels: 3, background: '#c86' } })
+      .jpeg()
+      .toBuffer();
     const send = (data: Uint8Array) => {
       const form = new FormData();
       form.set('file', new File([new Uint8Array(data)], 'photo.jpg', { type: 'image/jpeg' }));
@@ -310,3 +382,20 @@ describe('MCP', () => {
   });
 });
 
+describe('a tool that fails on the server', () => {
+  it('tells the agent briefly and logs which tool failed', async () => {
+    const { app, db } = makeTestApp();
+    const { member } = await createMember(app, 'Issac');
+    const { call } = await connect(app, await newKey(member));
+    db.$client.exec('drop table places'); // list_places now throws
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const res = await call('list_places');
+      expect(res).toMatchObject({ isError: true, text: 'Something went wrong on the server.' });
+      const lines = spy.mock.calls.map((args) => JSON.parse(String(args[0])));
+      expect(lines).toEqual([expect.objectContaining({ event: 'mcp_tool_failed', tool: 'list_places' })]);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});

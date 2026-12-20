@@ -32,7 +32,15 @@ test('AI agent: create a key, add a recipe over MCP, review it, revoke the key',
         title: 'Tomato and Egg Stir-fry',
         otherName: '番茄炒蛋',
         servings: 2,
-        ingredients: [{ name: '', items: [{ quantity: 3, unit: '', name: 'eggs', note: '' }, { quantity: 2, unit: '', name: 'tomatoes', note: 'cut in wedges' }] }],
+        ingredients: [
+          {
+            name: '',
+            items: [
+              { quantity: 3, unit: '', name: 'eggs', note: '' },
+              { quantity: 2, unit: '', name: 'tomatoes', note: 'cut in wedges' },
+            ],
+          },
+        ],
         steps: [
           { section: 'preparation', text: 'Beat the eggs with a pinch of salt.' },
           { section: 'cooking', text: 'Scramble the eggs, add tomatoes, cook until saucy.', timerMins: 5 },

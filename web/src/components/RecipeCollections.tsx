@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { Plus } from 'lucide-react';
+import { toast } from 'sonner';
 import type { Recipe } from '@wecooked/shared';
+import { formError } from '../lib/api';
 import { colorHex, useCollections, useMembership } from '../lib/collections';
-import { recipeKey } from '../lib/recipes';
 import { useMe } from '../lib/session';
 import { CollectionFormDialog } from './CollectionDialogs';
+import { queryKeys } from '../lib/queryKeys';
 
 /** "In: [Weeknight] [Kids' favourites] [+ Collection]" on the recipe page. */
 export function RecipeCollections({ recipe }: { recipe: Recipe }) {
@@ -20,6 +22,8 @@ export function RecipeCollections({ recipe }: { recipe: Recipe }) {
   const memberOf = new Set(recipe.collections.map((c) => c.id));
   // Ticks held locally until their save settles, so the box never flickers back.
   const [pending, setPending] = useState<Record<number, boolean>>({});
+  // Saves still running per collection: the tick is held until the last one settles.
+  const inFlight = useRef<Record<number, number>>({});
 
   useEffect(() => {
     if (!open) return;
@@ -41,11 +45,7 @@ export function RecipeCollections({ recipe }: { recipe: Recipe }) {
     <div className="flex flex-wrap items-center gap-2">
       <span className="text-[13px] text-muted">In</span>
       {recipe.collections.map((c) => (
-        <Link
-          key={c.id}
-          to={`/?collection=${c.id}`}
-          className="inline-flex items-center gap-1.5 rounded-full bg-sidebar px-3 py-[5px] text-[13px] font-medium text-ink no-underline hover:text-ink"
-        >
+        <Link key={c.id} to={`/?collection=${c.id}`} className="inline-flex items-center gap-1.5 rounded-full bg-sidebar px-3 py-[5px] text-[13px] font-medium text-ink no-underline hover:text-ink">
           <span className="size-2 rounded-[2px]" style={{ background: colorHex(c.color) }} aria-hidden="true" />
           {c.name}
         </Link>
@@ -72,21 +72,34 @@ export function RecipeCollections({ recipe }: { recipe: Recipe }) {
                     onChange={(e) => {
                       const add = e.target.checked;
                       setPending((p) => ({ ...p, [c.id]: add }));
-                      // Show the change at once; a failed save puts it back.
-                      qc.setQueryData<Recipe>(recipeKey(recipe.id), (r) =>
-                        r ? { ...r, collections: add ? [...r.collections, { id: c.id, name: c.name, color: c.color }] : r.collections.filter((x) => x.id !== c.id) } : r,
-                      );
-                      membership.mutate(
-                        { collectionId: c.id, recipeIds: [recipe.id], add },
-                        {
-                          onError: () => qc.invalidateQueries({ queryKey: recipeKey(recipe.id) }),
-                          onSettled: () =>
-                            setPending((p) => {
-                              const { [c.id]: _done, ...rest } = p;
-                              return rest;
-                            }),
-                        },
-                      );
+                      inFlight.current[c.id] = (inFlight.current[c.id] ?? 0) + 1;
+                      // Show the change at once (a refresh already on its way must not undo it); a failed save puts it back at once.
+                      const show = (inIt: boolean) => {
+                        void qc.cancelQueries({ queryKey: queryKeys.recipe.one(recipe.id) });
+                        qc.setQueryData<Recipe>(queryKeys.recipe.one(recipe.id), (r) => {
+                          if (!r) return r;
+                          const others = r.collections.filter((x) => x.id !== c.id);
+                          return { ...r, collections: inIt ? [...others, { id: c.id, name: c.name, color: c.color }] : others };
+                        });
+                      };
+                      show(add);
+                      // mutateAsync, not mutate with callbacks: when ticks overlap, mutate only reports back on the last one.
+                      membership
+                        .mutateAsync({ collectionId: c.id, recipeIds: [recipe.id], add })
+                        .catch((err) => {
+                          toast.error(formError(err) ?? `Could not ${add ? 'add it to' : 'remove it from'} ${c.name}`);
+                          show(!add);
+                          setPending((p) => ({ ...p, [c.id]: !add }));
+                          qc.invalidateQueries({ queryKey: queryKeys.recipe.one(recipe.id) });
+                        })
+                        .finally(() => {
+                          inFlight.current[c.id] = (inFlight.current[c.id] ?? 1) - 1;
+                          if (inFlight.current[c.id]! > 0) return;
+                          setPending((p) => {
+                            const { [c.id]: _done, ...rest } = p;
+                            return rest;
+                          });
+                        });
                     }}
                   />
                   <span className="size-2.5 shrink-0 rounded-[3px]" style={{ background: colorHex(c.color) }} aria-hidden="true" />

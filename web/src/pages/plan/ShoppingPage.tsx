@@ -4,10 +4,11 @@ import { toast } from 'sonner';
 import { ChevronLeft, ChevronRight, Copy, Send, Share2 } from 'lucide-react';
 import { addDays, shoppingKey, startOfWeek, type ShoppingItem, type ShoppingTyped, type SproutResult } from '@wecooked/shared';
 import { formError } from '../../lib/api';
-import { dayInfo, planApi, planKey, rangeLabel, settingsKey, usePlanMutation, useSettings, useShoppingList, useSprout, weekFromUrl } from '../../lib/plan';
+import { dayInfo, planApi, rangeLabel, usePlanMutation, useSettings, useShoppingList, useSprout, weekFromUrl } from '../../lib/plan';
 import { RequireMember } from '../../components/RequireMember';
 import { Alert, Button } from '../../components/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '../../lib/queryKeys';
 
 /** "Tue dinner" */
 const slot = (date: string, row: string) => `${dayInfo(date).dow} ${row.toLowerCase()}`;
@@ -64,7 +65,7 @@ async function copyText(text: string): Promise<boolean> {
     area.style.opacity = '0';
     document.body.append(area);
     area.select();
-    let ok = false;
+    let ok: boolean;
     try {
       ok = document.execCommand('copy');
     } catch {
@@ -169,8 +170,8 @@ function Shopping() {
       )
       .finally(() => {
         // Someone else may have changed the plan or the week's first day: show what is there now.
-        qc.invalidateQueries({ queryKey: [...planKey, 'shopping'] });
-        qc.invalidateQueries({ queryKey: settingsKey });
+        qc.invalidateQueries({ queryKey: [...queryKeys.plan.all, 'shopping'] });
+        qc.invalidateQueries({ queryKey: queryKeys.settings });
       });
   };
   const sendingThisWeek = send.isPending && send.variables?.from === start;
@@ -193,7 +194,7 @@ function Shopping() {
             delete map[itemKey(i)];
             return { ...t, map };
           });
-          qc.invalidateQueries({ queryKey: settingsKey });
+          qc.invalidateQueries({ queryKey: queryKeys.settings });
           if (undoable) {
             toast.success(to ? `${i.name} will start unticked from now on` : `${i.name} is back under “To buy”`, {
               duration: 8000,
@@ -207,7 +208,12 @@ function Shopping() {
 
   const usesLine = (i: ShoppingItem) => i.uses.map((u) => `${slot(u.date, u.row)} ${u.title}${u.amount ? ` (${u.amount})` : ''}`).join(', ');
   const stapleButton = (i: ShoppingItem) => (
-    <button type="button" onClick={() => setStaple(i, !i.staple)} disabled={staple.isPending} className="-ml-1.5 block cursor-pointer rounded-lg px-1.5 py-0.5 text-[12px] font-medium text-muted underline decoration-line-strong underline-offset-2 hover:bg-sidebar hover:text-ink disabled:opacity-50">
+    <button
+      type="button"
+      onClick={() => setStaple(i, !i.staple)}
+      disabled={staple.isPending}
+      className="-ml-1.5 block cursor-pointer rounded-lg px-1.5 py-0.5 text-[12px] font-medium text-muted underline decoration-line-strong underline-offset-2 hover:bg-sidebar hover:text-ink disabled:opacity-50"
+    >
       {i.staple ? 'Not usually at home' : 'Usually at home'}
     </button>
   );
@@ -222,7 +228,12 @@ function Shopping() {
         <div className="flex flex-col gap-1.5">
           <h1 className="text-[28px] leading-9 font-bold tracking-tight">Shopping list</h1>
           <div className="flex items-center gap-1 self-start rounded-xl border border-line-strong bg-surface p-[3px]">
-            <button type="button" aria-label="Previous week" onClick={() => goWeek(addDays(start, -7))} className="flex size-8 cursor-pointer items-center justify-center rounded-[9px] hover:bg-sidebar">
+            <button
+              type="button"
+              aria-label="Previous week"
+              onClick={() => goWeek(addDays(start, -7))}
+              className="flex size-8 cursor-pointer items-center justify-center rounded-[9px] hover:bg-sidebar"
+            >
               <ChevronLeft size={16} />
             </button>
             <span className="min-w-[150px] px-2 text-center font-semibold" aria-live="polite">
@@ -261,7 +272,11 @@ function Shopping() {
       )}
 
       {staples.length > 0 && (
-        <Section title="Check you still have" hint="Things you usually have at home, used this week. Tick any that are running low to add them to the list." count={`${staples.filter(itemTicked).length} of ${staples.length} added`}>
+        <Section
+          title="Check you still have"
+          hint="Things you usually have at home, used this week. Tick any that are running low to add them to the list."
+          count={`${staples.filter(itemTicked).length} of ${staples.length} added`}
+        >
           {staples.map((i) => (
             <Row key={i.name} name={i.name} count={i.uses.length} ticked={itemTicked(i)} onTick={(v) => tick(itemKey(i), v)} action={stapleButton(i)}>
               <details className="mt-0.5 text-[13px] text-muted">
@@ -287,12 +302,22 @@ function Shopping() {
 
       {!empty && (
         // Stays at the bottom of the screen (above the phone's menu bar) while the list scrolls.
-        <div ref={setBar} role="group" aria-label="Copy or share the list" className="sticky bottom-[84px] z-10 flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-surface/95 p-2.5 shadow-lg backdrop-blur md:bottom-5">
+        <div
+          ref={setBar}
+          role="group"
+          aria-label="Copy or share the list"
+          className="sticky bottom-[84px] z-10 flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-surface/95 p-2.5 shadow-lg backdrop-blur md:bottom-5"
+        >
           <span className="hidden flex-1 pl-1.5 text-[13px] text-muted sm:block">
             {lines.length ? `${lines.length} ticked ${lines.length === 1 ? 'item' : 'items'}, one per line` : 'Nothing ticked'}
           </span>
           {canShare && (
-            <Button variant="secondary" className="flex-1 sm:flex-none" disabled={!lines.length} onClick={() => navigator.share({ title: `Shopping list · ${rangeLabel(start)}`, text }).catch(() => {})}>
+            <Button
+              variant="secondary"
+              className="flex-1 sm:flex-none"
+              disabled={!lines.length}
+              onClick={() => navigator.share({ title: `Shopping list · ${rangeLabel(start)}`, text }).catch(() => {})}
+            >
               <Share2 size={16} aria-hidden="true" /> Share
             </Button>
           )}

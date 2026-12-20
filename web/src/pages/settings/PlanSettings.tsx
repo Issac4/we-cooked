@@ -1,37 +1,34 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { X } from 'lucide-react';
 import { z } from 'zod';
 import { addDays, CalendarOption, EVENT_COLORS, Holiday, HouseholdSettings, type EventColorNames, type WeekStart } from '@wecooked/shared';
 import { EVENT_LOOK } from '../../lib/eventColors';
 import { api, formError } from '../../lib/api';
-import { dayInfo, planKey, settingsKey, todayIso, useSettings } from '../../lib/plan';
+import { dateLabel, todayIso, useSettings } from '../../lib/plan';
 import { Alert, Button, Card, TextField } from '../../components/ui';
-import { toast } from 'sonner';
+import { queryKeys } from '../../lib/queryKeys';
 
 function useSaveSettings() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (patch: Partial<HouseholdSettings>) => api.patch('/settings', patch, HouseholdSettings),
     onSuccess: (s) => {
-      qc.setQueryData(settingsKey, s);
-      qc.invalidateQueries({ queryKey: planKey });
-      qc.invalidateQueries({ queryKey: ['holidays'] });
+      qc.setQueryData(queryKeys.settings, s);
+      qc.invalidateQueries({ queryKey: queryKeys.plan.all });
+      qc.invalidateQueries({ queryKey: queryKeys.holidays.all });
     },
   });
 }
 
-/** Give event colours a meaning ("Important", "Kids") so nobody has to guess. Blank = no meaning. */
+/**
+ * Give event colours a meaning ("Important", "Kids") so nobody has to guess. Blank = no meaning.
+ * Mounted with the saved names as its key, so it refills when they change (saved here or by someone else).
+ */
 function EventColourNames({ saved }: { saved: EventColorNames }) {
   const save = useSaveSettings();
   const [names, setNames] = useState<EventColorNames>(saved);
-  // Refill when the saved names change (saved here or by someone else), before the first paint.
-  const savedKey = JSON.stringify(saved);
-  const [filledFrom, setFilledFrom] = useState(savedKey);
-  if (savedKey !== filledFrom) {
-    setFilledFrom(savedKey);
-    setNames(saved);
-  }
   const clean = (n: EventColorNames) => JSON.stringify(Object.fromEntries(EVENT_COLORS.flatMap((c) => (n[c]?.trim() ? [[c, n[c]!.trim()]] : []))));
   const changed = clean(names) !== clean(saved);
   return (
@@ -39,12 +36,18 @@ function EventColourNames({ saved }: { saved: EventColorNames }) {
       className="flex flex-col gap-3 border-t border-line pt-3"
       onSubmit={(e) => {
         e.preventDefault();
-        save.mutate({ eventColorNames: JSON.parse(clean(names)) as EventColorNames }, { onSuccess: () => toast.success('Colour names saved') });
+        // mutateAsync, not mutate callbacks: saving changes the key, so this form is replaced before they would run.
+        save.mutateAsync({ eventColorNames: JSON.parse(clean(names)) as EventColorNames }).then(
+          () => toast.success('Colour names saved'),
+          () => {}, // shown below from the mutation's error
+        );
       }}
     >
       <div>
         <span className="font-semibold">Event colours</span>
-        <p className="text-[13px] text-muted">Name the colours you use for events, like red for “Important”. The names show in a key above the week and when picking a colour. Leave a colour blank if it means nothing in particular.</p>
+        <p className="text-[13px] text-muted">
+          Name the colours you use for events, like red for “Important”. The names show in a key above the week and when picking a colour. Leave a colour blank if it means nothing in particular.
+        </p>
       </div>
       <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
         {EVENT_COLORS.map((c) => (
@@ -77,19 +80,16 @@ function EventColourNames({ saved }: { saved: EventColorNames }) {
   );
 }
 
-const fmt = (iso: string) => {
-  const d = dayInfo(iso);
-  return `${d.dow} ${d.day} ${d.month} ${iso.slice(0, 4)}`;
-};
+const fmt = (iso: string) => dateLabel(iso, { year: true });
 
 export function PlanSettings() {
   const settings = useSettings();
   const save = useSaveSettings();
-  const options = useQuery({ queryKey: ['calendars'], queryFn: () => api.get('/settings/calendars', z.array(CalendarOption)), staleTime: Infinity });
+  const options = useQuery({ queryKey: queryKeys.calendars, queryFn: ({ signal }) => api.get('/settings/calendars', z.array(CalendarOption), { signal }), staleTime: Infinity });
   const today = todayIso();
   const upcoming = useQuery({
-    queryKey: ['holidays', today, settings.data?.holidayCalendars, settings.data?.hiddenHolidays, settings.data?.extraHolidays],
-    queryFn: () => api.get(`/settings/holidays?from=${today}&to=${addDays(today, 120)}`, z.array(Holiday)),
+    queryKey: queryKeys.holidays.upcoming(today, settings.data?.holidayCalendars, settings.data?.hiddenHolidays, settings.data?.extraHolidays),
+    queryFn: ({ signal }) => api.get(`/settings/holidays?from=${today}&to=${addDays(today, 120)}`, z.array(Holiday), { signal }),
     enabled: !!settings.data,
   });
   const [country, setCountry] = useState('');
@@ -109,6 +109,9 @@ export function PlanSettings() {
   if (!settings.data) return settings.isError ? <Alert>{formError(settings.error)}</Alert> : null;
   const s = settings.data;
   const regions = options.data?.find((o) => o.code === country)?.regions ?? [];
+  // Each change sends a whole list built from what is on screen: wait for one to save before the next,
+  // or a quick second click would overwrite the first.
+  const busy = save.isPending;
 
   return (
     <>
@@ -130,13 +133,15 @@ export function PlanSettings() {
             ))}
           </div>
         </div>
-        <EventColourNames saved={s.eventColorNames} />
+        <EventColourNames key={JSON.stringify(s.eventColorNames)} saved={s.eventColorNames} />
       </Card>
 
       <Card className="flex flex-col gap-3.5">
         <div>
           <h2 className="text-lg font-bold">Public holidays</h2>
-          <p className="text-muted">Shown in red on the meal plan, like weekends. Dates come from a built-in holiday calendar covering 200+ countries and their provinces or states, updated with each app update.</p>
+          <p className="text-muted">
+            Shown in red on the meal plan, like weekends. Dates come from a built-in holiday calendar covering 200+ countries and their provinces or states, updated with each app update.
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           {s.holidayCalendars.map((code) => (
@@ -145,8 +150,9 @@ export function PlanSettings() {
               <button
                 type="button"
                 aria-label={`Remove ${names.get(code) ?? code}`}
+                disabled={busy}
                 onClick={() => save.mutate({ holidayCalendars: s.holidayCalendars.filter((c) => c !== code) })}
-                className="flex size-7 cursor-pointer items-center justify-center rounded-full"
+                className="flex size-7 cursor-pointer items-center justify-center rounded-full disabled:cursor-wait disabled:opacity-50"
               >
                 <X size={12} />
               </button>
@@ -159,7 +165,7 @@ export function PlanSettings() {
           onSubmit={(e) => {
             e.preventDefault();
             const code = region || country;
-            if (code && !s.holidayCalendars.includes(code)) save.mutate({ holidayCalendars: [...s.holidayCalendars, code] });
+            if (!busy && code && !s.holidayCalendars.includes(code)) save.mutate({ holidayCalendars: [...s.holidayCalendars, code] });
           }}
         >
           <label className="flex min-w-[200px] flex-1 flex-col gap-1.5">
@@ -182,7 +188,12 @@ export function PlanSettings() {
           </label>
           <label className="flex min-w-[200px] flex-1 flex-col gap-1.5">
             <span className="text-[13px] font-semibold text-ink-2">Province / state (optional)</span>
-            <select value={region} onChange={(e) => setRegion(e.target.value)} disabled={!regions.length} className="h-11 rounded-[10px] border border-line-strong bg-surface px-2.5 disabled:opacity-50">
+            <select
+              value={region}
+              onChange={(e) => setRegion(e.target.value)}
+              disabled={!regions.length}
+              className="h-11 rounded-[10px] border border-line-strong bg-surface px-2.5 disabled:opacity-50"
+            >
               <option value="">{regions.length ? 'Whole country' : '—'}</option>
               {regions.map((r) => (
                 <option key={r.code} value={r.code}>
@@ -202,15 +213,26 @@ export function PlanSettings() {
           {upcoming.data?.map((h) => (
             <div key={h.date} className="flex items-center justify-between gap-3 border-t border-line py-2">
               <span>
-                <strong className="font-semibold text-holiday">{fmt(h.date)}</strong> · {h.name} <span className="text-muted">({h.calendar === 'Household' ? 'added by you' : h.calendar.split(', ').map((c) => names.get(c) ?? c).join(', ')})</span>
+                <strong className="font-semibold text-holiday">{fmt(h.date)}</strong> · {h.name}{' '}
+                <span className="text-muted">
+                  (
+                  {h.calendar === 'Household'
+                    ? 'added by you'
+                    : h.calendar
+                        .split(', ')
+                        .map((c) => names.get(c) ?? c)
+                        .join(', ')}
+                  )
+                </span>
               </span>
               <Button
                 variant="secondary"
                 size="sm"
+                disabled={busy}
                 onClick={() =>
                   h.calendar === 'Household'
                     ? save.mutate({ extraHolidays: s.extraHolidays.filter((x) => x.date !== h.date) })
-                    : save.mutate({ hiddenHolidays: [...s.hiddenHolidays, h.date] })
+                    : save.mutate({ hiddenHolidays: [...new Set([...s.hiddenHolidays, h.date])] })
                 }
               >
                 {h.calendar === 'Household' ? 'Remove' : 'Hide'}
@@ -220,7 +242,7 @@ export function PlanSettings() {
           {s.hiddenHolidays.length > 0 && (
             <p className="text-[13px] text-muted">
               Hidden: {s.hiddenHolidays.map(fmt).join(', ')}.{' '}
-              <button type="button" onClick={() => save.mutate({ hiddenHolidays: [] })} className="cursor-pointer font-semibold text-accent">
+              <button type="button" disabled={busy} onClick={() => save.mutate({ hiddenHolidays: [] })} className="cursor-pointer font-semibold text-accent disabled:cursor-wait disabled:opacity-50">
                 Show them again
               </button>
             </p>
@@ -231,7 +253,7 @@ export function PlanSettings() {
           className="flex flex-wrap items-end gap-2.5"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!extraDate || !extraName.trim()) return;
+            if (busy || !extraDate || !extraName.trim()) return;
             save.mutate(
               { extraHolidays: [...s.extraHolidays.filter((x) => x.date !== extraDate), { date: extraDate, name: extraName.trim() }] },
               { onSuccess: () => (setExtraDate(''), setExtraName('')) },
@@ -240,7 +262,7 @@ export function PlanSettings() {
         >
           <TextField label="One-off holiday" type="date" value={extraDate} onChange={(e) => setExtraDate(e.target.value)} className="w-44" />
           <TextField label="Name" value={extraName} onChange={(e) => setExtraName(e.target.value)} placeholder="e.g. Typhoon day off" className="min-w-[200px] flex-1" />
-          <Button type="submit" variant="secondary" disabled={!extraDate || !extraName.trim()}>
+          <Button type="submit" variant="secondary" disabled={busy || !extraDate || !extraName.trim()}>
             Add
           </Button>
         </form>

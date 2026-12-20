@@ -3,35 +3,17 @@ import { Link, useBlocker, useNavigate, useParams } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Recipe } from '@wecooked/shared';
 import { api, ApiError, formError } from '../../lib/api';
-import { recipeKey, useRecipe, useTagGroups } from '../../lib/recipes';
-import { Alert, Button, TextField, relativeDay } from '../../components/ui';
-import { CoverPhoto, IngredientsEditor, LinksEditor, SectionCard, StepsEditor, TagPicker } from './parts';
+import { recipeIdFrom, useRecipe, useTagGroups } from '../../lib/recipes';
+import { Alert, Button, NotFound, TextField, relativeDay } from '../../components/ui';
+import { CoverPhoto } from './CoverPhoto';
+import { SectionCard } from './formParts';
+import { IngredientsEditor } from './IngredientsEditor';
+import { LinksEditor } from './LinksEditor';
+import { StepsEditor } from './StepsEditor';
+import { TagPicker } from './TagPicker';
+import { readDraft, writeDraft, type Draft } from './draft';
 import { emptyForm, formFromRecipe, toInput, translatePath, type FormErrors, type FormState } from './state';
-
-interface Draft {
-  savedAt: number;
-  baseUpdatedAt: number | null;
-  form: FormState;
-}
-
-const draftKey = (id: number | null) => `wc-draft:${id ?? 'new'}`;
-
-function readDraft(id: number | null): Draft | null {
-  try {
-    const raw = localStorage.getItem(draftKey(id));
-    return raw ? (JSON.parse(raw) as Draft) : null;
-  } catch {
-    return null;
-  }
-}
-function writeDraft(id: number | null, draft: Draft | null) {
-  try {
-    if (draft) localStorage.setItem(draftKey(id), JSON.stringify(draft));
-    else localStorage.removeItem(draftKey(id));
-  } catch {
-    /* private mode or full storage: drafts are a convenience only */
-  }
-}
+import { queryKeys } from '../../lib/queryKeys';
 
 function Form({ recipe }: { recipe: Recipe | null }) {
   const id = recipe?.id ?? null;
@@ -52,11 +34,24 @@ function Form({ recipe }: { recipe: Recipe | null }) {
   };
 
   // Keep an unsaved copy on this device so a closed tab or lost connection loses nothing.
+  // Changes not written yet: written at once if the form closes first (e.g. a lost sign-in swaps it for "Sign in").
+  const unwritten = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (!dirty) return;
-    const t = setTimeout(() => writeDraft(id, { savedAt: Date.now(), baseUpdatedAt, form }), 400);
+    const write = () => {
+      unwritten.current = null;
+      writeDraft(id, { savedAt: Date.now(), baseUpdatedAt, form });
+    };
+    unwritten.current = write;
+    const t = setTimeout(write, 400);
     return () => clearTimeout(t);
   }, [form, dirty, id, baseUpdatedAt]);
+  useEffect(
+    () => () => {
+      if (!saved.current) unwritten.current?.();
+    },
+    [],
+  );
 
   const save = useMutation({
     mutationFn: async () => {
@@ -67,9 +62,7 @@ function Form({ recipe }: { recipe: Recipe | null }) {
       }
       setErrors({});
       try {
-        return recipe
-          ? await api.put(`/recipes/${recipe.id}`, { ...input, baseUpdatedAt }, Recipe)
-          : await api.post('/recipes', input, Recipe);
+        return recipe ? await api.put(`/recipes/${recipe.id}`, { ...input, baseUpdatedAt }, Recipe) : await api.post('/recipes', input, Recipe);
       } catch (err) {
         if (err instanceof ApiError && Object.keys(err.fields).length) {
           const mapped: FormErrors = {};
@@ -81,9 +74,10 @@ function Form({ recipe }: { recipe: Recipe | null }) {
     },
     onSuccess: (r) => {
       saved.current = true;
+      unwritten.current = null;
       writeDraft(id, null);
-      qc.setQueryData(recipeKey(r.id), r);
-      qc.invalidateQueries({ queryKey: ['recipes'] });
+      qc.setQueryData(queryKeys.recipe.one(r.id), r);
+      qc.invalidateQueries({ queryKey: queryKeys.recipes.all });
       navigate(`/recipes/${r.id}`, { replace: true });
     },
   });
@@ -216,7 +210,12 @@ export function NewRecipePage() {
 }
 
 export function EditRecipePage() {
-  const id = Number(useParams().id);
+  const id = recipeIdFrom(useParams().id);
+  if (id === null) return <NotFound />;
+  return <EditRecipe id={id} />;
+}
+
+function EditRecipe({ id }: { id: number }) {
   const recipe = useRecipe(id, { fresh: true });
   if (recipe.isError) return <Alert>{formError(recipe.error)}</Alert>;
   if (!recipe.isFetchedAfterMount || !recipe.data) return null;

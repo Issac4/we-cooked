@@ -30,11 +30,11 @@ docker compose pull && docker compose up -d
 
 Then open `https://<your site>/admin`, unlock it with the `ADMIN_PASSWORD` from `.env`, create an invite link and open it yourself to make the first account. Invite the rest of the household the same way. Share the admin password with the people who should be able to invite others or make password reset links.
 
-| Setting | What it is |
-|---|---|
-| `ADMIN_PASSWORD` | Required, at least 16 characters. Unlocks `/admin`. |
-| `PUBLIC_URL` | The address people use, e.g. `https://recipes.example.com`. Goes into invite links, share previews and the MCP setup shown to members. Signing in and saving only work from this exact address. |
-| `TRUST_PROXY` | `true` when visitors come through Cloudflare Tunnel, or `x-forwarded-for` behind another proxy (nginx, Caddy, Traefik), so wrong passwords are counted per visitor. Without it, all visitors behind the proxy count as one. Leave it out (or `false`) if people connect to the server directly. |
+| Setting          | What it is                                                                                                                                                                                                                                                                                      |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ADMIN_PASSWORD` | Required, at least 16 characters. Unlocks `/admin`.                                                                                                                                                                                                                                             |
+| `PUBLIC_URL`     | The address people use, e.g. `https://recipes.example.com`. Goes into invite links, share previews and the MCP setup shown to members. Signing in and saving only work from this exact address.                                                                                                 |
+| `TRUST_PROXY`    | `true` when visitors come through Cloudflare Tunnel, or `x-forwarded-for` behind another proxy (nginx, Caddy, Traefik), so wrong passwords are counted per visitor. Without it, all visitors behind the proxy count as one. Leave it out (or `false`) if people connect to the server directly. |
 
 ### Updating from v1 (FastAPI + Postgres)
 
@@ -79,7 +79,7 @@ Each member creates their own key on the **Me** page (read-only, or read and add
 claude mcp add --transport http wecooked https://wecooked.issacbeth.com/mcp --header "Authorization: Bearer wc_…"
 ```
 
-Then ask, for example: *"Add this recipe to We Cooked: https://…"*. The server keeps agents to the household format:
+Then ask, for example: _"Add this recipe to We Cooked: https://…"_. The server keeps agents to the household format:
 
 - Steps must be marked `preparation` or `cooking`. Quantities are numbers.
 - Only existing tag ids are accepted (an unknown id is refused with the list of valid tags). New tags and recipes that look like existing ones are refused unless the agent explicitly confirms they are different.
@@ -115,13 +115,13 @@ npm run dev          # web on http://localhost:5180, API on :8787, both reload o
 
 `npm run dev` reads `.env` in the repository root if present. Without `ADMIN_PASSWORD` the dev admin password is `dev-admin-password`.
 
-| Command | |
-|---|---|
-| `npm run check` | Typecheck, unit/API tests, production build, end-to-end tests |
-| `npm test` | API and MCP tests (Vitest, in-memory database) |
-| `npm run test:e2e` | Playwright against the real build on a throwaway database (`npm run build` first) |
-| `npm run db:generate -w server` | Create a migration after changing `server/src/db/schema.ts` |
-| `docker compose up --build` | Production-like run of this checkout on http://localhost:8000 (needs `.env`) |
+| Command                         |                                                                                   |
+| ------------------------------- | --------------------------------------------------------------------------------- |
+| `npm run check`                 | Typecheck, unit/API tests, production build, end-to-end tests                     |
+| `npm test`                      | API and MCP tests (Vitest, in-memory database)                                    |
+| `npm run test:e2e`              | Playwright against the real build on a throwaway database (`npm run build` first) |
+| `npm run db:generate -w server` | Create a migration after changing `server/src/db/schema.ts`                       |
+| `docker compose up --build`     | Production-like run of this checkout on http://localhost:8000 (needs `.env`)      |
 
 ### Layout
 

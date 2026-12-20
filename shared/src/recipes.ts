@@ -21,12 +21,14 @@ export function parseQuantity(input: string): number | null {
     }
   }
   if (!s) return total || null;
+  // Only a finite amount counts: "1/0", or digits too long to hold, would be infinity.
+  const finite = (n: number) => (Number.isFinite(n) ? n : null);
   const mixed = s.match(/^(\d+)\s+(\d+)\/(\d+)$/);
-  if (mixed) return total + Number(mixed[1]) + Number(mixed[2]) / Number(mixed[3]);
+  if (mixed) return finite(total + Number(mixed[1]) + Number(mixed[2]) / Number(mixed[3]));
   const frac = s.match(/^(\d+)\/(\d+)$/);
-  if (frac) return Number(frac[2]) ? total + Number(frac[1]) / Number(frac[2]) : null;
+  if (frac) return finite(total + Number(frac[1]) / Number(frac[2]));
   const n = Number(s.replace(',', '.'));
-  return Number.isFinite(n) && n >= 0 ? total + n : null;
+  return n >= 0 ? finite(total + n) : null;
 }
 
 /** 0.5 -> "½", 1.5 -> "1½", 2.333 -> "2⅓", 2.4 -> "2.4". */
@@ -117,14 +119,24 @@ export const SourceLink = z.object({
 });
 export type SourceLink = z.infer<typeof SourceLink>;
 
-const minutes = z.number().int().nonnegative().max(7 * 24 * 60).nullable();
+const minutes = z
+  .number()
+  .int()
+  .nonnegative()
+  .max(7 * 24 * 60)
+  .nullable();
 
 /** What a member (or an AI agent) sends to create or edit a recipe. */
 export const RecipeInput = z.object({
   title: z.string().trim().min(1, 'Give the recipe a name').max(160),
   otherName: z.string().trim().max(160).default('').describe('Optional second name, e.g. the Chinese name'),
   description: z.string().trim().max(4000).default(''),
-  coverPhoto: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/).nullable().default(null).describe('Upload id from POST /api/uploads'),
+  coverPhoto: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{8,64}$/)
+    .nullable()
+    .default(null)
+    .describe('Upload id from POST /api/uploads'),
   servings: z.number().int().min(1).max(100).nullable().default(null),
   prepMins: minutes.default(null),
   cookMins: minutes.default(null),

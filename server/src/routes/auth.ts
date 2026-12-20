@@ -1,18 +1,12 @@
 import { and, eq, gt, isNull } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
-import {
-  JoinRequest,
-  LoginRequest,
-  ResetRequest,
-  usernameKey,
-  type MeResponse,
-  type TokenStatus,
-} from '@wecooked/shared';
+import { JoinRequest, LoginRequest, ResetRequest, usernameKey, type MeResponse, type TokenStatus } from '@wecooked/shared';
 import { hashPassword, sha256, verifyPassword } from '../auth/crypto.js';
+import { toMe } from '../auth/me.js';
 import { FailureLimiter } from '../auth/rate-limit.js';
 import { endSession, signOutAllDevices, startSession } from '../auth/sessions.js';
 import { adminLog, invites, resetTokens, users } from '../db/schema.js';
-import type { AppEnv, CurrentUser } from '../env.js';
+import type { AppEnv } from '../env.js';
 import { clientIp, HttpError, parseBody } from '../http.js';
 
 const MINUTES_15 = 15 * 60 * 1000;
@@ -20,10 +14,6 @@ const MINUTES_15 = 15 * 60 * 1000;
 const inviteGone = () => new HttpError(410, 'This invite link has expired or was already used. Ask for a new one.');
 const resetGone = () => new HttpError(410, 'This reset link has expired or was already used. Ask for a new one.');
 const usernameTaken = () => new HttpError(409, 'That username is taken', { username: 'That username is taken' });
-
-export function toMe(user: CurrentUser): NonNullable<MeResponse['user']> {
-  return { id: user.id, username: user.username, passwordResetAt: user.passwordResetAt };
-}
 
 export function authRoutes() {
   const app = new Hono<AppEnv>();
@@ -101,13 +91,11 @@ export function authRoutes() {
       if (!invite) throw inviteGone();
       if (usernameExists(tx, key)) throw usernameTaken();
       const now = Date.now();
-      const created = tx
-        .insert(users)
-        .values({ username: username.trim(), usernameKey: key, passwordHash, createdAt: now })
-        .returning()
-        .get();
+      const created = tx.insert(users).values({ username: username.trim(), usernameKey: key, passwordHash, createdAt: now }).returning().get();
       tx.update(invites).set({ usedAt: now, usedBy: created.id }).where(eq(invites.id, invite.id)).run();
-      tx.insert(adminLog).values({ at: now, message: `${created.username} joined with an invite link` }).run();
+      tx.insert(adminLog)
+        .values({ at: now, message: `${created.username} joined with an invite link` })
+        .run();
       return created;
     });
 
@@ -141,7 +129,9 @@ export function authRoutes() {
       const now = Date.now();
       tx.update(users).set({ passwordHash, passwordResetAt: now }).where(eq(users.id, found.userId)).run();
       tx.update(resetTokens).set({ usedAt: now }).where(eq(resetTokens.id, found.id)).run();
-      tx.insert(adminLog).values({ at: now, message: `${found.username} set a new password with a reset link` }).run();
+      tx.insert(adminLog)
+        .values({ at: now, message: `${found.username} set a new password with a reset link` })
+        .run();
       return { id: found.userId, username: found.username, passwordResetAt: now };
     });
 
@@ -175,8 +165,6 @@ function findOpenReset(db: DbLike, token: string) {
     .select({ id: resetTokens.id, userId: resetTokens.userId, username: users.username })
     .from(resetTokens)
     .innerJoin(users, eq(users.id, resetTokens.userId))
-    .where(
-      and(eq(resetTokens.tokenHash, sha256(token)), isNull(resetTokens.usedAt), gt(resetTokens.expiresAt, Date.now())),
-    )
+    .where(and(eq(resetTokens.tokenHash, sha256(token)), isNull(resetTokens.usedAt), gt(resetTokens.expiresAt, Date.now())))
     .get();
 }
