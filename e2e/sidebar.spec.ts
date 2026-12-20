@@ -24,6 +24,7 @@ test('the left column collapses to icons, is remembered, and expands again', asy
   await expect(logo).toHaveCount(1);
   await expect(sidebar.getByRole('link', { name: 'We Cooked' })).toHaveCount(0);
   const logoBox = (await logo.boundingBox())!;
+  expect(logoBox.y - (await sidebar.boundingBox())!.y).toBeLessThan(30);
   const recipesBox = (await sidebar.getByRole('link', { name: 'Recipes' }).boundingBox())!;
   expect(recipesBox.y - (logoBox.y + logoBox.height)).toBeLessThan(30);
 
@@ -38,6 +39,7 @@ test('the left column collapses to icons, is remembered, and expands again', asy
   await shot(page, 'sidebar-collapsed-logo-hover');
   await page.mouse.move(600, 400);
   await expect(expandIcon).toHaveCSS('opacity', '0');
+  await expect(pot).toHaveCSS('opacity', '1');
 
   // Icons still go places; the choice survives a reload.
   await sidebar.getByRole('link', { name: 'Household settings' }).click();
@@ -49,6 +51,7 @@ test('the left column collapses to icons, is remembered, and expands again', asy
   await page.keyboard.press('Tab');
   await expect(logo).toBeFocused();
   await expect(expandIcon).toHaveCSS('opacity', '1');
+  await expect(pot).toHaveCSS('opacity', '0');
   await page.keyboard.press('Enter');
   await expect(sidebar.getByRole('button', { name: 'Collapse sidebar' })).toBeVisible();
   await expect(sidebar.getByRole('link', { name: 'We Cooked' })).toBeVisible();

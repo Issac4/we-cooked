@@ -41,8 +41,6 @@ function useCollapsed() {
   return [collapsed, set] as const;
 }
 
-const toggleButton = 'flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-[9px] text-muted hover:bg-line/60 hover:text-ink';
-
 /** Desktop: just the icons, so pages like the meal plan get the full width. */
 function SidebarRail({ onExpand }: { onExpand: () => void }) {
   const { me } = useMe();
@@ -130,7 +128,13 @@ function Sidebar() {
           <Logo />
           <span className="text-lg font-bold tracking-tight">We Cooked</span>
         </Link>
-        <button type="button" onClick={() => setCollapsed(true)} aria-label="Collapse sidebar" title="Collapse sidebar" className={`${toggleButton} -mr-2`}>
+        <button
+          type="button"
+          onClick={() => setCollapsed(true)}
+          aria-label="Collapse sidebar"
+          title="Collapse sidebar"
+          className="-mr-2 flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-[9px] text-muted hover:bg-line/60 hover:text-ink"
+        >
           <PanelLeftClose size={18} aria-hidden="true" />
         </button>
       </div>
