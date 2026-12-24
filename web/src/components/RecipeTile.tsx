@@ -21,15 +21,15 @@ export function RecipeTile({ recipe, removeFrom }: { recipe: RecipeCard; removeF
       >
         <div className="relative">
           <RecipePhoto id={recipe.id} photo={recipe.coverPhoto} className="h-[150px] w-full" />
-          {recipe.needsReview && <span className="absolute top-2.5 left-2.5 rounded-full bg-warn-soft px-2.5 py-0.5 text-xs font-semibold text-warn-ink">Added by AI · needs review</span>}
+          {recipe.needsReview && <span className="absolute top-2.5 left-2.5 rounded-full bg-warn-soft px-2.5 py-0.5 text-label font-semibold text-warn-ink">Added by AI · needs review</span>}
         </div>
         <div className="flex flex-col gap-1.5 px-4 pt-3.5 pb-4">
           <div>
-            <div className="text-base leading-[22px] font-semibold">{recipe.title}</div>
-            {recipe.otherName && <div className="text-[13px] text-muted">{recipe.otherName}</div>}
+            <div className="text-body font-semibold">{recipe.title}</div>
+            {recipe.otherName && <div className="text-secondary text-muted">{recipe.otherName}</div>}
           </div>
           {(time || recipe.servings || recipe.rating) && (
-            <div className="flex flex-wrap gap-x-3 text-[13px] text-ink-2">
+            <div className="flex flex-wrap gap-x-3 text-secondary text-ink-2">
               {recipe.rating && (
                 <span className="inline-flex items-center gap-1" aria-label={`Rated ${recipe.rating.average} out of 5 by ${recipe.rating.count}`}>
                   <Heart size={13} className="text-heart" fill="currentColor" strokeWidth={0} aria-hidden="true" />
@@ -40,7 +40,7 @@ export function RecipeTile({ recipe, removeFrom }: { recipe: RecipeCard; removeF
               {recipe.servings && <span>Serves {recipe.servings}</span>}
             </div>
           )}
-          {recipe.tags.length > 0 && <div className="text-xs text-muted">{recipe.tags.map((t) => t.name).join(' · ')}</div>}
+          {recipe.tags.length > 0 && <div className="text-secondary text-muted">{recipe.tags.map((t) => t.name).join(' · ')}</div>}
           {removeFrom && <span className="h-7" aria-hidden="true" />}
         </div>
       </Link>
@@ -51,7 +51,7 @@ export function RecipeTile({ recipe, removeFrom }: { recipe: RecipeCard; removeF
             membership.mutate({ collectionId: removeFrom.id, recipeIds: [recipe.id], add: false }, { onError: (err) => toast.error(formError(err) ?? `Could not remove it from ${removeFrom.name}`) })
           }
           disabled={membership.isPending}
-          className="absolute bottom-3 left-4 cursor-pointer text-[13px] text-muted underline hover:text-danger"
+          className="absolute bottom-3 left-4 cursor-pointer text-secondary text-muted underline hover:text-danger"
         >
           Remove from {removeFrom.name}
         </button>

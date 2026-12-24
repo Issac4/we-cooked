@@ -31,10 +31,10 @@ export function PlacesPage() {
   return (
     <div className="flex max-w-3xl flex-col gap-5">
       <div className="flex flex-col gap-1">
-        <Link to="/settings" className="inline-flex w-fit items-center gap-1 text-[13px] font-semibold text-muted no-underline hover:text-ink">
+        <Link to="/settings" className="inline-flex w-fit items-center gap-1 text-secondary font-semibold text-muted no-underline hover:text-ink">
           <ChevronLeft size={14} aria-hidden="true" /> Household settings
         </Link>
-        <h1 className="text-[28px] leading-9 font-bold tracking-tight">Places we eat out</h1>
+        <h1 className="text-title font-bold tracking-tight">Places we eat out</h1>
         <p className="text-muted">Restaurants and takeaways on the meal plan. Rename one and every meal there updates. Two names for the same place? Edit one and merge it into the other.</p>
       </div>
 
@@ -58,7 +58,7 @@ export function PlacesPage() {
                 type="button"
                 aria-pressed={sort === k}
                 onClick={() => setSort(k)}
-                className={`h-[34px] cursor-pointer rounded-[9px] px-3 text-[13px] font-semibold ${sort === k ? 'bg-surface text-ink shadow-sm' : 'text-muted'}`}
+                className={`h-[34px] cursor-pointer rounded-[9px] px-3 text-secondary font-semibold ${sort === k ? 'bg-surface text-ink shadow-sm' : 'text-muted'}`}
               >
                 {SORTS[k].label}
               </button>
@@ -70,8 +70,8 @@ export function PlacesPage() {
         </div>
 
         {places.isError && <Alert>{formError(places.error)}</Alert>}
-        {places.data && total === 0 && <p className="text-[13px] text-muted">None yet. Tick “Eating out or takeaway” when adding a meal, or add one here.</p>}
-        {total > 0 && shown.length === 0 && <p className="text-[13px] text-muted">No place matches “{query.trim()}”.</p>}
+        {places.data && total === 0 && <p className="text-secondary text-muted">None yet. Tick “Eating out or takeaway” when adding a meal, or add one here.</p>}
+        {total > 0 && shown.length === 0 && <p className="text-secondary text-muted">No place matches “{query.trim()}”.</p>}
         {shown.length > 0 && (
           <ul className="flex flex-col" aria-label="Places">
             {shown.map((p) => (
@@ -79,7 +79,7 @@ export function PlacesPage() {
                 <Store size={16} className="shrink-0 text-warn-ink" aria-hidden="true" />
                 <div className="flex min-w-0 flex-1 flex-col">
                   <span className="font-semibold break-words">{p.name}</span>
-                  <span className="text-[13px] text-muted">
+                  <span className="text-secondary text-muted">
                     {p.timesEaten === 0 ? 'Not on the plan yet' : `${p.timesEaten === 1 ? 'Once' : `${p.timesEaten} times`} · last ${dateLabel(p.lastDate!, { weekday: false, year: true })}`}
                   </span>
                 </div>

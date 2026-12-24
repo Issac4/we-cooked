@@ -79,7 +79,7 @@ export function Menu({ label, items, align = 'left', trigger }: { label: string;
                 setOpen(false);
                 item.onSelect();
               }}
-              className={`cursor-pointer rounded-lg px-2.5 py-2 text-left text-[13px] hover:bg-sidebar disabled:cursor-default disabled:opacity-40 ${item.danger ? 'text-danger' : 'text-ink'}`}
+              className={`cursor-pointer rounded-lg px-2.5 py-2 text-left text-secondary hover:bg-sidebar disabled:cursor-default disabled:opacity-40 ${item.danger ? 'text-danger' : 'text-ink'}`}
             >
               {item.label}
             </button>

@@ -24,9 +24,9 @@ export function DayList({ view, days, actions, onEditEvent }: { view: PlanView; 
             <a
               key={d.iso}
               href={`#day-${d.iso}`}
-              className={`flex flex-col items-center rounded-[10px] py-1.5 leading-4 no-underline ${look} ${red && d.iso !== today ? 'text-holiday' : d.iso === today ? '' : 'text-ink-2'}`}
+              className={`flex flex-col items-center rounded-[10px] py-1.5 no-underline ${look} ${red && d.iso !== today ? 'text-holiday' : d.iso === today ? '' : 'text-ink-2'}`}
             >
-              <span className="text-[11px]">{d.dow}</span>
+              <span className="text-label">{d.dow}</span>
               <span className="font-bold">{d.day}</span>
             </a>
           );
@@ -39,7 +39,7 @@ export function DayList({ view, days, actions, onEditEvent }: { view: PlanView; 
             key={e.id}
             type="button"
             onClick={() => onEditEvent(e)}
-            className={`flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2.5 text-left text-[13px] ${e.away ? `${AWAY_BG} border border-dashed border-muted text-ink-2` : EVENT_LOOK[e.color].chip}`}
+            className={`flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2.5 text-left text-secondary ${e.away ? `${AWAY_BG} border border-dashed border-muted text-ink-2` : EVENT_LOOK[e.color].chip}`}
           >
             {e.away && <Plane size={15} aria-hidden="true" />}
             <span>
@@ -63,17 +63,17 @@ export function DayList({ view, days, actions, onEditEvent }: { view: PlanView; 
         };
         return (
           <section key={d.iso} id={`day-${d.iso}`} className={`flex scroll-mt-4 flex-col gap-2 rounded-2xl border border-line p-3.5 ${away ? AWAY_BG : 'bg-surface'}`}>
-            <h2 className={`text-base font-bold ${d.weekend || holiday ? 'text-holiday' : ''} ${past.has(d.iso) ? 'opacity-50' : ''}`}>
+            <h2 className={`text-subheading font-bold ${d.weekend || holiday ? 'text-holiday' : ''} ${past.has(d.iso) ? 'opacity-50' : ''}`}>
               {d.iso === today ? 'Today · ' : ''}
               {d.dow} {d.day} {d.month}
-              {holiday && <span className="ml-2 text-xs font-semibold">{holiday}</span>}
-              {away && <span className="ml-2 text-xs font-semibold text-muted">Away · {away.name}</span>}
+              {holiday && <span className="ml-2 text-label font-semibold">{holiday}</span>}
+              {away && <span className="ml-2 text-label font-semibold text-muted">Away · {away.name}</span>}
             </h2>
             {gap(null)}
             {view.rows.map((row) => (
               <Fragment key={row.id}>
                 <div className="flex items-start gap-2.5 border-t border-line pt-2">
-                  <span className="w-[76px] shrink-0 pt-1.5 text-xs font-semibold text-muted">{row.name}</span>
+                  <span className="w-[76px] shrink-0 pt-1.5 text-secondary font-semibold text-muted">{row.name}</span>
                   <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                     {view.entries
                       .filter((e) => e.date === d.iso && e.rowId === row.id)
@@ -90,7 +90,7 @@ export function DayList({ view, days, actions, onEditEvent }: { view: PlanView; 
                         <Plus size={14} aria-hidden="true" />
                       </button>
                     ) : (
-                      !view.entries.some((e) => e.date === d.iso && e.rowId === row.id) && <span className="pt-1.5 text-[13px] text-muted">–</span>
+                      !view.entries.some((e) => e.date === d.iso && e.rowId === row.id) && <span className="pt-1.5 text-secondary text-muted">–</span>
                     )}
                   </div>
                 </div>

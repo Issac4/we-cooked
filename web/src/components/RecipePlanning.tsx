@@ -91,11 +91,11 @@ export function AddToPlanButton({ recipeId, title }: { recipeId: number; title: 
                     return next;
                   })
                 }
-                className={`flex size-[54px] cursor-pointer flex-col items-center justify-center rounded-xl border leading-4 ${
+                className={`flex size-[54px] cursor-pointer flex-col items-center justify-center rounded-xl border ${
                   on ? 'border-accent bg-accent text-on-accent' : `border-line-strong bg-surface ${red ? 'text-holiday' : 'text-ink-2'} ${away(d.iso) ? 'opacity-50' : ''}`
                 }`}
               >
-                <span className="text-xs">{d.dow}</span>
+                <span className="text-label">{d.dow}</span>
                 <span className="font-semibold">{d.day}</span>
               </button>
             );
@@ -108,7 +108,7 @@ export function AddToPlanButton({ recipeId, title }: { recipeId: number; title: 
               type="button"
               aria-pressed={chosenRow === r.id}
               onClick={() => setRowId(r.id)}
-              className={`cursor-pointer rounded-full border px-[13px] py-[7px] text-[13px] font-medium ${chosenRow === r.id ? 'border-ink bg-ink text-page' : 'border-line-strong bg-surface text-ink-2'}`}
+              className={`cursor-pointer rounded-full border px-[13px] py-[7px] text-secondary font-medium ${chosenRow === r.id ? 'border-ink bg-ink text-page' : 'border-line-strong bg-surface text-ink-2'}`}
             >
               {r.name}
             </button>
@@ -116,7 +116,7 @@ export function AddToPlanButton({ recipeId, title }: { recipeId: number; title: 
         </div>
         {formError(add.error) && <Alert>{formError(add.error)}</Alert>}
         <div className="flex items-center justify-between gap-3">
-          <span className="text-[13px] text-muted">Pick several days at once, in a row or not.</span>
+          <span className="text-secondary text-muted">Pick several days at once, in a row or not.</span>
           <Button
             disabled={!days.size || !chosenRow}
             busy={add.isPending}
@@ -191,17 +191,17 @@ export function CookingHistory({ recipeId }: { recipeId: number }) {
   return (
     <section className="flex flex-col gap-2.5 rounded-2xl border border-line bg-surface px-5 py-4" aria-labelledby="history-title">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="history-title" className="text-base font-bold">
+        <h2 id="history-title" className="text-subheading font-bold">
           Cooking history
         </h2>
-        <span className="text-[13px] text-muted">
+        <span className="text-secondary text-muted">
           {cooked ? `On the plan ${cooked} ${cooked === 1 ? 'time' : 'times'} in the past year · last ${dateLabel(last!)}` : 'Not on the plan in the past year'}
           {next ? ` · next ${dateLabel(next)}` : ''}
         </span>
       </div>
       <div ref={scroller} data-testid="history-scroll" className="overflow-x-auto">
         <div className="flex w-max flex-col gap-1">
-          <div className="flex h-3.5 gap-[3px] pl-[33px] text-[11px] leading-[14px] text-muted" aria-hidden="true">
+          <div className="flex h-4 gap-[3px] pl-[33px] text-label text-muted" aria-hidden="true">
             {weeks.map((w, i) => (
               <span key={i} className="w-[11px] shrink-0 overflow-visible whitespace-nowrap">
                 {w.label}
@@ -209,7 +209,7 @@ export function CookingHistory({ recipeId }: { recipeId: number }) {
             ))}
           </div>
           <div className="flex gap-[3px]">
-            <div className="grid w-[30px] grid-rows-[repeat(7,11px)] gap-[3px] text-[10px] leading-[11px] text-muted" aria-hidden="true">
+            <div className="grid w-[30px] grid-rows-[repeat(7,11px)] items-center gap-[3px] text-label text-muted" aria-hidden="true">
               <span />
               <span>Mon</span>
               <span />
@@ -232,7 +232,7 @@ export function CookingHistory({ recipeId }: { recipeId: number }) {
           </div>
         </div>
       </div>
-      <div className="flex flex-wrap gap-4 text-xs text-muted">
+      <div className="flex flex-wrap gap-4 text-secondary text-muted">
         <span className="flex items-center gap-1.5">
           <span className="size-[11px] rounded-[2px] bg-accent" /> On the meal plan
         </span>

@@ -10,7 +10,7 @@ export function PlacesCard() {
   return (
     <Card className="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h2 className="text-lg font-bold">Places we eat out</h2>
+        <h2 className="text-heading font-bold">Places we eat out</h2>
         <p className="text-muted">
           Restaurants and takeaways on the meal plan{n === undefined ? '' : n === 0 ? ' · none yet' : ` · ${n === 1 ? '1 place' : `${n} places`}`}. Rename, add map links, merge duplicates.
         </p>

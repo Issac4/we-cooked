@@ -94,7 +94,7 @@ function SidebarRail({ onExpand }: { onExpand: () => void }) {
           className="relative flex size-11 cursor-pointer items-center justify-center rounded-[10px] text-ink-2 hover:bg-line/60"
         >
           <SlidersHorizontal size={18} aria-hidden="true" />
-          {tags.length > 0 && <span className="absolute top-1 right-1 flex size-4 items-center justify-center rounded-full bg-accent text-[10px] font-bold text-on-accent">{tags.length}</span>}
+          {tags.length > 0 && <span className="absolute top-1 right-1 flex size-4 items-center justify-center rounded-full bg-accent text-label font-bold text-on-accent">{tags.length}</span>}
         </button>
       )}
       <div className="mt-auto flex flex-col items-center gap-2 border-t border-line pt-4">
@@ -127,7 +127,7 @@ function Sidebar() {
       <div className="flex items-center justify-between gap-2">
         <Link to="/" className="flex items-center gap-2.5 text-ink no-underline">
           <Logo />
-          <span className="text-lg font-bold tracking-tight">We Cooked</span>
+          <span className="text-subheading font-bold tracking-tight">We Cooked</span>
         </Link>
         <button
           type="button"
@@ -161,7 +161,7 @@ function Sidebar() {
       <div className="mt-auto flex flex-col gap-2 border-t border-line pt-4">
         <ThemeSwitch className="mb-1" />
         {me && (
-          <NavLink to="/trash" className={({ isActive }) => `flex items-center gap-2 px-1 text-[13px] no-underline ${isActive ? 'font-semibold text-accent-ink' : 'text-muted hover:text-ink'}`}>
+          <NavLink to="/trash" className={({ isActive }) => `flex items-center gap-2 px-1 text-secondary no-underline ${isActive ? 'font-semibold text-accent-ink' : 'text-muted hover:text-ink'}`}>
             <Trash2 size={14} aria-hidden="true" /> Trash
           </NavLink>
         )}
@@ -170,7 +170,7 @@ function Sidebar() {
             <Avatar name={me.username} />
             <span className="flex min-w-0 flex-col">
               <span className="truncate font-semibold">{me.username}</span>
-              <span className="text-xs text-muted">Me · settings and API keys</span>
+              <span className="text-secondary text-muted">Me · settings and API keys</span>
             </span>
           </NavLink>
         ) : (
@@ -185,7 +185,7 @@ function Sidebar() {
 
 function BottomTabs() {
   const { me } = useMe();
-  const tab = ({ isActive }: { isActive: boolean }) => `flex w-16 flex-col items-center gap-0.5 text-[11px] no-underline ${isActive ? 'font-semibold text-accent-ink' : 'text-muted'}`;
+  const tab = ({ isActive }: { isActive: boolean }) => `flex w-16 flex-col items-center gap-0.5 text-label no-underline ${isActive ? 'font-semibold text-accent-ink' : 'text-muted'}`;
   return (
     <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 flex h-[72px] items-center justify-around border-t border-line bg-surface px-2 pb-[max(8px,env(safe-area-inset-bottom))] md:hidden">
       <NavLink to="/" end className={tab}>
@@ -221,7 +221,7 @@ function BottomTabs() {
 
 export function Avatar({ name }: { name: string }) {
   const initials = [...name.trim()].slice(0, 2).join('').toUpperCase();
-  return <span className="flex size-[34px] shrink-0 items-center justify-center rounded-full bg-accent-soft text-[13px] font-bold text-accent-ink">{initials}</span>;
+  return <span className="flex size-[34px] shrink-0 items-center justify-center rounded-full bg-accent-soft text-secondary font-bold text-accent-ink">{initials}</span>;
 }
 
 /** Shown on every page after /admin reset this member's password. */

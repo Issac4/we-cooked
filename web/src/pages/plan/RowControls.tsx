@@ -35,12 +35,12 @@ export function RowLabel({ row, index, rows, editing }: { row: PlanRow; index: n
             onChange={(e) => setName(e.target.value)}
             onBlur={() => setRenaming(false)}
             onKeyDown={(e) => e.key === 'Escape' && setRenaming(false)}
-            className="h-8 w-full rounded-lg border border-line-strong bg-surface px-2 text-[13px]"
+            className="h-8 w-full rounded-lg border border-line-strong bg-surface px-2 text-secondary"
           />
         </form>
       ) : (
         <div className="flex items-start justify-between gap-1">
-          <span className="pt-1 pl-1 leading-[18px] font-semibold">{row.name}</span>
+          <span className="pt-1 pl-1 font-semibold">{row.name}</span>
           {editing && (
             <Menu
               label={`Options for row ${row.name}`}
@@ -59,7 +59,7 @@ export function RowLabel({ row, index, rows, editing }: { row: PlanRow; index: n
           )}
         </div>
       )}
-      {(order.error || remove.error || rename.error) && <span className="text-xs text-danger">{formError(order.error ?? remove.error ?? rename.error)}</span>}
+      {(order.error || remove.error || rename.error) && <span className="text-secondary text-danger">{formError(order.error ?? remove.error ?? rename.error)}</span>}
     </div>
   );
 }

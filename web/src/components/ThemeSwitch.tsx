@@ -19,7 +19,7 @@ export function ThemeSwitch({ className = '' }: { className?: string }) {
           aria-pressed={choice === value}
           title={value === 'auto' ? 'Follow this device’s setting' : undefined}
           onClick={() => setTheme(value)}
-          className={`flex h-8 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[9px] text-[13px] font-semibold ${
+          className={`flex h-8 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[9px] text-secondary font-semibold ${
             choice === value ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'
           }`}
         >

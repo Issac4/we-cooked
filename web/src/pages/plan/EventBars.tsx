@@ -18,11 +18,11 @@ export function BetweenChip({ event, onEdit, draggable = false, faded = false }:
       {...drag.attributes}
       {...drag.listeners}
       aria-label={`${eventTimeLabel(event) ? `${eventTimeLabel(event)} ` : ''}${event.name}${draggable ? ', drag to move' : ''}`}
-      className={`flex w-full cursor-pointer items-start gap-1.5 rounded-lg px-2 py-1 text-left text-[12px] leading-4 ${EVENT_LOOK[event.color].chip} ${drag.isDragging ? 'shadow-lg' : faded ? FADED_CHIP : ''}`}
+      className={`flex w-full cursor-pointer items-start gap-1 rounded-lg px-1.5 py-1 text-left text-secondary ${EVENT_LOOK[event.color].chip} ${drag.isDragging ? 'shadow-lg' : faded ? FADED_CHIP : ''}`}
     >
-      <CalendarClock size={12} className="mt-0.5 shrink-0" aria-hidden="true" />
+      <CalendarClock size={12} className="mt-1 shrink-0" aria-hidden="true" />
       <span className="flex min-w-0 flex-1 flex-col">
-        {eventTimeLabel(event) && <strong className="font-semibold tabular-nums">{eventTimeLabel(event)}</strong>}
+        {eventTimeLabel(event) && <strong className="font-semibold tracking-tight tabular-nums">{eventTimeLabel(event)}</strong>}
         <span className="[overflow-wrap:anywhere]">{event.name}</span>
       </span>
     </button>
@@ -50,7 +50,7 @@ function GapCell({
     <div
       ref={drop.setNodeRef}
       data-testid={`gap-${day.iso}-${afterRowId ?? 'top'}`}
-      className={`flex min-h-2 flex-col gap-1 border-r border-line px-2 last:border-r-0 ${events.length ? 'py-1.5' : dragging ? 'py-1' : ''} ${drop.isOver ? 'bg-accent-soft' : dragging ? 'bg-sidebar/70' : ''}`}
+      className={`flex min-h-2 flex-col gap-1 border-r border-line px-1.5 last:border-r-0 ${events.length ? 'py-1.5' : dragging ? 'py-1' : ''} ${drop.isOver ? 'bg-accent-soft' : dragging ? 'bg-sidebar/70' : ''}`}
     >
       {events.map((e) => (
         <BetweenChip key={e.id} event={e} onEdit={onEdit} draggable faded={faded} />
@@ -78,7 +78,7 @@ export function GapBand({
 }) {
   if (!dragging && events.length === 0) return null;
   return (
-    <div className="grid grid-cols-[116px_repeat(7,minmax(126px,1fr))] border-b border-line bg-page/60">
+    <div className="grid grid-cols-[128px_repeat(7,minmax(126px,1fr))] border-b border-line bg-page/60">
       <div className="border-r border-line" />
       {days.map((d) => (
         <GapCell key={d.iso} day={d} afterRowId={afterRowId} events={events.filter((e) => e.from === d.iso).sort(byTime)} onEdit={onEdit} dragging={dragging} faded={past.has(d.iso)} />
@@ -91,8 +91,8 @@ export function GapBand({
 export function EventBars({ events, days, onEdit }: { events: PlanEvent[]; days: DayInfo[]; onEdit: (e: PlanEvent) => void }) {
   if (events.length === 0) return null;
   return (
-    <div className="grid grid-cols-[116px_repeat(7,minmax(126px,1fr))] gap-y-1 border-b border-line py-1.5">
-      <div className="row-span-full flex items-center px-4 text-xs font-semibold tracking-[0.06em] text-muted uppercase" style={{ gridRow: `1 / span ${events.length}` }}>
+    <div className="grid grid-cols-[128px_repeat(7,minmax(126px,1fr))] gap-y-1 border-b border-line py-1.5">
+      <div className="row-span-full flex items-center px-4 text-label font-semibold tracking-[0.06em] text-muted uppercase" style={{ gridRow: `1 / span ${events.length}` }}>
         Events
       </div>
       {events.map((e, i) => {
@@ -102,7 +102,7 @@ export function EventBars({ events, days, onEdit }: { events: PlanEvent[]; days:
             type="button"
             onClick={() => onEdit(e)}
             style={{ gridColumn: barColumns(e, days), gridRow: i + 1 }}
-            className={`mx-1.5 flex min-h-[34px] cursor-pointer items-center gap-2 rounded-lg px-3 text-left text-[13px] ${e.away ? `${AWAY_BG} border border-dashed border-muted text-ink-2` : EVENT_LOOK[e.color].chip}`}
+            className={`mx-1.5 flex min-h-[34px] cursor-pointer items-center gap-2 rounded-lg px-3 text-left text-secondary ${e.away ? `${AWAY_BG} border border-dashed border-muted text-ink-2` : EVENT_LOOK[e.color].chip}`}
           >
             {e.away && <Plane size={14} className="shrink-0" aria-hidden="true" />}
             <span className="truncate">

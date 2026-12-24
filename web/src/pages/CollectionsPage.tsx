@@ -16,7 +16,7 @@ export function CollectionsPage() {
     <div className="flex max-w-2xl flex-col gap-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[28px] leading-9 font-bold tracking-tight">Collections</h1>
+          <h1 className="text-title font-bold tracking-tight">Collections</h1>
           <p className="text-muted">Themes you group recipes into.</p>
         </div>
         {me && (
@@ -34,9 +34,9 @@ export function CollectionsPage() {
               <span className="size-3.5 shrink-0 rounded-[4px]" style={{ background: colorHex(c.color) }} aria-hidden="true" />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="font-semibold">{c.name}</span>
-                {c.description && <span className="truncate text-[13px] text-muted">{c.description}</span>}
+                {c.description && <span className="truncate text-secondary text-muted">{c.description}</span>}
               </span>
-              <span className="text-[13px] text-muted">
+              <span className="text-secondary text-muted">
                 {c.recipeCount} {c.recipeCount === 1 ? 'recipe' : 'recipes'}
               </span>
               <ChevronRight size={16} className="text-muted" aria-hidden="true" />

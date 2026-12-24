@@ -13,10 +13,10 @@ function AuthLayout({ title, intro, children }: { title: string; intro?: ReactNo
       <div className="flex w-full max-w-sm flex-col gap-6">
         <Link to="/" className="flex items-center gap-2.5 self-center text-ink no-underline">
           <Logo />
-          <span className="text-lg font-bold tracking-tight">We Cooked</span>
+          <span className="text-subheading font-bold tracking-tight">We Cooked</span>
         </Link>
         <div className="rounded-2xl border border-line bg-surface p-6">
-          <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
+          <h1 className="text-title font-bold tracking-tight">{title}</h1>
           {intro && <div className="mt-1 text-muted">{intro}</div>}
           <div className="mt-5">{children}</div>
         </div>
@@ -74,9 +74,9 @@ export function LoginPage() {
         <Button type="submit" busy={login.isPending}>
           Sign in
         </Button>
-        <p className="text-[13px] text-muted">Forgot your password? Ask someone in your household to make you a reset link on the admin page.</p>
+        <p className="text-secondary text-muted">Forgot your password? Ask someone in your household to make you a reset link on the admin page.</p>
       </form>
-      <p className="mt-5 border-t border-line pt-4 text-center text-[13px]">
+      <p className="mt-5 border-t border-line pt-4 text-center text-secondary">
         <Link to="/">Browse recipes without signing in</Link>
       </p>
     </AuthLayout>
@@ -147,7 +147,7 @@ export function JoinPage() {
         <Button type="submit" busy={join.isPending}>
           Join
         </Button>
-        <p className="text-[13px] text-muted">This device stays signed in, so you won’t be asked again here.</p>
+        <p className="text-secondary text-muted">This device stays signed in, so you won’t be asked again here.</p>
       </form>
     </AuthLayout>
   );

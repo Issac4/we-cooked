@@ -17,16 +17,10 @@ function DayChip({ day, on, home, note, onClick, red }: { day: DayInfo; on: bool
       ? 'border-accent bg-accent text-on-accent'
       : `border-line-strong bg-surface ${red ? 'text-holiday' : 'text-ink-2'}`;
   return (
-    <button
-      type="button"
-      aria-pressed={on}
-      disabled={home}
-      onClick={onClick}
-      className={`flex size-[58px] cursor-pointer flex-col items-center justify-center rounded-xl border leading-[15px] ${look}`}
-    >
-      <span className="text-[11px]">{day.dow}</span>
+    <button type="button" aria-pressed={on} disabled={home} onClick={onClick} className={`flex h-[66px] w-[58px] cursor-pointer flex-col items-center justify-center rounded-xl border ${look}`}>
+      <span className="text-label">{day.dow}</span>
       <span className="font-bold">{day.day}</span>
-      <span className="text-[10px] leading-3">{note ?? ''}</span>
+      <span className="text-label">{note ?? ''}</span>
     </button>
   );
 }
@@ -129,7 +123,7 @@ function AddEntryForm({ target, onClose, week, awayDates, redDates, rows }: AddE
       wide
     >
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="plan-dish" className="text-[13px] font-semibold text-ink-2">
+        <label htmlFor="plan-dish" className="text-secondary font-semibold text-ink-2">
           Type a dish, or search your recipes
         </label>
         <input
@@ -148,7 +142,7 @@ function AddEntryForm({ target, onClose, week, awayDates, redDates, rows }: AddE
           placeholder="e.g. soy chicken, or “Leftovers”"
           className="h-[46px] rounded-xl border-2 border-accent bg-surface px-3.5"
         />
-        <label className="flex w-fit cursor-pointer items-center gap-2 pt-1 text-[13px]">
+        <label className="flex w-fit cursor-pointer items-center gap-2 pt-1 text-secondary">
           <input type="checkbox" checked={eatingOut} onChange={(e) => setEatingOut(e.target.checked)} className="size-[18px] accent-accent" />
           <span>
             <span className="font-semibold">Eating out or takeaway</span>
@@ -158,7 +152,7 @@ function AddEntryForm({ target, onClose, week, awayDates, redDates, rows }: AddE
       </div>
       {!editing && (
         <div className="flex flex-col gap-2">
-          <span className="text-[13px] font-semibold text-ink-2">Also add to</span>
+          <span className="text-secondary font-semibold text-ink-2">Also add to</span>
           <div role="group" aria-label="Also add to these days" className="flex flex-wrap gap-1.5">
             {week.map((d) => (
               <DayChip
@@ -182,8 +176,8 @@ function AddEntryForm({ target, onClose, week, awayDates, redDates, rows }: AddE
         </div>
       )}
       <div className="flex flex-col gap-1">
-        <span className="text-xs font-semibold tracking-[0.06em] text-muted uppercase">{q ? 'Matches' : 'Recently planned'}</span>
-        {suggestions.length === 0 && <p className="text-[13px] text-muted">Nothing planned yet. Type a dish above.</p>}
+        <span className="text-label font-semibold tracking-[0.06em] text-muted uppercase">{q ? 'Matches' : 'Recently planned'}</span>
+        {suggestions.length === 0 && <p className="text-secondary text-muted">Nothing planned yet. Type a dish above.</p>}
         {suggestions.map((s, i) => (
           <button
             key={`${s.recipeId ?? (s.placeId ? `p${s.placeId}` : 't')}-${s.label}-${s.kind}`}
@@ -193,12 +187,12 @@ function AddEntryForm({ target, onClose, week, awayDates, redDates, rows }: AddE
             className={`flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-[10px] px-3 py-2 text-left ${i === 0 ? 'bg-accent-soft' : 'bg-page hover:bg-sidebar'}`}
           >
             <span className="font-medium">{s.kind === 'No recipe link' ? `${editing ? 'Use' : 'Add'} “${s.label}”${eatingOut ? ' as a new place' : ' as text'}` : s.label}</span>
-            <span className="shrink-0 text-xs text-muted">{s.kind === 'No recipe link' && eatingOut ? 'Eating out' : s.kind}</span>
+            <span className="shrink-0 text-label text-muted">{s.kind === 'No recipe link' && eatingOut ? 'Eating out' : s.kind}</span>
           </button>
         ))}
       </div>
       {formError(add.error ?? edit.error) && <Alert>{formError(add.error ?? edit.error)}</Alert>}
-      <p className="text-xs text-muted">
+      <p className="text-secondary text-muted">
         {editing ? 'Enter picks the highlighted line. The meal stays on the same day and row.' : 'Enter picks the highlighted line. For other weeks, use Repeat… in the entry’s menu.'}
       </p>
     </Dialog>

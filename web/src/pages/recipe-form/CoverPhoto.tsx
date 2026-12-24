@@ -18,7 +18,7 @@ export function CoverPhoto({ value, onChange }: { value: string | null; onChange
   const uploading = upload.isPending && upload.variables?.round === round.current;
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-[13px] font-semibold text-ink-2">Cover photo</span>
+      <span className="text-secondary font-semibold text-ink-2">Cover photo</span>
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex h-[120px] w-[180px] items-center justify-center overflow-hidden rounded-xl border border-dashed border-line-strong bg-page text-muted">
           {value ? <img src={photoUrl(value, 'thumb')} alt="Cover photo preview" className="h-full w-full object-cover" /> : <ImagePlus size={28} aria-hidden="true" />}

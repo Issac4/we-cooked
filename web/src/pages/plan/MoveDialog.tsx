@@ -37,7 +37,7 @@ function MoveForm({ entry, onClose, rows }: MoveProps & { entry: PlanEntry }) {
     <Dialog open onClose={onClose} title={`Move or copy “${entry.label}”`}>
       <TextField label="Day" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
       <label className="flex flex-col gap-1.5">
-        <span className="text-[13px] font-semibold text-ink-2">Row</span>
+        <span className="text-secondary font-semibold text-ink-2">Row</span>
         <select value={rowId} onChange={(e) => setRowId(Number(e.target.value))} className="h-11 rounded-[10px] border border-line-strong bg-surface px-3">
           {rows.map((r) => (
             <option key={r.id} value={r.id}>

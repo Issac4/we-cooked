@@ -107,8 +107,8 @@ function RecipeView({ id }: { id: number }) {
             </div>
           )}
           <div>
-            <h1 className="text-[34px] leading-[42px] font-bold tracking-tight">{r.title}</h1>
-            {r.otherName && <p className="mt-0.5 text-xl text-muted">{r.otherName}</p>}
+            <h1 className="text-title font-bold tracking-tight">{r.title}</h1>
+            {r.otherName && <p className="mt-0.5 text-subheading text-muted">{r.otherName}</p>}
           </div>
           {r.rating && <RatingLine rating={r.rating} />}
           {(r.prepMins || r.cookMins) && (
@@ -128,7 +128,7 @@ function RecipeView({ id }: { id: number }) {
           {r.tags.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {r.tags.map((t) => (
-                <Link key={t.id} to={`/?tags=${t.id}`} className="rounded-full border border-line-strong bg-surface px-3 py-[5px] text-[13px] text-ink-2 no-underline">
+                <Link key={t.id} to={`/?tags=${t.id}`} className="rounded-full border border-line-strong bg-surface px-3 py-[5px] text-secondary text-ink-2 no-underline">
                   {t.name}
                 </Link>
               ))}
@@ -163,7 +163,7 @@ function RecipeView({ id }: { id: number }) {
           )}
           {trash.isError && <Alert>{formError(trash.error)}</Alert>}
           {reviewed.isError && <Alert>{formError(reviewed.error)}</Alert>}
-          <p className="text-[13px] text-muted">
+          <p className="text-secondary text-muted">
             Added by {r.createdBy ?? 'a former member'} on {formatDate(r.createdAt)}
             {r.updatedAt !== r.createdAt && ` · last edited by ${r.updatedBy ?? 'a former member'} on ${formatDate(r.updatedAt)}`}
           </p>

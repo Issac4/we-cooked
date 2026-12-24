@@ -55,15 +55,15 @@ function Cell({
   const drop = useDroppable({ id: `cell:${day.iso}:${row.id}`, data: { date: day.iso, rowId: row.id } });
   const bg = away ? AWAY_BG : drop.isOver ? 'bg-accent-soft/60' : today ? 'bg-accent-soft/25' : red ? 'bg-holiday/[0.03]' : '';
   return (
-    <div ref={drop.setNodeRef} className={`flex ${actions.editing ? 'min-h-[104px]' : 'min-h-[64px]'} flex-col gap-1.5 border-r border-line p-2 last:border-r-0 ${bg}`}>
+    <div ref={drop.setNodeRef} className={`flex ${actions.editing ? 'min-h-[104px]' : 'min-h-[64px]'} flex-col gap-1.5 border-r border-line px-1.5 py-2 last:border-r-0 ${bg}`}>
       {entries.map((e) => (
         <EntryChip key={e.id} entry={e} actions={actions} draggable faded={past} />
       ))}
       {away ? (
         <div className="mt-auto flex flex-col items-start">
-          <span className="text-xs font-semibold text-muted">Away</span>
+          <span className="text-label font-semibold text-muted">Away</span>
           {actions.editing && (
-            <button type="button" onClick={() => actions.add({ date: day.iso, row })} className="cursor-pointer py-0.5 text-xs text-muted underline">
+            <button type="button" onClick={() => actions.add({ date: day.iso, row })} className="cursor-pointer py-0.5 text-secondary text-muted underline">
               Add anyway
             </button>
           )}
@@ -164,8 +164,8 @@ export function WeekGrid({ view, days, actions, onEditEvent }: { view: PlanView;
     >
       <div className="overflow-x-auto rounded-2xl border border-line bg-surface">
         <div className="min-w-[1010px]">
-          <div className="grid grid-cols-[116px_repeat(7,minmax(126px,1fr))] border-b border-line bg-page">
-            <div className="flex items-end px-4 py-2.5 text-xs text-muted">{view.holidays.length ? 'Holidays in red' : ''}</div>
+          <div className="grid grid-cols-[128px_repeat(7,minmax(126px,1fr))] border-b border-line bg-page">
+            <div className="flex items-end px-4 py-2.5 text-secondary text-muted">{view.holidays.length ? 'Holidays in red' : ''}</div>
             {days.map((d) => {
               const isToday = d.iso === today;
               const holiday = holidays.get(d.iso);
@@ -175,9 +175,9 @@ export function WeekGrid({ view, days, actions, onEditEvent }: { view: PlanView;
                   key={d.iso}
                   className={`flex flex-col items-center gap-px px-1.5 pt-2 pb-1.5 ${isToday ? 'bg-accent-soft' : ''} ${red ? 'text-holiday' : isToday ? 'text-accent-ink' : 'text-ink-2'} ${past.has(d.iso) ? 'opacity-50' : ''}`}
                 >
-                  <span className="text-xs font-semibold tracking-[0.06em] uppercase">{isToday ? 'Today' : d.dow}</span>
-                  <span className="text-lg font-bold">{d.day}</span>
-                  <span className="min-h-[14px] text-center text-[11px] leading-[14px] font-semibold">{holiday ?? ''}</span>
+                  <span className="text-label font-semibold tracking-[0.06em] uppercase">{isToday ? 'Today' : d.dow}</span>
+                  <span className="text-subheading font-bold">{d.day}</span>
+                  <span className="min-h-4 text-center text-label font-semibold">{holiday ?? ''}</span>
                 </div>
               );
             })}
@@ -186,7 +186,7 @@ export function WeekGrid({ view, days, actions, onEditEvent }: { view: PlanView;
           <GapBand days={days} past={past} afterRowId={null} events={inGap(null)} onEdit={onEditEvent} dragging={draggingEvent} />
           {view.rows.map((row, ri) => (
             <Fragment key={row.id}>
-              <div className="grid grid-cols-[116px_repeat(7,minmax(126px,1fr))] border-b border-line">
+              <div className="grid grid-cols-[128px_repeat(7,minmax(126px,1fr))] border-b border-line">
                 <RowLabel row={row} index={ri} rows={view.rows} editing={actions.editing} />
                 {days.map((d) => (
                   <Cell

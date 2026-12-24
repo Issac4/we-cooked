@@ -49,7 +49,7 @@ function SearchBox() {
         placeholder="Search recipes, ingredients…"
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        className="h-11 w-full rounded-xl border border-line-strong bg-surface pr-3.5 pl-10 text-ink placeholder:text-muted sm:w-[280px]"
+        className="h-11 w-full rounded-xl border border-line-strong bg-surface pr-2 pl-9 text-ink placeholder:text-muted sm:w-[280px] sm:pr-3.5 sm:pl-10"
       />
     </div>
   );
@@ -101,12 +101,12 @@ function CollectionHeader({ collection, onAdd }: { collection: Collection; onAdd
   const href = useCollectionHref();
   return (
     <div className="flex flex-col gap-2">
-      <Link to={href(null)} className="flex items-center gap-1 self-start text-[13px] font-semibold no-underline">
+      <Link to={href(null)} className="flex items-center gap-1 self-start text-secondary font-semibold no-underline">
         <ChevronLeft size={14} aria-hidden="true" /> All recipes
       </Link>
       <div className="flex flex-wrap items-center gap-2.5">
         <span className="size-3.5 rounded-[4px]" style={{ background: colorHex(collection.color) }} aria-hidden="true" />
-        <h1 className="text-[28px] leading-9 font-bold tracking-tight">{collection.name}</h1>
+        <h1 className="text-title font-bold tracking-tight">{collection.name}</h1>
       </div>
       {collection.description && <p className="text-ink-2">{collection.description}</p>}
       {me && (
@@ -172,7 +172,7 @@ export function RecipesPage() {
           </div>
         ) : (
           <div>
-            <h1 className="text-[28px] leading-9 font-bold tracking-tight">All recipes</h1>
+            <h1 className="text-title font-bold tracking-tight">All recipes</h1>
             <p className="text-muted">{list.isPending ? 'Loading…' : countLabel}</p>
           </div>
         )}
@@ -194,14 +194,14 @@ export function RecipesPage() {
             type="button"
             onClick={() => filters.setCollection(null)}
             aria-label={`Leave collection ${collection.name}`}
-            className="flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-line-strong bg-surface pr-2.5 pl-3.5 text-[13px] md:hidden"
+            className="flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-line-strong bg-surface pr-2.5 pl-3.5 text-secondary md:hidden"
           >
             <span className="size-2 rounded-[2px]" style={{ background: colorHex(collection.color) }} />
             {collection.name}
             <X size={14} aria-hidden="true" />
           </button>
         )}
-        {filters.tags.length > 0 && <span className="hidden text-[13px] text-muted md:inline">Filtered by</span>}
+        {filters.tags.length > 0 && <span className="hidden text-secondary text-muted md:inline">Filtered by</span>}
         <ActiveFilterChips />
       </div>
 
@@ -213,7 +213,7 @@ export function RecipesPage() {
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-line-strong bg-surface px-6 py-14 text-center">
           {filters.hasFilters ? (
             <>
-              <p className="text-base font-semibold">{collection ? `No matches in ${collection.name}` : 'No recipes match'}</p>
+              <p className="text-body font-semibold">{collection ? `No matches in ${collection.name}` : 'No recipes match'}</p>
               <p className="text-muted">Try removing a filter or a word from the search.</p>
               <div className="flex flex-wrap justify-center gap-2">
                 <Button variant="secondary" onClick={filters.clear}>
@@ -228,13 +228,13 @@ export function RecipesPage() {
             </>
           ) : collection ? (
             <>
-              <p className="text-base font-semibold">Nothing in {collection.name} yet</p>
+              <p className="text-body font-semibold">Nothing in {collection.name} yet</p>
               <p className="text-muted">{me ? 'Pick recipes to add, or use “+ Collection” on any recipe.' : 'Nothing has been added yet.'}</p>
               {me && <Button onClick={() => setAdding(true)}>Add recipes</Button>}
             </>
           ) : (
             <>
-              <p className="text-base font-semibold">No recipes yet</p>
+              <p className="text-body font-semibold">No recipes yet</p>
               <p className="text-muted">{me ? 'Add the first one, or ask an AI agent to add some for you.' : 'Nothing has been added yet.'}</p>
               {me && (
                 <Link to="/recipes/new" className="flex h-11 items-center rounded-xl bg-accent px-[18px] font-semibold text-on-accent no-underline hover:text-on-accent">

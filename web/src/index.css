@@ -12,6 +12,39 @@
 @theme {
   --font-sans: 'Inter Variable', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', system-ui, sans-serif;
 
+  /*
+   * The text sizes: these are the only ones. Tailwind's own (text-sm, text-lg, ...) are switched off,
+   * and each size sets its line height too, so no text-[13px] or leading-* next to it.
+   * Nothing people read goes below text-secondary; text-label is for short labels and badges.
+   */
+  --text-*: initial;
+  /* Page title: the recipe's name, Meal plan, Shopping list (32 / 40) */
+  --text-title: 2rem;
+  --text-title--line-height: 2.5rem;
+  /* Section heading: Ingredients, Preparation, Cooking, dialog titles (22 / 30) */
+  --text-heading: 1.375rem;
+  --text-heading--line-height: 1.875rem;
+  /* Between a heading and body: a recipe's other name, day numbers on the plan (20 / 28) */
+  --text-subheading: 1.25rem;
+  --text-subheading--line-height: 1.75rem;
+  /* Recipe text, read from arm's length: ingredients (18 / 28) and steps (18 / 30) */
+  --text-recipe: 1.125rem;
+  --text-recipe--line-height: 1.75rem;
+  --text-step: 1.125rem;
+  --text-step--line-height: 1.875rem;
+  /* Body: most text, forms, menus; the default (16 / 24) */
+  --text-body: 1rem;
+  --text-body--line-height: 1.5rem;
+  /* The number in a step's circle (15 / 20) */
+  --text-step-number: 0.9375rem;
+  --text-step-number--line-height: 1.25rem;
+  /* Secondary: meal names on the plan, tags, hints, details, small buttons (14 / 20) */
+  --text-secondary: 0.875rem;
+  --text-secondary--line-height: 1.25rem;
+  /* Small label: "TO BUY", "SOURCE", badges, holiday names (12 / 16) */
+  --text-label: 0.75rem;
+  --text-label--line-height: 1rem;
+
   --color-page: var(--wc-page);
   --color-sidebar: var(--wc-sidebar);
   --color-surface: var(--wc-surface);
@@ -148,8 +181,8 @@
   body {
     margin: 0;
     font-family: var(--font-sans);
-    font-size: 14px;
-    line-height: 20px;
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
     -webkit-font-smoothing: antialiased;
   }
 }

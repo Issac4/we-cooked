@@ -12,7 +12,7 @@ export function RowInput({ label, error, className = '', ...props }: InputHTMLAt
     <label className={`flex min-w-0 flex-col gap-1 ${className}`}>
       <span className="sr-only">{label}</span>
       <input {...props} aria-invalid={error ? true : undefined} className={inputCls(error)} />
-      {error && <span className="text-xs text-danger">{error}</span>}
+      {error && <span className="text-secondary text-danger">{error}</span>}
     </label>
   );
 }
@@ -36,8 +36,8 @@ export function SectionCard({ title, hint, children }: { title: string; hint?: s
   return (
     <section className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5">
       <div>
-        <h2 className="text-lg font-bold">{title}</h2>
-        {hint && <p className="text-[13px] text-muted">{hint}</p>}
+        <h2 className="text-heading font-bold">{title}</h2>
+        {hint && <p className="text-secondary text-muted">{hint}</p>}
       </div>
       {children}
     </section>

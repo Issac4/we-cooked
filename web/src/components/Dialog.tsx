@@ -52,10 +52,10 @@ export function Dialog({ open, onClose, title, children, wide = false }: { open:
       {open && (
         <div className="flex max-h-[85vh] flex-col gap-4 overflow-y-auto p-5">
           <div className="flex items-center justify-between gap-2">
-            <h2 id={titleId} className="text-lg font-bold">
+            <h2 id={titleId} className="text-heading font-bold">
               {title}
             </h2>
-            <button type="button" onClick={onClose} aria-label="Close" className="flex size-9 cursor-pointer items-center justify-center rounded-[10px] bg-sidebar">
+            <button type="button" onClick={onClose} aria-label="Close" className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-[10px] bg-sidebar">
               <X size={16} />
             </button>
           </div>

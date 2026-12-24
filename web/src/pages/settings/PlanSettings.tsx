@@ -45,15 +45,15 @@ function EventColourNames({ saved }: { saved: EventColorNames }) {
     >
       <div>
         <span className="font-semibold">Event colours</span>
-        <p className="text-[13px] text-muted">
+        <p className="text-secondary text-muted">
           Name the colours you use for events, like red for “Important”. The names show in a key above the week and when picking a colour. Leave a colour blank if it means nothing in particular.
         </p>
       </div>
       <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
         {EVENT_COLORS.map((c) => (
-          <label key={c} className="flex items-center gap-2.5">
+          <label key={c} className="flex min-w-0 items-center gap-2.5">
             <span className={`size-6 shrink-0 rounded-full ${EVENT_LOOK[c].dot}`} aria-hidden="true" />
-            <span className="w-[72px] shrink-0 text-[13px] font-semibold text-ink-2">{EVENT_LOOK[c].label}</span>
+            <span className="w-[72px] shrink-0 text-secondary font-semibold text-ink-2">{EVENT_LOOK[c].label}</span>
             <input
               value={names[c] ?? ''}
               onChange={(e) => setNames({ ...names, [c]: e.target.value })}
@@ -116,7 +116,7 @@ export function PlanSettings() {
   return (
     <>
       <Card className="flex flex-col gap-3">
-        <h2 className="text-lg font-bold">Meal plan</h2>
+        <h2 className="text-heading font-bold">Meal plan</h2>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="font-semibold">Week starts on</span>
           <div role="group" aria-label="Week starts on" className="flex rounded-xl bg-sidebar p-[3px]">
@@ -138,7 +138,7 @@ export function PlanSettings() {
 
       <Card className="flex flex-col gap-3.5">
         <div>
-          <h2 className="text-lg font-bold">Public holidays</h2>
+          <h2 className="text-heading font-bold">Public holidays</h2>
           <p className="text-muted">
             Shown in red on the meal plan, like weekends. Dates come from a built-in holiday calendar covering 200+ countries and their provinces or states, updated with each app update.
           </p>
@@ -169,7 +169,7 @@ export function PlanSettings() {
           }}
         >
           <label className="flex min-w-[200px] flex-1 flex-col gap-1.5">
-            <span className="text-[13px] font-semibold text-ink-2">Country</span>
+            <span className="text-secondary font-semibold text-ink-2">Country</span>
             <select
               value={country}
               onChange={(e) => {
@@ -187,7 +187,7 @@ export function PlanSettings() {
             </select>
           </label>
           <label className="flex min-w-[200px] flex-1 flex-col gap-1.5">
-            <span className="text-[13px] font-semibold text-ink-2">Province / state (optional)</span>
+            <span className="text-secondary font-semibold text-ink-2">Province / state (optional)</span>
             <select
               value={region}
               onChange={(e) => setRegion(e.target.value)}
@@ -208,8 +208,8 @@ export function PlanSettings() {
         </form>
 
         <div className="flex flex-col gap-1.5">
-          <span className="text-xs font-semibold tracking-[0.06em] text-muted uppercase">Coming up (next 4 months)</span>
-          {upcoming.data?.length === 0 && <span className="text-[13px] text-muted">No holidays coming up.</span>}
+          <span className="text-label font-semibold tracking-[0.06em] text-muted uppercase">Coming up (next 4 months)</span>
+          {upcoming.data?.length === 0 && <span className="text-secondary text-muted">No holidays coming up.</span>}
           {upcoming.data?.map((h) => (
             <div key={h.date} className="flex items-center justify-between gap-3 border-t border-line py-2">
               <span>
@@ -240,7 +240,7 @@ export function PlanSettings() {
             </div>
           ))}
           {s.hiddenHolidays.length > 0 && (
-            <p className="text-[13px] text-muted">
+            <p className="text-secondary text-muted">
               Hidden: {s.hiddenHolidays.map(fmt).join(', ')}.{' '}
               <button type="button" disabled={busy} onClick={() => save.mutate({ hiddenHolidays: [] })} className="cursor-pointer font-semibold text-accent disabled:cursor-wait disabled:opacity-50">
                 Show them again

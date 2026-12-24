@@ -21,12 +21,8 @@ export function EntryChip({ entry, actions, draggable = false, faded = false }: 
       aria-label={entry.label}
     >
       {entry.recipeId ? (
-        <Link
-          to={`/recipes/${entry.recipeId}`}
-          draggable={false}
-          className={`flex min-w-0 flex-1 gap-1.5 rounded-lg px-2 py-1.5 text-[13px] leading-[17px] font-medium no-underline hover:text-accent-ink ${look}`}
-        >
-          <BookOpen size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
+        <Link to={`/recipes/${entry.recipeId}`} draggable={false} className={`flex min-w-0 flex-1 gap-1 rounded-lg px-2 py-1.5 text-secondary font-medium no-underline hover:text-accent-ink ${look}`}>
+          <BookOpen size={13} className="mt-[3px] shrink-0" aria-hidden="true" />
           <span className="min-w-0 break-words">{entry.label}</span>
         </Link>
       ) : entry.eatingOut && entry.mapsUrl ? (
@@ -36,18 +32,18 @@ export function EntryChip({ entry, actions, draggable = false, faded = false }: 
           rel="noreferrer"
           draggable={false}
           title="Open in Google Maps"
-          className={`flex min-w-0 flex-1 gap-1.5 rounded-lg px-2 py-1.5 text-[13px] leading-[17px] font-medium no-underline hover:underline ${look}`}
+          className={`flex min-w-0 flex-1 gap-1 rounded-lg px-2 py-1.5 text-secondary font-medium no-underline hover:underline ${look}`}
         >
-          <Store size={13} className="mt-0.5 shrink-0" aria-label="Eating out" />
+          <Store size={13} className="mt-[3px] shrink-0" aria-label="Eating out" />
           <span className="min-w-0 break-words">{entry.label}</span>
         </a>
       ) : entry.eatingOut ? (
-        <span className={`flex min-w-0 flex-1 gap-1.5 rounded-lg px-2 py-1.5 text-[13px] leading-[17px] font-medium ${look}`}>
-          <Store size={13} className="mt-0.5 shrink-0" aria-label="Eating out" />
+        <span className={`flex min-w-0 flex-1 gap-1 rounded-lg px-2 py-1.5 text-secondary font-medium ${look}`}>
+          <Store size={13} className="mt-[3px] shrink-0" aria-label="Eating out" />
           <span className="min-w-0 break-words">{entry.label}</span>
         </span>
       ) : (
-        <span className={`min-w-0 flex-1 rounded-lg px-2 py-1.5 text-[13px] leading-[17px] break-words ${look}`}>{entry.label}</span>
+        <span className={`min-w-0 flex-1 rounded-lg px-2 py-1.5 text-secondary break-words ${look}`}>{entry.label}</span>
       )}
       {actions.editing && (
         <Menu

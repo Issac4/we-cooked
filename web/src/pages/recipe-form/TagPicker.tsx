@@ -38,7 +38,7 @@ function NewTag({ group, onCreated }: { group: TagGroup; onCreated: (id: number)
   });
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="cursor-pointer rounded-full border border-dashed border-muted px-3 py-[7px] text-[13px] font-semibold text-ink-2">
+      <button type="button" onClick={() => setOpen(true)} className="cursor-pointer rounded-full border border-dashed border-muted px-3 py-[7px] text-secondary font-semibold text-ink-2">
         + New
       </button>
     );
@@ -58,7 +58,7 @@ function NewTag({ group, onCreated }: { group: TagGroup; onCreated: (id: number)
           if (e.key === 'Escape') setOpen(false);
         }}
         placeholder="Name"
-        className="h-[34px] w-32 rounded-full border border-line-strong bg-surface px-3 text-[13px]"
+        className="h-[34px] w-32 rounded-full border border-line-strong bg-surface px-3 text-secondary"
       />
       <Button size="sm" busy={create.isPending} disabled={!name.trim()} onClick={() => create.mutate()}>
         Add
@@ -76,7 +76,7 @@ export function TagPicker({ groups, value, onChange }: { groups: TagGroup[]; val
     <div className="flex flex-col gap-4">
       {groups.map((g) => (
         <div key={g.id} className="flex flex-col gap-2">
-          <h3 className="text-[13px] font-semibold text-ink-2">{g.name}</h3>
+          <h3 className="text-secondary font-semibold text-ink-2">{g.name}</h3>
           <div className="flex flex-wrap items-center gap-1.5">
             {g.tags.map((t) => (
               <Pill key={t.id} active={value.includes(t.id)} onClick={() => toggle(t.id)}>

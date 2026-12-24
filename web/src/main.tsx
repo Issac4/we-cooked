@@ -20,6 +20,8 @@ function Toasts() {
       offset={{ bottom: 'var(--wc-toast-bottom, 88px)' }}
       mobileOffset={{ bottom: 'var(--wc-toast-bottom-mobile, 16px)' }}
       closeButton
+      // Sonner's own sizes are 13px and 12px.
+      toastOptions={{ classNames: { toast: 'text-secondary!', actionButton: 'text-secondary!' } }}
       theme={choice === 'auto' ? 'system' : choice}
     />
   );
