@@ -52,7 +52,7 @@ function RecipeView({ id }: { id: number }) {
               .then(() => {
                 qc.invalidateQueries({ queryKey: queryKeys.recipes.all });
                 qc.invalidateQueries({ queryKey: queryKeys.collections });
-                navigate(`/recipes/${id}`);
+                navigate(`/recipes/${id}`, { state });
               })
               .catch((err) => toast.error(formError(err) ?? 'Could not bring it back. Try from the Trash.'));
           },

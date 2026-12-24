@@ -148,10 +148,22 @@ test.describe.serial('filters and the way back to the list', () => {
     await expect(page).toHaveURL(filteredList());
   });
 
+  test('the way back survives moving the recipe to the Trash and undoing it', async () => {
+    await openFromFilteredList();
+    page.once('dialog', (d) => d.accept());
+    await page.getByRole('button', { name: 'Move to Trash' }).click();
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByRole('heading', { name: 'Turnip Cake', level: 1 })).toBeVisible();
+    await expect(backLink()).toHaveAttribute('href', filteredList());
+  });
+
   test('a recipe opened directly or from the meal plan goes back to all recipes', async () => {
-    await page.goto(`/recipes/${recipeId}`);
-    await backLink().click();
-    await expect(page).toHaveURL('/');
+    // A shared link opens in its own tab.
+    const shared = await page.context().newPage();
+    await shared.goto(`/recipes/${recipeId}`);
+    await shared.getByRole('main').getByRole('link', { name: 'All recipes' }).click();
+    await expect(shared).toHaveURL('/');
+    await shared.close();
 
     // Even right after using a filtered list.
     await page.request.post('/api/plan/entries', { headers: SAME_ORIGIN, data: { dates: ['2026-12-08'], rowId: 1, recipeId } });

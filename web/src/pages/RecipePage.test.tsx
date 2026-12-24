@@ -48,6 +48,31 @@ afterEach(() => {
 });
 
 describe('recipe page', () => {
+  it.each([
+    ['the list it was opened from', { listSearch: '?tags=3&q=rice' }, '/?tags=3&q=rice'],
+    ['the whole list when opened directly', null, '/'],
+    ['the whole list when the state is something else', { listSearch: 5 }, '/'],
+    ['the whole list when the state is not even an object', 'x', '/'],
+  ])('links back to %s, also when the recipe cannot be shown', async (_, state, href) => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    qc.setQueryData(queryKeys.me, { user: null });
+    qc.setQueryData(queryKeys.recipe.one(1), recipe(1, 'Congee'));
+    const router = createMemoryRouter([{ path: '/recipes/:id', element: <RecipePage /> }], { initialEntries: [{ pathname: '/recipes/1', state }] });
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={qc}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>,
+      );
+    });
+    const link = (text: string) => [...container.querySelectorAll('a')].find((a) => a.textContent?.trim() === text)?.getAttribute('href');
+    expect(link('All recipes')).toBe(href);
+
+    // Recipe 3 is "not found".
+    await act(async () => router.navigate('/recipes/3', { state }));
+    await vi.waitFor(() => expect(link('Back to all recipes')).toBe(href));
+  });
+
   it('starts afresh when going straight to another recipe', async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
     qc.setQueryData(queryKeys.me, { user: null });
