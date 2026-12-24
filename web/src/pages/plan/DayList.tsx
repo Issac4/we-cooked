@@ -73,7 +73,7 @@ export function DayList({ view, days, actions, onEditEvent }: { view: PlanView; 
             {view.rows.map((row) => (
               <Fragment key={row.id}>
                 <div className="flex items-start gap-2.5 border-t border-line pt-2">
-                  <span className="w-[76px] shrink-0 pt-1.5 text-secondary font-semibold text-muted">{row.name}</span>
+                  <span className="w-[76px] shrink-0 pt-1.5 text-secondary font-semibold break-words text-muted">{row.name}</span>
                   <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                     {view.entries
                       .filter((e) => e.date === d.iso && e.rowId === row.id)

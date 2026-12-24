@@ -54,6 +54,13 @@ test('text sizes: recipe, meal plan and shopping list follow the scale and fit a
   await page.goto(`/plan?week=${DAY}`);
   await expect(page.getByRole('link', { name: LONG })).toBeVisible();
   await expectNoSidewaysScroll(page);
+  // On the phone's day cards a long row name wraps instead of running into the meals.
+  expect(
+    await page
+      .getByText(LONG_ROW, { exact: true })
+      .first()
+      .evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(0);
   await page.goto('/settings');
   await expect(page.getByLabel('Lavender means')).toBeVisible();
   await expectNoSidewaysScroll(page);
