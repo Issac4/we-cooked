@@ -240,8 +240,8 @@ export type RecipeHistory = z.infer<typeof RecipeHistory>;
 
 // ---------- Shopping list ----------
 
-/** One planned meal that uses an ingredient. amount is "200 g", or "" when not measured. */
-export const ShoppingUse = z.object({ date: z.string(), row: z.string(), title: z.string(), amount: z.string() });
+/** One planned meal that uses an ingredient. amount is "200 g", or "" when not measured; optional when that recipe can do without it. */
+export const ShoppingUse = z.object({ date: z.string(), row: z.string(), title: z.string(), amount: z.string(), optional: z.boolean() });
 export type ShoppingUse = z.infer<typeof ShoppingUse>;
 
 /** An ingredient needed this week, counted once per meal that uses it. */
@@ -264,6 +264,8 @@ export const ShoppingList = z.object({
   to: z.string(),
   /** Planned meals with a recipe that were counted. */
   meals: z.number(),
+  /** The same meals counted per day, so the page can show only some days. Days with none are left out. */
+  mealsByDay: z.record(z.string(), z.number()),
   items: z.array(ShoppingItem),
   typed: z.array(ShoppingTyped),
 });
@@ -273,10 +275,15 @@ export type ShoppingList = z.infer<typeof ShoppingList>;
 export const SproutStatus = z.object({ url: z.string().nullable() });
 export type SproutStatus = z.infer<typeof SproutStatus>;
 
-/** Names of the ticked items for the week starting on from. */
+/** The days shopped for (each once, at most the week the page shows) and the names of the ticked items. */
 export const SendToSprout = z
   .object({
-    from: IsoDate,
+    // Missing from a page opened before days could be chosen: refused later, with a message that page can show.
+    days: z
+      .array(IsoDate)
+      .max(7)
+      .default([])
+      .transform((days) => [...new Set(days)].sort()),
     items: z.array(z.string().max(200)).max(1000),
     typed: z.array(z.string().max(1000)).max(1000),
   })

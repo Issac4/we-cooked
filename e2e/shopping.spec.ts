@@ -88,3 +88,73 @@ test('shopping list on a phone', async ({ browser }) => {
   await page.getByRole('button', { name: /Copy list/ }).click();
   await shot(page, 'shopping-list-phone');
 });
+
+test('shopping list: select all or none, and shop for some days', async ({ browser }) => {
+  const { page } = await newMember(browser, 'Day shopper', 'member-password-1', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  // A week no other test plans in; Wed–Fri again.
+  const [wed, thu, fri] = ['2027-09-15', '2027-09-16', '2027-09-17'];
+  const ing = (name: string, quantity: number, unit: string, note = '') => ({ name, quantity, unit, note });
+  const recipe = async (title: string, items: ReturnType<typeof ing>[]) =>
+    (await (await page.request.post('/api/recipes', { headers: SAME_ORIGIN, data: { title, ingredients: [{ name: '', items }], steps: [{ section: 'cooking', text: 'Cook.' }] } })).json())
+      .id as number;
+  const pie = await recipe('Leek pie (days)', [ing('Leek', 2, ''), ing('Day salt', 1, 'tsp'), ing('Chives', 5, 'g', 'optional')]);
+  const soup = await recipe('Leek soup (days)', [ing('Leek', 3, ''), ing('Cream', 100, 'ml')]);
+  const rows: { id: number; name: string }[] = (await (await page.request.get(`/api/plan?from=${wed}&to=${wed}`)).json()).rows;
+  const dinner = rows.find((r) => r.name === 'Dinner')!.id;
+  const plan = (data: object) => page.request.post('/api/plan/entries', { headers: SAME_ORIGIN, data: { rowId: dinner, ...data } });
+  await plan({ dates: [wed], recipeId: pie });
+  await plan({ dates: [thu], recipeId: soup });
+  await plan({ dates: [wed, fri], text: 'Greens' });
+  await page.request.put('/api/plan/staples', { headers: SAME_ORIGIN, data: { name: 'Day salt', staple: true } });
+
+  await page.goto(`/plan/shopping?week=${wed}`);
+  const box = (name: string) => page.getByRole('checkbox', { name, exact: true });
+  const copy = (n: number) => page.getByRole('button', { name: `Copy list (${n})` });
+  await expect(copy(2)).toBeVisible();
+
+  // All means everything: staples, optional and typed items too. Remembered like any tick.
+  await page.getByRole('button', { name: 'Select all' }).click();
+  await expect(copy(5)).toBeVisible();
+  for (const name of ['Leek × 2', 'Cream', 'Chives', 'Day salt', 'Greens × 2']) await expect(box(name)).toBeChecked();
+  await page.reload();
+  await expect(copy(5)).toBeVisible();
+  await page.getByRole('button', { name: 'Select none' }).click();
+  await expect(copy(0)).toBeDisabled();
+  await page.reload();
+  await expect(copy(0)).toBeDisabled();
+  await page.getByRole('button', { name: 'Select all' }).click();
+
+  // Every day is chosen at first. Without Wednesday: fewer items, counts and meals.
+  const day = (name: string) => page.getByRole('group', { name: 'Days to shop for' }).getByRole('button', { name });
+  await expect(page.getByRole('group', { name: 'Days to shop for' }).getByRole('button', { pressed: true })).toHaveCount(7);
+  await day('Wednesday 15 Sep').click();
+  await expect(page.getByText('From 1 planned meal with a recipe')).toBeVisible();
+  await expect(page.getByText('Thu dinner Leek soup (days) (3)', { exact: true })).toBeVisible();
+  await expect(box('Chives')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Check you still have' })).toHaveCount(0);
+  await shot(page, 'shopping-list-days-phone');
+  await copy(3).click();
+  await expect(page.getByText('Copied 3 items')).toBeVisible();
+  expect((await page.evaluate(() => navigator.clipboard.readText())).split('\n').sort()).toEqual(['Cream', 'Greens', 'Leek']);
+
+  // None only unticks what is on show: Wednesday's own items keep their ticks.
+  await page.getByRole('button', { name: 'Select none' }).click();
+  await expect(copy(0)).toBeVisible();
+  // The choice survives a reload.
+  await page.reload();
+  await expect(day('Wednesday 15 Sep')).toHaveAttribute('aria-pressed', 'false');
+  await page.getByRole('button', { name: 'All days' }).click();
+  await expect(box('Chives')).toBeChecked();
+  await expect(box('Leek × 2')).not.toBeChecked();
+
+  // No day, then a day with nothing planned, then another week, which starts with every day.
+  await page.getByRole('button', { name: 'Clear days' }).click();
+  await expect(page.getByText('Choose at least one day to see what to buy.')).toBeVisible();
+  await day('Tuesday 14 Sep').click();
+  await expect(page.getByText('Nothing to shop for on the chosen days.')).toBeVisible();
+  await page.getByRole('button', { name: 'Next week' }).click();
+  await expect(page.getByText('Nothing to shop for this week yet.')).toBeVisible();
+  await page.getByRole('button', { name: 'Previous week' }).click();
+  await expect(page.getByRole('group', { name: 'Days to shop for' }).getByRole('button', { pressed: true })).toHaveCount(7);
+});

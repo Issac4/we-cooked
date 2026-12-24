@@ -90,7 +90,7 @@ Then ask, for example: _"Add this recipe to We Cooked: https://…"_. The server
 
 ## Sending the shopping list to Sprout
 
-Sprout is the household's grocery list app. Once connected, the shopping list page has a **Send to Sprout** button. Ticked items go to a Sprout list's inbox with their quantity and one line per dish (dish and amount), and someone reviews them there before they reach a store.
+Sprout is the household's grocery list app. Once connected, the shopping list page has a **Send to Sprout** button. The ticked items for the chosen days go to a Sprout list's inbox with their quantity and one line per dish (dish and amount), and someone reviews them there before they reach a store.
 
 1. In Sprout, the list's owner opens the list menu (•••) → **Connect an app** → **Make a key**.
 2. Add both values to the server's `.env`, then run `docker compose up -d`:
@@ -100,7 +100,7 @@ SPROUT_URL=https://<your Sprout address>/api/connect/items
 SPROUT_KEY=sprout_…
 ```
 
-The key stays on the server and can only add to that one inbox. Sending a week again updates it instead of adding twice: items still waiting in the inbox that are no longer ticked are withdrawn. At least one item must be ticked, so a stray tap can never empty the inbox: to drop everything from a week, remove the items in Sprout's inbox. Ticks are kept per browser, so the last person to send decides. Failed sends are logged on the server with a short reason (never the key). Remove both lines to disconnect.
+The key stays on the server and can only add to that one inbox. Sprout keeps track per day. Sending a day again updates it instead of adding twice: items still waiting in the inbox that are no longer ticked, or no longer planned, for that day are withdrawn. Days that are not chosen are left alone, so Mon–Wed and Thu–Sun can be sent separately. At least one item must be ticked, so a stray tap can never empty the inbox: to drop everything, remove the items in Sprout's inbox. Ticks are kept per browser, so the last person to send decides. Failed sends are logged on the server with a short reason (never the key). Remove both lines to disconnect.
 
 `SPROUT_URL` must be the exact address Sprout shows, ending in `/api/connect/items`; the server will not start with a list page link or plain `http` (except `localhost` outside production).
 

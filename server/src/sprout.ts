@@ -1,9 +1,8 @@
-import { addDays, shoppingKey, startOfWeek, type SendToSprout, type SproutResult, SproutResult as SproutResultSchema } from '@wecooked/shared';
+import { shoppingKey, type SendToSprout, type SproutResult, SproutResult as SproutResultSchema } from '@wecooked/shared';
 import type { Config } from './config.js';
 import type { Db } from './db/index.js';
 import { HttpError } from './errors.js';
 import { shoppingList } from './plan/shopping.js';
-import { getSettings } from './settings/service.js';
 
 const TIMEOUT_MS = 15_000;
 /** Sprout takes names of up to 120 characters (counted as JavaScript does). */
@@ -39,35 +38,39 @@ function fail(message: string, reason: string): HttpError {
   return new HttpError(409, message);
 }
 
-/**
- * Sends one week's ticked items to the household's Sprout inbox, with every meal they are for.
- * The list is built again here, so the browser only says what is ticked. Sprout treats the same
- * week as the same batch: sending again updates what is waiting there and never duplicates.
- *
- * Failures are 409 rather than 502, because Cloudflare can replace the message of a 502.
- */
-export async function sendToSprout(db: Db, sprout: Config['sprout'], { from, items, typed }: SendToSprout): Promise<SproutResult> {
-  if (!sprout) throw new HttpError(409, 'Sprout is not connected. Add SPROUT_URL and SPROUT_KEY to the server settings.');
-  // The week's first day names the batch in Sprout. A page opened before "Week starts on" changed
-  // would name it differently, and Sprout would add the same groceries again.
-  if (startOfWeek(from, getSettings(db).weekStart) !== from) {
-    throw new HttpError(409, 'The day the week starts on has changed. Reload the page and send again.');
-  }
-  const list = shoppingList(db, from, addDays(from, 6));
-  const ticked = new Set(items.map(shoppingKey));
-  const tickedTyped = new Set(typed.map(shoppingKey));
-  const body = {
-    batch: from,
+/** What one day needs, out of what is ticked. Empty lists tell Sprout that nothing is needed that day. */
+function dayForSprout(db: Db, date: string, ticked: Set<string>, tickedTyped: Set<string>) {
+  const list = shoppingList(db, date, date);
+  return {
+    date,
     items: mergeByName(
-      list.items.filter((i) => ticked.has(shoppingKey(i.name))).map(({ name, optional, uses }) => ({ name, optional, uses })),
+      list.items.filter((i) => ticked.has(shoppingKey(i.name))).map(({ name, optional, uses }) => ({ name, optional, uses: uses.map(({ row, title, amount }) => ({ row, title, amount })) })),
       (a, b) => ({ ...a, optional: a.optional && b.optional, uses: [...a.uses, ...b.uses] }),
     ),
     typed: mergeByName(
-      list.typed.filter((t) => tickedTyped.has(shoppingKey(t.name))).map(({ name, slots }) => ({ name, slots })),
+      list.typed.filter((t) => tickedTyped.has(shoppingKey(t.name))).map(({ name, slots }) => ({ name, slots: slots.map(({ row }) => ({ row })) })),
       (a, b) => ({ ...a, slots: [...a.slots, ...b.slots] }),
     ),
   };
-  if (!body.items.length && !body.typed.length) throw new HttpError(409, 'The meal plan has changed and none of these items are on it now. Reload the page and try again.');
+}
+
+/**
+ * Sends the chosen days' ticked items to the household's Sprout inbox, with every meal they are for.
+ * The list is built again here, so the browser only says which days and what is ticked. Sprout keeps
+ * a record per day: sending a day again updates what is waiting for it, never duplicates, and leaves
+ * the days not sent alone. It shows an item needed on several days as one line.
+ *
+ * Failures are 409 rather than 502, because Cloudflare can replace the message of a 502.
+ */
+export async function sendToSprout(db: Db, sprout: Config['sprout'], { days, items, typed }: SendToSprout): Promise<SproutResult> {
+  if (!sprout) throw new HttpError(409, 'Sprout is not connected. Add SPROUT_URL and SPROUT_KEY to the server settings.');
+  if (!days.length) throw new HttpError(409, 'No days were chosen. Reload the page and send again.');
+  const ticked = new Set(items.map(shoppingKey));
+  const tickedTyped = new Set(typed.map(shoppingKey));
+  const body = { days: days.map((date) => dayForSprout(db, date, ticked, tickedTyped)) };
+  if (!body.days.some((d) => d.items.length || d.typed.length)) {
+    throw new HttpError(409, 'The meal plan has changed and none of these items are on it now. Reload the page and try again.');
+  }
 
   let res: Response;
   let text: string;
