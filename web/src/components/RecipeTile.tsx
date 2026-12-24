@@ -1,9 +1,9 @@
 import { toast } from 'sonner';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { Heart } from 'lucide-react';
 import type { Collection, RecipeCard } from '@wecooked/shared';
 import { useMembership } from '../lib/collections';
-import { formatMinutes } from '../lib/recipes';
+import { formatMinutes, listState } from '../lib/recipes';
 import { formError } from '../lib/api';
 import { RecipePhoto } from './RecipePhoto';
 
@@ -11,10 +11,12 @@ import { RecipePhoto } from './RecipePhoto';
 export function RecipeTile({ recipe, removeFrom }: { recipe: RecipeCard; removeFrom?: Collection }) {
   const time = formatMinutes((recipe.prepMins ?? 0) + (recipe.cookMins ?? 0));
   const membership = useMembership();
+  const { search } = useLocation();
   return (
     <div className="relative flex">
       <Link
         to={`/recipes/${recipe.id}`}
+        state={listState(search)}
         className="flex w-full flex-col overflow-hidden rounded-2xl border border-line bg-surface text-ink no-underline transition hover:border-line-strong hover:shadow-sm"
       >
         <div className="relative">

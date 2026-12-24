@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router';
+import { useLocation, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { Recipe, RecipeList, RECIPE_SORTS, TagGroup, type RecipeSort } from '@wecooked/shared';
@@ -28,11 +28,10 @@ export function useRecipe(id: number, { fresh = false } = {}) {
 /**
  * The recipe list's filters live in the address (?tags=1,2&q=soy&sort=title),
  * so a filtered view can be bookmarked or shared and survives a refresh.
+ * Change them only from the list itself: other pages do not show the filters.
  */
 export function useRecipeFilters() {
   const [params, setParams] = useSearchParams();
-  const location = useLocation();
-  const navigate = useNavigate();
 
   const tags = useMemo(
     () =>
@@ -50,13 +49,12 @@ export function useRecipeFilters() {
 
   const update = useCallback(
     (change: (p: URLSearchParams) => void, push = false) => {
-      const next = new URLSearchParams(location.pathname === '/' ? params : undefined);
+      const next = new URLSearchParams(params);
       change(next);
       for (const [k, v] of [...next.entries()]) if (!v) next.delete(k);
-      if (location.pathname === '/') setParams(next, { replace: !push });
-      else navigate(`/?${next.toString()}`);
+      setParams(next, { replace: !push });
     },
-    [location.pathname, navigate, params, setParams],
+    [params, setParams],
   );
 
   /** Opens a collection (or All recipes with null), keeping pills and search. */
@@ -90,6 +88,21 @@ export function useRecipeFilters() {
       }),
     setCollection,
   };
+}
+
+/**
+ * Links to a recipe from the list carry the list's filters (`?tags=…&q=…`) in the router's state,
+ * so "All recipes" on the recipe can go back to that same list. Opened any other way, there are none.
+ */
+export function listState(search: string) {
+  return { listSearch: search };
+}
+
+/** Where "All recipes" on a recipe goes: the list it was opened from, or the whole list. */
+export function useBackToList() {
+  const state: unknown = useLocation().state;
+  const search = state && typeof state === 'object' && 'listSearch' in state && typeof state.listSearch === 'string' ? state.listSearch : '';
+  return { pathname: '/', search };
 }
 
 /** Every recipe, for pickers. */

@@ -1,10 +1,10 @@
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { ChevronLeft } from 'lucide-react';
 import { photoUrl } from '@wecooked/shared';
 import { api, formError } from '../lib/api';
-import { formatMinutes, recipeIdFrom, useRecipe } from '../lib/recipes';
+import { formatMinutes, recipeIdFrom, useBackToList, useRecipe } from '../lib/recipes';
 import { useMe } from '../lib/session';
 import { Markdown } from '../components/Markdown';
 import { RatingLine } from '../components/Hearts';
@@ -28,6 +28,8 @@ function RecipeView({ id }: { id: number }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const recipe = useRecipe(id);
+  const { state } = useLocation();
+  const backToList = useBackToList();
 
   const trash = useMutation({
     mutationFn: () => api.del(`/recipes/${id}`),
@@ -50,7 +52,7 @@ function RecipeView({ id }: { id: number }) {
               .then(() => {
                 qc.invalidateQueries({ queryKey: queryKeys.recipes.all });
                 qc.invalidateQueries({ queryKey: queryKeys.collections });
-                navigate(`/recipes/${id}`);
+                navigate(`/recipes/${id}`, { state });
               })
               .catch((err) => toast.error(formError(err) ?? 'Could not bring it back. Try from the Trash.'));
           },
@@ -71,7 +73,7 @@ function RecipeView({ id }: { id: number }) {
     return (
       <div className="flex max-w-lg flex-col gap-3">
         <Alert>{formError(recipe.error)}</Alert>
-        <Link to="/">Back to all recipes</Link>
+        <Link to={backToList}>Back to all recipes</Link>
       </div>
     );
   }
@@ -79,7 +81,7 @@ function RecipeView({ id }: { id: number }) {
 
   return (
     <article className="flex max-w-[1060px] flex-col gap-7">
-      <Link to="/" className="flex items-center gap-1.5 self-start py-1.5 font-semibold no-underline">
+      <Link to={backToList} className="flex items-center gap-1.5 self-start py-1.5 font-semibold no-underline">
         <ChevronLeft size={16} aria-hidden="true" /> All recipes
       </Link>
 
@@ -143,6 +145,7 @@ function RecipeView({ id }: { id: number }) {
               <AddToPlanButton recipeId={r.id} title={r.title} />
               <Link
                 to={`/recipes/${r.id}/edit`}
+                state={state}
                 className="flex h-11 items-center rounded-xl border border-line-strong bg-surface px-[18px] font-semibold text-ink no-underline hover:bg-sidebar hover:text-ink"
               >
                 Edit
