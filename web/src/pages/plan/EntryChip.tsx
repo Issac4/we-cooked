@@ -3,10 +3,10 @@ import { useDraggable } from '@dnd-kit/core';
 import { BookOpen, Store } from 'lucide-react';
 import type { PlanEntry } from '@wecooked/shared';
 import { Menu } from '../../components/Menu';
-import type { Actions } from './planParts';
+import { FADED_CHIP, type Actions } from './planParts';
 
 /** One planned meal: a recipe link, a place (eating out) or plain text, with its menu while editing. */
-export function EntryChip({ entry, actions, draggable = false }: { entry: PlanEntry; actions: Actions; draggable?: boolean }) {
+export function EntryChip({ entry, actions, draggable = false, faded = false }: { entry: PlanEntry; actions: Actions; draggable?: boolean; faded?: boolean }) {
   const drag = useDraggable({ id: `entry:${entry.id}`, data: { entry }, disabled: !draggable || !actions.editing });
   const style = drag.transform ? { transform: `translate(${drag.transform.x}px, ${drag.transform.y}px)`, zIndex: 40, position: 'relative' as const } : undefined;
   const look = entry.recipeId ? 'bg-accent-soft text-accent-ink' : entry.eatingOut ? 'bg-warn-soft text-warn-ink' : 'bg-sidebar text-ink-2';
@@ -14,7 +14,7 @@ export function EntryChip({ entry, actions, draggable = false }: { entry: PlanEn
     <div
       ref={drag.setNodeRef}
       style={style}
-      className={`flex items-start gap-0.5 rounded-lg ${drag.isDragging ? 'shadow-lg' : ''}`}
+      className={`flex items-start gap-0.5 rounded-lg ${drag.isDragging ? 'shadow-lg' : faded ? FADED_CHIP : ''}`}
       {...drag.attributes}
       {...drag.listeners}
       role="group"

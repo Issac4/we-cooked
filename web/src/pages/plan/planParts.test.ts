@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PlanEvent, PlanRow } from '@wecooked/shared';
 import { weekDays } from '../../lib/plan';
-import { barColumns, betweenSlot, eventDates } from './planParts';
+import { barColumns, betweenSlot, eventDates, pastDays } from './planParts';
 
 const week = weekDays('2026-11-16'); // Mon 16 – Sun 22 Nov
 
@@ -34,5 +34,18 @@ describe('between-meals slots', () => {
     expect(betweenSlot({ afterRowId: 2 } as PlanEvent, rows)).toBe(2);
     expect(betweenSlot({ afterRowId: 9 } as PlanEvent, rows)).toBeNull();
     expect(betweenSlot({ afterRowId: null } as PlanEvent, rows)).toBeNull();
+  });
+});
+
+describe('days already over', () => {
+  it('are those before today, in the week that includes today', () => {
+    expect([...pastDays(week, '2026-11-18')]).toEqual(['2026-11-16', '2026-11-17']);
+    expect(pastDays(week, '2026-11-22').size).toBe(6);
+  });
+
+  it('are none on the first day of the week, or in a past or future week', () => {
+    expect(pastDays(week, '2026-11-16').size).toBe(0);
+    expect(pastDays(week, '2026-11-23').size).toBe(0);
+    expect(pastDays(week, '2026-11-15').size).toBe(0);
   });
 });

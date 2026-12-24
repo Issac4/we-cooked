@@ -13,6 +13,20 @@ export function eventDates(e: PlanEvent): string {
 /** The striped look of a day the household is away. */
 export const AWAY_BG = 'bg-[repeating-linear-gradient(135deg,var(--wc-sidebar)_0_8px,var(--wc-line)_8px_16px)]';
 
+/**
+ * Days already over in the week that includes today; they are drawn fainter. None in any other week,
+ * so last week stays easy to read.
+ */
+export function pastDays(days: Pick<DayInfo, 'iso'>[], today: string): Set<string> {
+  return new Set(days.some((d) => d.iso === today) ? days.filter((d) => d.iso < today).map((d) => d.iso) : []);
+}
+
+/**
+ * A past day's meal or event: half strength, full while pointed at, focused or with its menu open.
+ * Leave it off while dragging. (An open menu sits inside the chip, so it would fade too.)
+ */
+export const FADED_CHIP = 'opacity-50 focus-within:opacity-100 hover:opacity-100 has-aria-expanded:opacity-100';
+
 /** What a meal chip or cell can do; passed down from the planner. */
 export interface Actions {
   /** Edit mode: add buttons, meal menus, meal dragging and row tools. Events can be changed in either mode. */

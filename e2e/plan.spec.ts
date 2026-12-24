@@ -10,6 +10,10 @@ function cellAdd(page: Page, row: string, day: string) {
 function entry(page: Page, label: string) {
   return page.getByRole('group', { name: label });
 }
+/** The name of the whole-day events row on the week grid. */
+function eventsRow(page: Page) {
+  return page.getByText('Events', { exact: true });
+}
 
 /** Drag with real mouse moves (dnd-kit needs a few pixels of movement to start). */
 async function drag(page: Page, from: Locator, to: Locator, alt = false) {
@@ -311,7 +315,7 @@ test.describe.serial('meal plan', () => {
     const chip = page.getByRole('button', { name: '14:15–15:15 Massage - Beth, drag to move' });
     await expect(page.getByTestId(`gap-2027-01-06-${rowId('Lunch')}`).getByRole('button', { name: /Massage - Beth/ })).toBeVisible();
     // Not a banner above the week.
-    await expect(page.getByText('Nothing this week.')).toBeVisible();
+    await expect(eventsRow(page)).toHaveCount(0);
     await shot(page, 'event-between-grid');
 
     // Drag it to Thursday, after Dinner. The drop lines only appear once dragging starts.
@@ -334,7 +338,7 @@ test.describe.serial('meal plan', () => {
     await dialog.getByLabel('We are away, no meals at home').uncheck();
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('button', { name: /^Massage - Beth$/ })).toBeVisible();
-    await expect(page.getByText('Nothing this week.')).toHaveCount(0);
+    await expect(eventsRow(page)).toBeVisible();
   });
 
   test('event colours can be named; the week shows a key and the picker shows the names', async () => {
@@ -424,6 +428,125 @@ test.describe.serial('meal plan', () => {
     await expect(addBox.getByLabel('Type a dish, or search your recipes')).toBeVisible();
     await page.keyboard.press('Escape');
     await page.unrouteAll({ behavior: 'ignoreErrors' });
+  });
+
+  test('the Events row shows only in a week with a whole-day event', async () => {
+    await page.goto('/plan?week=2027-02-01');
+    // An empty week opens ready to plan; then the same while reading.
+    await expect(cellAdd(page, 'Breakfast', 'Monday 1 Feb')).toBeVisible();
+    await expect(eventsRow(page)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect(cellAdd(page, 'Breakfast', 'Monday 1 Feb')).toHaveCount(0);
+    await expect(eventsRow(page)).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Add event' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('What is happening').fill('Ski trip');
+    await dialog.getByLabel('From').fill('2027-02-03');
+    await dialog.getByLabel('To').fill('2027-02-04');
+    await dialog.getByRole('button', { name: 'Add event' }).click();
+    const bar = page.getByRole('button', { name: /^Ski trip/ });
+    await expect(bar).toBeVisible();
+    await expect(eventsRow(page)).toBeVisible();
+
+    await bar.click();
+    await dialog.getByRole('button', { name: 'Delete event' }).click();
+    await expect(bar).toHaveCount(0);
+    await expect(eventsRow(page)).toHaveCount(0);
+  });
+
+  test('days already over this week are faded, and still work', async () => {
+    const { rows } = (await (await page.request.get('/api/plan?from=2026-11-16&to=2026-11-22')).json()) as { rows: { id: number; name: string }[] };
+    const lunch = rows.find((r) => r.name === 'Lunch')!.id;
+    const add = async (path: string, data: object) => expect((await page.request.post(`/api/plan/${path}`, { headers: SAME_ORIGIN, data })).status()).toBe(201);
+    await add('entries', { dates: ['2026-11-16'], rowId: lunch, text: 'Monday soup' });
+    await add('entries', { dates: ['2026-11-17'], rowId: lunch, text: 'Tuesday soup' });
+    await add('events', { name: 'Monday dentist', from: '2026-11-16', to: '2026-11-16', kind: 'between', afterRowId: lunch });
+    await add('events', { name: 'Tuesday dentist', from: '2026-11-17', to: '2026-11-17', kind: 'between', afterRowId: lunch });
+    const monday = entry(page, 'Monday soup');
+    const tuesday = entry(page, 'Tuesday soup');
+    const heading = (day: string) => page.getByText(day, { exact: true }).locator('..');
+    const event = (name: string) => page.getByRole('button', { name });
+    const faded = (l: Locator) => expect(l).toHaveCSS('opacity', '0.5');
+    const full = (l: Locator) => expect(l).toHaveCSS('opacity', '1');
+
+    // Today is Tuesday 17 Nov: only Monday is over.
+    await page.goto('/plan');
+    await faded(heading('Mon'));
+    await faded(monday);
+    await faded(event('Monday dentist'));
+    await full(monday.locator('..')); // the cell keeps its background and lines
+    for (const l of [heading('Today'), heading('Wed'), tuesday, event('Tuesday dentist')]) await full(l);
+
+    // Full strength while pointed at, or reached with the keyboard.
+    for (const l of [monday, event('Monday dentist')]) {
+      await l.hover();
+      await full(l);
+      await page.mouse.move(0, 0);
+      await faded(l);
+      await l.focus();
+      await full(l);
+      await l.blur();
+      await faded(l);
+    }
+    // Tabbing to the link inside a meal counts too.
+    const pork = entry(page, 'Braised Pork Belly').first(); // Monday's dinner
+    await faded(pork);
+    await pork.getByRole('link').focus();
+    await full(pork);
+    await pork.getByRole('link').blur();
+    await faded(pork);
+
+    // With its menu open, even when the pointer and focus are elsewhere (Safari doesn't focus a clicked button).
+    await page.getByRole('button', { name: 'Edit week' }).click();
+    const menu = page.getByRole('button', { name: 'Options for Monday soup' });
+    await menu.click();
+    await page.mouse.move(0, 0);
+    await menu.blur();
+    await expect(page.getByRole('menuitem', { name: 'Edit…' })).toBeVisible();
+    await full(monday);
+    await page.keyboard.press('Escape');
+    await faded(monday);
+
+    // It drags like any other meal, at full strength, and is no longer faded on a day ahead.
+    const from = (await monday.boundingBox())!;
+    const to = (await cellAdd(page, 'Lunch', 'Wednesday 18 Nov').boundingBox())!;
+    await page.mouse.move(from.x + 20, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 30, from.y + from.height / 2, { steps: 4 });
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
+    await full(monday);
+    await page.mouse.up();
+    await expect(cellAdd(page, 'Lunch', 'Wednesday 18 Nov').locator('..').getByRole('group', { name: 'Monday soup' })).toBeVisible();
+    await page.mouse.move(0, 0);
+    await full(monday);
+    await page.locator('[data-sonner-toast]', { hasText: 'Moved “Monday soup”' }).getByRole('button', { name: 'Undo' }).click();
+    await expect(cellAdd(page, 'Lunch', 'Monday 16 Nov').locator('..').getByRole('group', { name: 'Monday soup' })).toBeVisible();
+    await faded(monday);
+
+    // It still opens.
+    await cellAdd(page, 'Dinner', 'Monday 16 Nov').locator('..').getByRole('link', { name: 'Braised Pork Belly' }).click();
+    await expect(page).toHaveURL(new RegExp(`/recipes/${recipeId}$`));
+
+    // The phone's day cards fade the same way; the row of day buttons above them doesn't.
+    const size = page.viewportSize()!;
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/plan');
+    await faded(page.getByRole('heading', { name: 'Mon 16 Nov' }));
+    await faded(monday);
+    await faded(event('Monday dentist'));
+    await full(page.locator('#day-2026-11-16'));
+    await full(page.getByRole('link', { name: 'Mon 16' }));
+    for (const l of [page.getByRole('heading', { name: /Today · Tue 17 Nov/ }), page.getByRole('heading', { name: 'Wed 18 Nov' }), tuesday, event('Tuesday dentist')]) await full(l);
+    await page.setViewportSize(size);
+
+    // The same week seen on its first day, from the week after and from the week before: nothing is faded.
+    for (const now of ['2026-11-16T10:00:00', '2026-11-24T10:00:00', '2026-11-10T10:00:00']) {
+      await page.clock.setFixedTime(new Date(now));
+      await page.goto('/plan?week=2026-11-16');
+      for (const l of [heading(now.startsWith('2026-11-16') ? 'Today' : 'Mon'), heading('Sun'), monday, event('Monday dentist')]) await full(l);
+    }
+    await page.clock.setFixedTime(NOW);
   });
 
   test('phone shows one card per day', async ({ browser }) => {
