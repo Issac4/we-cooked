@@ -36,7 +36,19 @@ test('shopping list: send the ticked items to Sprout', async ({ browser }) => {
   fail = false;
   await button.click();
   await expect(page.getByText(/sent to Home in Sprout: 1 new\. Review them in its inbox\./)).toBeVisible();
-  expect(sent).toEqual({ from: expect.stringMatching(/^2027-07-1[12]$/), items: ['雞蛋'], typed: [] });
+  const { days } = sent as { days: string[] };
+  expect(sent).toEqual({ days: expect.any(Array), items: ['雞蛋'], typed: [] });
+  expect(days).toHaveLength(7);
+  expect(days).toContain(WED);
+
+  // Only some days: those are the ones sent, and the notice names them.
+  await page.getByRole('button', { name: 'Clear days' }).click();
+  await expect(button).toHaveCount(0);
+  await page.getByRole('button', { name: 'Thursday 15 Jul' }).click();
+  await page.getByRole('button', { name: 'Wednesday 14 Jul' }).click();
+  await button.click();
+  await expect(page.getByText(/^Wed, Thu \(.* Jul 2027\) sent to Home in Sprout/)).toBeVisible();
+  expect(sent).toEqual({ days: [WED, '2027-07-15'], items: ['雞蛋'], typed: [] });
 
   // The taller bar still sits above the phone's menu bar.
   const bar = (await page.getByRole('group', { name: 'Copy or share the list' }).boundingBox())!;

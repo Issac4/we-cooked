@@ -68,16 +68,18 @@ describe('shopping list', () => {
 
     const list = (await member.get(`/api/plan/shopping?${WEEK}`)).json;
     expect(list.meals).toBe(2);
+    expect(list.mealsByDay).toEqual({ '2026-11-17': 1, '2026-11-21': 1 });
     expect(list.items.map((i: any) => i.name)).toEqual(['牛肉', '楓糖漿', '生抽']);
     const byName = Object.fromEntries(list.items.map((i: any) => [i.name, i]));
     expect(byName['牛肉'].uses).toEqual([
-      { date: '2026-11-17', row: 'Dinner', title: '黑椒牛肉', amount: '' },
-      { date: '2026-11-21', row: 'Dinner', title: '彩椒炒牛肉', amount: '200 g' },
+      { date: '2026-11-17', row: 'Dinner', title: '黑椒牛肉', amount: '', optional: false },
+      { date: '2026-11-21', row: 'Dinner', title: '彩椒炒牛肉', amount: '200 g', optional: false },
     ]);
     // Listed twice in one recipe: one use, amounts joined.
-    expect(byName['生抽'].uses).toEqual([{ date: '2026-11-17', row: 'Dinner', title: '黑椒牛肉', amount: '15 ml + 15 ml' }]);
+    expect(byName['生抽'].uses).toEqual([{ date: '2026-11-17', row: 'Dinner', title: '黑椒牛肉', amount: '15 ml + 15 ml', optional: false }]);
     // Optional in one recipe but needed in another: not optional.
     expect(byName['楓糖漿'].optional).toBe(false);
+    expect(byName['楓糖漿'].uses.map((u: any) => u.optional)).toEqual([true, false]);
     expect(byName['生抽'].optional).toBe(false);
     expect(list.typed).toEqual([
       {
@@ -133,7 +135,7 @@ describe('shopping list', () => {
 
   it('is empty for a week with nothing planned, and refuses bad ranges', async () => {
     const { member } = await setup();
-    expect((await member.get(`/api/plan/shopping?${WEEK}`)).json).toEqual({ from: '2026-11-15', to: '2026-11-21', meals: 0, items: [], typed: [] });
+    expect((await member.get(`/api/plan/shopping?${WEEK}`)).json).toEqual({ from: '2026-11-15', to: '2026-11-21', meals: 0, mealsByDay: {}, items: [], typed: [] });
     expect((await member.get('/api/plan/shopping?from=2026-01-01&to=2026-06-01')).status).toBe(400);
   });
 });

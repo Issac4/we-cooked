@@ -50,6 +50,7 @@ export function shoppingList(db: Db, fromDate: unknown, toDate: unknown): Shoppi
   const items = new Map<string, ShoppingItem>();
   const typed = new Map<string, ShoppingTyped>();
   let meals = 0;
+  const mealsByDay: Record<string, number> = {};
   for (const e of entries) {
     const row = rowName.get(e.rowId) ?? '';
     if (e.recipeId === null) {
@@ -59,6 +60,7 @@ export function shoppingList(db: Db, fromDate: unknown, toDate: unknown): Shoppi
       continue;
     }
     meals++;
+    mealsByDay[e.date] = (mealsByDay[e.date] ?? 0) + 1;
     // A recipe can list the same thing twice (生抽 in the marinade and the sauce): one use, amounts joined.
     const inMeal = new Map<string, { name: string; amounts: string[]; optional: boolean }>();
     for (const i of ingredients.get(e.recipeId) ?? []) {
@@ -73,7 +75,7 @@ export function shoppingList(db: Db, fromDate: unknown, toDate: unknown): Shoppi
     for (const [key, use] of inMeal) {
       const item = items.get(key) ?? { name: use.name, staple: staples.has(key), optional: true, uses: [] };
       item.optional &&= use.optional;
-      item.uses.push({ date: e.date, row, title: e.label, amount: use.amounts.join(' + ') });
+      item.uses.push({ date: e.date, row, title: e.label, amount: use.amounts.join(' + '), optional: use.optional });
       items.set(key, item);
     }
   }
@@ -83,6 +85,7 @@ export function shoppingList(db: Db, fromDate: unknown, toDate: unknown): Shoppi
     from,
     to,
     meals,
+    mealsByDay,
     items: [...items.values()].sort((a, b) => b.uses.length - a.uses.length || zh.compare(a.name, b.name)),
     typed: [...typed.values()].sort((a, b) => b.slots.length - a.slots.length || zh.compare(a.name, b.name)),
   };
