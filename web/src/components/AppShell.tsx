@@ -120,6 +120,7 @@ function SidebarRail({ onExpand }: { onExpand: () => void }) {
 function Sidebar() {
   const { me } = useMe();
   const [collapsed, setCollapsed] = useCollapsed();
+  const onRecipes = useLocation().pathname === '/';
   if (collapsed) return <SidebarRail onExpand={() => setCollapsed(false)} />;
   return (
     <aside aria-label="Sidebar" className="hidden w-[260px] shrink-0 flex-col gap-7 overflow-y-auto border-r border-line bg-sidebar px-5 py-6 md:sticky md:top-0 md:flex md:h-screen">
@@ -155,7 +156,7 @@ function Sidebar() {
       </nav>
 
       <SidebarCollections />
-      <SidebarFilters />
+      {onRecipes && <SidebarFilters />}
 
       <div className="mt-auto flex flex-col gap-2 border-t border-line pt-4">
         <ThemeSwitch className="mb-1" />

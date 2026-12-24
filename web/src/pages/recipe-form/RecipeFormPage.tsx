@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useBlocker, useNavigate, useParams } from 'react-router';
+import { Link, useBlocker, useLocation, useNavigate, useParams } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Recipe } from '@wecooked/shared';
 import { api, ApiError, formError } from '../../lib/api';
@@ -18,6 +18,8 @@ import { queryKeys } from '../../lib/queryKeys';
 function Form({ recipe }: { recipe: Recipe | null }) {
   const id = recipe?.id ?? null;
   const navigate = useNavigate();
+  // Handed back to the recipe page, so its "All recipes" still goes to the list the recipe was opened from.
+  const { state } = useLocation();
   const qc = useQueryClient();
   const groups = useTagGroups();
   const [form, setFormState] = useState<FormState>(() => (recipe ? formFromRecipe(recipe) : emptyForm()));
@@ -78,7 +80,7 @@ function Form({ recipe }: { recipe: Recipe | null }) {
       writeDraft(id, null);
       qc.setQueryData(queryKeys.recipe.one(r.id), r);
       qc.invalidateQueries({ queryKey: queryKeys.recipes.all });
-      navigate(`/recipes/${r.id}`, { replace: true });
+      navigate(`/recipes/${r.id}`, { replace: true, state });
     },
   });
 
@@ -194,7 +196,7 @@ function Form({ recipe }: { recipe: Recipe | null }) {
             {topError ?? 'Please check the highlighted fields'}
           </span>
         )}
-        <Link to={recipe ? `/recipes/${recipe.id}` : '/'} className="flex h-11 items-center px-3 font-semibold no-underline">
+        <Link to={recipe ? `/recipes/${recipe.id}` : '/'} state={state} className="flex h-11 items-center px-3 font-semibold no-underline">
           Cancel
         </Link>
         <Button type="submit" busy={save.isPending}>
