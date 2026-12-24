@@ -106,7 +106,7 @@ function Row({
       />
       <div className="min-w-0 flex-1">
         <span className={`font-semibold ${ticked ? '' : 'text-muted line-through decoration-line-strong'}`}>{name}</span>
-        {count > 1 && <span className="ml-1.5 rounded-full bg-accent-soft px-2 py-px text-[13px] font-semibold text-accent-ink">× {count}</span>}
+        {count > 1 && <span className="ml-1.5 rounded-full bg-accent-soft px-2 py-px text-secondary font-semibold text-accent-ink">× {count}</span>}
         {children}
         {action}
       </div>
@@ -122,10 +122,10 @@ function DayPicker({ start, chosen, onChange }: { start: string; chosen: string[
   return (
     <div role="group" aria-labelledby={label} className="flex max-w-[460px] flex-col gap-1">
       <div className="flex items-center justify-between">
-        <span id={label} className="text-[13px] font-semibold text-ink-2">
+        <span id={label} className="text-secondary font-semibold text-ink-2">
           Days to shop for
         </span>
-        <button type="button" onClick={() => onChange(all ? [] : week.map((d) => d.iso))} className="min-h-9 cursor-pointer rounded-lg px-2 text-[13px] font-semibold text-accent hover:bg-sidebar">
+        <button type="button" onClick={() => onChange(all ? [] : week.map((d) => d.iso))} className="min-h-9 cursor-pointer rounded-lg px-2 text-secondary font-semibold text-accent hover:bg-sidebar">
           {all ? 'Clear days' : 'All days'}
         </button>
       </div>
@@ -140,12 +140,12 @@ function DayPicker({ start, chosen, onChange }: { start: string; chosen: string[
               aria-pressed={on}
               // Kept in week order.
               onClick={() => onChange(week.map((w) => w.iso).filter((iso) => (iso === d.iso ? !on : chosen.includes(iso))))}
-              className={`flex h-12 cursor-pointer flex-col items-center justify-center rounded-xl border leading-tight transition ${
+              className={`flex h-12 cursor-pointer flex-col items-center justify-center rounded-xl border transition ${
                 on ? 'border-accent bg-accent text-on-accent' : 'border-line-strong bg-surface text-ink-2 hover:border-muted'
               }`}
             >
-              <span className="text-[13px] font-semibold">{d.dow}</span>
-              <span className="text-[12px]">{d.day}</span>
+              <span className="text-secondary font-semibold">{d.dow}</span>
+              <span className="text-secondary">{d.day}</span>
             </button>
           );
         })}
@@ -157,11 +157,11 @@ function DayPicker({ start, chosen, onChange }: { start: string; chosen: string[
 function Section({ title, hint, count, children }: { title: string; hint: string; count?: string; children: React.ReactNode }) {
   return (
     <section aria-label={title} className="overflow-hidden rounded-2xl border border-line bg-surface">
-      <h2 className="flex justify-between px-4 pt-3.5 pb-1 text-[13px] font-semibold tracking-[0.06em] text-muted uppercase">
+      <h2 className="flex justify-between px-4 pt-3.5 pb-1 text-label font-semibold tracking-[0.06em] text-muted uppercase">
         <span>{title}</span>
         {count && <span>{count}</span>}
       </h2>
-      <p className="px-4 pb-2.5 text-[13px] text-muted">{hint}</p>
+      <p className="px-4 pb-2.5 text-secondary text-muted">{hint}</p>
       <ul>{children}</ul>
     </section>
   );
@@ -288,7 +288,7 @@ function Shopping() {
       type="button"
       onClick={() => setStaple(i, !i.staple)}
       disabled={staple.isPending || waiting}
-      className="-ml-1.5 block cursor-pointer rounded-lg px-1.5 py-0.5 text-[12px] font-medium text-muted underline decoration-line-strong underline-offset-2 hover:bg-sidebar hover:text-ink disabled:opacity-50"
+      className="-ml-1.5 block cursor-pointer rounded-lg px-1.5 py-0.5 text-secondary font-medium text-muted underline decoration-line-strong underline-offset-2 hover:bg-sidebar hover:text-ink disabled:opacity-50"
     >
       {i.staple ? 'Not usually at home' : 'Usually at home'}
     </button>
@@ -303,7 +303,7 @@ function Shopping() {
       </Link>
       <header className="flex flex-col gap-3">
         <div className="flex flex-col gap-1.5">
-          <h1 className="text-[28px] leading-9 font-bold tracking-tight">Shopping list</h1>
+          <h1 className="text-title font-bold tracking-tight">Shopping list</h1>
           <div className="flex items-center gap-1 self-start rounded-xl border border-line-strong bg-surface p-[3px]">
             <button
               type="button"
@@ -358,8 +358,8 @@ function Shopping() {
         <Section title="To buy" hint={`Untick anything you already have. Ticked items are ${sproutUrl ? 'sent or copied' : 'copied'}.`} count={`${toBuy.filter(itemTicked).length} of ${toBuy.length}`}>
           {toBuy.map((i) => (
             <Row key={i.name} name={i.name} count={i.uses.length} ticked={itemTicked(i)} disabled={waiting} onTick={(v) => tick(itemKey(i), v)} action={stapleButton(i)}>
-              {i.optional && <span className="ml-1.5 text-[13px] text-muted">optional</span>}
-              <div className="mt-0.5 text-[13px] text-muted">{usesLine(i)}</div>
+              {i.optional && <span className="ml-1.5 text-secondary text-muted">optional</span>}
+              <div className="mt-0.5 text-secondary text-muted">{usesLine(i)}</div>
             </Row>
           ))}
         </Section>
@@ -373,7 +373,7 @@ function Shopping() {
         >
           {staples.map((i) => (
             <Row key={i.name} name={i.name} count={i.uses.length} ticked={itemTicked(i)} disabled={waiting} onTick={(v) => tick(itemKey(i), v)} action={stapleButton(i)}>
-              <details className="mt-0.5 text-[13px] text-muted">
+              <details className="mt-0.5 text-secondary text-muted">
                 <summary className="w-max cursor-pointer">
                   Used in {i.uses.length} {i.uses.length === 1 ? 'meal' : 'meals'}
                 </summary>
@@ -388,7 +388,7 @@ function Shopping() {
         <Section title="Meals without a recipe" hint="Typed meals, grouped when repeated. Tick any you need to buy for, like 菜 or Toast, and they are included too.">
           {data.typed.map((t) => (
             <Row key={t.name} name={t.name} count={t.slots.length} ticked={typedTicked(t)} disabled={waiting} onTick={(v) => tick(typedKey(t), v)}>
-              <div className="mt-0.5 text-[13px] text-muted">{slotsLabel(t.slots)}</div>
+              <div className="mt-0.5 text-secondary text-muted">{slotsLabel(t.slots)}</div>
             </Row>
           ))}
         </Section>
@@ -402,7 +402,7 @@ function Shopping() {
           aria-label="Copy or share the list"
           className="sticky bottom-[84px] z-10 flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-surface/95 p-2.5 shadow-lg backdrop-blur md:bottom-5"
         >
-          <span className="hidden flex-1 pl-1.5 text-[13px] text-muted sm:block">
+          <span className="hidden flex-1 pl-1.5 text-secondary text-muted sm:block">
             {lines.length ? `${lines.length} ticked ${lines.length === 1 ? 'item' : 'items'}, one per line` : 'Nothing ticked'}
           </span>
           {canShare && (

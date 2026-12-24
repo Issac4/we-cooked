@@ -103,7 +103,7 @@ function GroupEditor({ group }: { group: TagGroup }) {
               onSave={(name) => run.mutate(() => api.patch(`/tags/${t.id}`, { name }))}
             />
           ) : (
-            <span key={t.id} className="flex items-center rounded-full border border-line-strong bg-surface pl-3 text-[13px]">
+            <span key={t.id} className="flex items-center rounded-full border border-line-strong bg-surface pl-3 text-secondary">
               <button type="button" onClick={() => setEditing(`tag:${t.id}`)} className="cursor-pointer py-1.5" aria-label={`Rename ${t.name}`}>
                 {t.name}
               </button>
@@ -132,7 +132,7 @@ function GroupEditor({ group }: { group: TagGroup }) {
           <button
             type="button"
             onClick={() => setEditing('new')}
-            className="flex cursor-pointer items-center gap-1 rounded-full border border-dashed border-muted px-3 py-1.5 text-[13px] font-semibold text-ink-2"
+            className="flex cursor-pointer items-center gap-1 rounded-full border border-dashed border-muted px-3 py-1.5 text-secondary font-semibold text-ink-2"
           >
             <Plus size={13} aria-hidden="true" /> Add
           </button>
@@ -172,12 +172,12 @@ export function SettingsPage() {
   return (
     <div className="flex max-w-3xl flex-col gap-5">
       <div>
-        <h1 className="text-[28px] leading-9 font-bold tracking-tight">Household settings</h1>
+        <h1 className="text-title font-bold tracking-tight">Household settings</h1>
         <p className="text-muted">Shared by everyone in the household. Any member can change these.</p>
       </div>
       <Card className="flex flex-col gap-4">
         <div>
-          <h2 className="text-lg font-bold">Filter groups</h2>
+          <h2 className="text-heading font-bold">Filter groups</h2>
           <p className="text-muted">The pill groups in the sidebar. Click a filter to rename it.</p>
         </div>
         {groups.data?.map((g) => (

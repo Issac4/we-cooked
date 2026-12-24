@@ -21,7 +21,7 @@ export function TrashPage() {
   return (
     <div className="flex max-w-3xl flex-col gap-5">
       <div>
-        <h1 className="text-[28px] leading-9 font-bold tracking-tight">Trash</h1>
+        <h1 className="text-title font-bold tracking-tight">Trash</h1>
         <p className="text-muted">Deleted recipes stay here for 30 days. Anyone in the household can bring them back.</p>
       </div>
       {trash.isError && <Alert>{formError(trash.error)}</Alert>}
@@ -33,7 +33,7 @@ export function TrashPage() {
             <RecipePhoto id={item.id} photo={item.coverPhoto} className="size-14 shrink-0 rounded-[10px]" iconSize={22} />
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="font-semibold">{item.title}</span>
-              <span className="text-[13px] text-muted">
+              <span className="text-secondary text-muted">
                 Deleted by {item.deletedBy ?? 'a former member'} on {formatDate(item.deletedAt)} · gone for good on {formatDate(item.purgeAt)}
               </span>
             </span>

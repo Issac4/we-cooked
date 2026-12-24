@@ -54,7 +54,7 @@ function NoteBox({
       noValidate
     >
       <label className="flex flex-col gap-1.5">
-        <span className="text-[13px] font-semibold text-ink-2">{label}</span>
+        <span className="text-secondary font-semibold text-ink-2">{label}</span>
         <textarea
           rows={Math.min(14, Math.max(2, body.split('\n').length + 1))}
           value={body}
@@ -96,7 +96,7 @@ function Note({ note, recipeId }: { note: Comment; recipeId: number }) {
     <article className="flex gap-3 rounded-2xl border border-line bg-surface px-4 py-3.5">
       <Avatar name={author} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-[13px]">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-secondary">
           <span>
             <strong className="font-semibold">{author}</strong>{' '}
             <span className="text-muted">
@@ -157,8 +157,8 @@ export function RecipeNotes({ recipeId }: { recipeId: number }) {
 
   return (
     <section className="flex max-w-[760px] flex-col gap-3.5" aria-labelledby="notes-title">
-      <h2 id="notes-title" className="text-lg font-bold">
-        Notes from the kitchen <span className="text-sm font-medium text-muted">{notes.data?.length ?? ''}</span>
+      <h2 id="notes-title" className="text-heading font-bold">
+        Notes from the kitchen <span className="text-secondary font-medium text-muted">{notes.data?.length ?? ''}</span>
       </h2>
       {me ? (
         <div className="rounded-2xl border border-line-strong bg-surface px-4 py-3.5">

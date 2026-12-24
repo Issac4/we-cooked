@@ -18,7 +18,7 @@ export function Button({
   children,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: 'sm' | 'md'; busy?: boolean }) {
-  const sizing = size === 'sm' ? 'h-9 px-3 text-[13px] rounded-[9px]' : 'h-11 px-[18px] rounded-xl';
+  const sizing = size === 'sm' ? 'h-9 px-3 text-secondary rounded-[9px]' : 'h-11 px-[18px] rounded-xl';
   return (
     <button
       type="button"
@@ -38,7 +38,7 @@ export function TextField({ label, error, hint, type = 'text', className = '', .
   const isPassword = type === 'password';
   return (
     <div className={`flex flex-col gap-1.5 ${className}`}>
-      <label htmlFor={id} className="text-[13px] font-semibold text-ink-2">
+      <label htmlFor={id} className="text-secondary font-semibold text-ink-2">
         {label}
       </label>
       <div className="relative">
@@ -62,11 +62,11 @@ export function TextField({ label, error, hint, type = 'text', className = '', .
         )}
       </div>
       {error ? (
-        <p id={`${id}-err`} className="text-[13px] text-danger">
+        <p id={`${id}-err`} className="text-secondary text-danger">
           {error}
         </p>
       ) : hint ? (
-        <p id={`${id}-hint`} className="text-[13px] text-muted">
+        <p id={`${id}-hint`} className="text-secondary text-muted">
           {hint}
         </p>
       ) : null}
@@ -114,7 +114,7 @@ export function PotIcon({ size, strokeWidth = 1.4 }: { size: number; strokeWidth
 export function NotFound() {
   return (
     <div className="flex flex-col gap-2">
-      <h1 className="text-[28px] leading-9 font-bold tracking-tight">Page not found</h1>
+      <h1 className="text-title font-bold tracking-tight">Page not found</h1>
       <p className="text-muted">That page does not exist.</p>
     </div>
   );

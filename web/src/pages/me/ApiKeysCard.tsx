@@ -11,10 +11,10 @@ function CopyBlock({ text, label }: { text: string; label: string }) {
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[13px] font-semibold text-ink-2">{label}</span>
+        <span className="text-secondary font-semibold text-ink-2">{label}</span>
         <CopyButton text={text} look="link" />
       </div>
-      <pre className="overflow-x-auto rounded-[10px] border border-line bg-page px-3 py-2.5 text-[12px] leading-[18px] whitespace-pre">{text}</pre>
+      <pre className="overflow-x-auto rounded-[10px] border border-line bg-page px-3 py-2.5 text-secondary whitespace-pre">{text}</pre>
     </div>
   );
 }
@@ -27,10 +27,10 @@ function Setup({ created }: { created: ApiKeyCreated }) {
     <div className="flex flex-col gap-3 rounded-xl bg-accent-soft p-4" role="status">
       <div>
         <p className="font-semibold text-accent-ink">Key created: {created.name}</p>
-        <p className="text-[13px] text-accent-ink">Copy it now. For safety it is shown only once; if you lose it, revoke it and make a new one.</p>
+        <p className="text-secondary text-accent-ink">Copy it now. For safety it is shown only once; if you lose it, revoke it and make a new one.</p>
       </div>
       <CopyBlock label="API key" text={created.key} />
-      <div role="tablist" aria-label="Connect an agent" className="flex gap-1">
+      <div role="tablist" aria-label="Connect an agent" className="flex flex-wrap gap-1">
         {(['claude', 'codex', 'gemini', 'antigravity'] as const).map((t) => (
           <button
             key={t}
@@ -38,7 +38,7 @@ function Setup({ created }: { created: ApiKeyCreated }) {
             role="tab"
             aria-selected={tab === t}
             onClick={() => setTab(t)}
-            className={`cursor-pointer rounded-lg px-3 py-1.5 text-[13px] font-semibold ${tab === t ? 'bg-surface text-ink shadow-sm' : 'text-accent-ink'}`}
+            className={`cursor-pointer rounded-lg px-3 py-1.5 text-secondary font-semibold ${tab === t ? 'bg-surface text-ink shadow-sm' : 'text-accent-ink'}`}
           >
             {t === 'claude' ? 'Claude Code' : t === 'codex' ? 'Codex CLI' : t === 'gemini' ? 'Gemini CLI' : 'Antigravity'}
           </button>
@@ -61,7 +61,7 @@ function Setup({ created }: { created: ApiKeyCreated }) {
           text={JSON.stringify({ mcpServers: { wecooked: { serverUrl: url, headers: { Authorization: `Bearer ${created.key}` } } } }, null, 2)}
         />
       )}
-      <p className="text-[13px] text-accent-ink">
+      <p className="text-secondary text-accent-ink">
         Then ask the agent something like “Add this recipe to We Cooked: &lt;link or text&gt;”. Its recipes show “Added by AI · needs review” until someone checks them.
       </p>
     </div>
@@ -93,7 +93,7 @@ export function ApiKeysCard() {
   return (
     <Card className="flex flex-col gap-4">
       <div>
-        <h2 className="text-lg font-bold">API keys for AI agents</h2>
+        <h2 className="text-heading font-bold">API keys for AI agents</h2>
         <p className="text-muted">Let Claude, Codex or Gemini read recipes and add new ones for you. Agents act as you, can never delete anything, and everything they add is marked for review.</p>
       </div>
       {created && <Setup created={created} />}
@@ -102,9 +102,9 @@ export function ApiKeysCard() {
           <li key={k.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-line py-3 first:border-t-0">
             <span className="flex flex-col">
               <span className="font-semibold">
-                {k.name} <span className="ml-1 rounded-full bg-sidebar px-2 py-0.5 text-xs font-semibold text-ink-2">{k.scope === 'write' ? 'Read and add' : 'Read only'}</span>
+                {k.name} <span className="ml-1 rounded-full bg-sidebar px-2 py-0.5 text-label font-semibold text-ink-2">{k.scope === 'write' ? 'Read and add' : 'Read only'}</span>
               </span>
-              <span className="text-[13px] text-muted">
+              <span className="text-secondary text-muted">
                 <code>{k.prefix}…</code> · made {relativeDay(k.createdAt).toLowerCase()} · last used {k.lastUsedAt ? relativeDay(k.lastUsedAt).toLowerCase() : 'never'}
               </span>
             </span>
@@ -130,7 +130,7 @@ export function ApiKeysCard() {
       >
         <TextField label="Name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Claude on laptop" error={fieldError(create.error, 'name')} className="min-w-[220px] flex-1" />
         <label className="flex flex-col gap-1.5">
-          <span className="text-[13px] font-semibold text-ink-2">Can</span>
+          <span className="text-secondary font-semibold text-ink-2">Can</span>
           <select value={scope} onChange={(e) => setScope(e.target.value as ApiKeyScope)} className="h-11 rounded-[10px] border border-line-strong bg-surface px-3">
             <option value="write">Read and add recipes</option>
             <option value="read">Only read</option>

@@ -33,7 +33,7 @@ export function SidebarCollections() {
   return (
     <section className="flex flex-col gap-1.5" aria-labelledby="collections-heading">
       <div className="flex items-center justify-between px-1">
-        <h2 id="collections-heading" className="text-xs font-semibold tracking-[0.06em] text-muted uppercase">
+        <h2 id="collections-heading" className="text-label font-semibold tracking-[0.06em] text-muted uppercase">
           Collections
         </h2>
         {me && (
@@ -59,11 +59,11 @@ export function SidebarCollections() {
             <span className="size-2.5 shrink-0 rounded-[3px]" style={{ background: colorHex(c.color) }} />
             <span className="truncate">{c.name}</span>
           </span>
-          <span className="text-xs text-muted">{c.recipeCount}</span>
+          <span className="text-label text-muted">{c.recipeCount}</span>
         </Link>
       ))}
       {me && collections.data?.length === 0 && (
-        <button type="button" onClick={() => setCreating(true)} className="cursor-pointer px-3 py-1 text-left text-[13px] text-muted hover:text-ink">
+        <button type="button" onClick={() => setCreating(true)} className="cursor-pointer px-3 py-1 text-left text-secondary text-muted hover:text-ink">
           Group recipes into themes, like “Weeknight” or “CNY”.
         </button>
       )}

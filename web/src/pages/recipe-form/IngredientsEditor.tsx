@@ -24,7 +24,7 @@ export function IngredientsEditor({ sections, setForm, errors }: { sections: Ing
               </IconButton>
             )}
           </div>
-          <div className="hidden grid-cols-[84px_100px_minmax(0,1fr)_minmax(0,1fr)_44px] gap-2 px-0.5 text-xs font-semibold text-muted md:grid" aria-hidden="true">
+          <div className="hidden grid-cols-[84px_100px_minmax(0,1fr)_minmax(0,1fr)_44px] gap-2 px-0.5 text-label font-semibold text-muted md:grid" aria-hidden="true">
             <span>Amount</span>
             <span>Unit</span>
             <span>Ingredient</span>
@@ -104,7 +104,7 @@ export function IngredientsEditor({ sections, setForm, errors }: { sections: Ing
       >
         <Plus size={14} aria-hidden="true" /> Add section (e.g. Marinade)
       </Button>
-      <p className="text-[13px] text-muted">Tip: press Enter in an ingredient name to add the next one. Amounts like 1/2 or 1½ work.</p>
+      <p className="text-secondary text-muted">Tip: press Enter in an ingredient name to add the next one. Amounts like 1/2 or 1½ work.</p>
     </div>
   );
 }

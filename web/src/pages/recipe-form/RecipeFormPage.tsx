@@ -111,7 +111,7 @@ function Form({ recipe }: { recipe: Recipe | null }) {
       noValidate
     >
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[28px] leading-9 font-bold tracking-tight">{recipe ? `Edit ${recipe.title}` : 'New recipe'}</h1>
+        <h1 className="text-title font-bold tracking-tight">{recipe ? `Edit ${recipe.title}` : 'New recipe'}</h1>
       </header>
 
       {draft && !dirty && (
@@ -156,7 +156,7 @@ function Form({ recipe }: { recipe: Recipe | null }) {
           hint="Search matches both names."
         />
         <label className="flex flex-col gap-1.5">
-          <span className="text-[13px] font-semibold text-ink-2">Description (optional)</span>
+          <span className="text-secondary font-semibold text-ink-2">Description (optional)</span>
           <textarea
             rows={3}
             value={form.description}

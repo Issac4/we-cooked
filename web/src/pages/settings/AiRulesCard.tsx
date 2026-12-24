@@ -27,7 +27,7 @@ export function AiRulesCard() {
   return (
     <Card className="flex flex-col gap-3">
       <div>
-        <h2 className="text-lg font-bold">Rules for AI agents</h2>
+        <h2 className="text-heading font-bold">Rules for AI agents</h2>
         <p className="text-muted">Sent to Claude, Codex or Gemini every time they connect, on top of the built-in format rules.</p>
       </div>
       <label className="flex flex-col gap-1.5">
@@ -45,7 +45,7 @@ export function AiRulesCard() {
       {formError(save.error) && <Alert>{formError(save.error)}</Alert>}
       <div className="flex items-center justify-end gap-3">
         {save.isSuccess && unchanged && (
-          <span className="text-[13px] text-accent-ink" role="status">
+          <span className="text-secondary text-accent-ink" role="status">
             Saved.
           </span>
         )}

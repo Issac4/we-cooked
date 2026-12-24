@@ -25,7 +25,7 @@ export function CopyButton({ text, label = 'Copy', look = 'button' }: { text: st
   };
   const shown = copied ? 'Copied' : label;
   return look === 'link' ? (
-    <button type="button" onClick={copy} className="cursor-pointer text-[13px] font-semibold text-accent">
+    <button type="button" onClick={copy} className="cursor-pointer text-secondary font-semibold text-accent">
       {shown}
     </button>
   ) : (

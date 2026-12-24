@@ -43,21 +43,21 @@ export function RecipeCollections({ recipe }: { recipe: Recipe }) {
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="text-[13px] text-muted">In</span>
+      <span className="text-secondary text-muted">In</span>
       {recipe.collections.map((c) => (
-        <Link key={c.id} to={`/?collection=${c.id}`} className="inline-flex items-center gap-1.5 rounded-full bg-sidebar px-3 py-[5px] text-[13px] font-medium text-ink no-underline hover:text-ink">
+        <Link key={c.id} to={`/?collection=${c.id}`} className="inline-flex items-center gap-1.5 rounded-full bg-sidebar px-3 py-[5px] text-secondary font-medium text-ink no-underline hover:text-ink">
           <span className="size-2 rounded-[2px]" style={{ background: colorHex(c.color) }} aria-hidden="true" />
           {c.name}
         </Link>
       ))}
-      {!recipe.collections.length && <span className="text-[13px] text-muted">no collection yet</span>}
+      {!recipe.collections.length && <span className="text-secondary text-muted">no collection yet</span>}
       {me && (
         <div ref={box} className="relative">
           <button
             type="button"
             aria-expanded={open}
             onClick={() => setOpen((o) => !o)}
-            className="flex cursor-pointer items-center gap-1 rounded-full border border-dashed border-muted px-3 py-[5px] text-[13px] font-semibold text-ink-2"
+            className="flex cursor-pointer items-center gap-1 rounded-full border border-dashed border-muted px-3 py-[5px] text-secondary font-semibold text-ink-2"
           >
             <Plus size={13} aria-hidden="true" /> Collection
           </button>
@@ -106,14 +106,14 @@ export function RecipeCollections({ recipe }: { recipe: Recipe }) {
                   <span className="truncate">{c.name}</span>
                 </label>
               ))}
-              {all.data?.length === 0 && <p className="px-2 py-1.5 text-[13px] text-muted">No collections yet.</p>}
+              {all.data?.length === 0 && <p className="px-2 py-1.5 text-secondary text-muted">No collections yet.</p>}
               <button
                 type="button"
                 onClick={() => {
                   setOpen(false);
                   setCreating(true);
                 }}
-                className="mt-0.5 cursor-pointer rounded-lg border-t border-line px-2 py-2 text-left text-[13px] font-semibold text-accent hover:bg-sidebar"
+                className="mt-0.5 cursor-pointer rounded-lg border-t border-line px-2 py-2 text-left text-secondary font-semibold text-accent hover:bg-sidebar"
               >
                 + New collection…
               </button>

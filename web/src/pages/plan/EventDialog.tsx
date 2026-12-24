@@ -72,13 +72,13 @@ function EventForm({ onClose, event, defaultFrom, rows, colorNames }: EventProps
               type="button"
               aria-pressed={kind === k}
               onClick={() => setKind(k)}
-              className={`h-[38px] flex-1 cursor-pointer rounded-[9px] px-3 text-[13px] font-semibold ${kind === k ? 'bg-surface text-ink shadow-sm' : 'text-muted'}`}
+              className={`h-[38px] flex-1 cursor-pointer rounded-[9px] px-3 text-secondary font-semibold ${kind === k ? 'bg-surface text-ink shadow-sm' : 'text-muted'}`}
             >
               {label}
             </button>
           ))}
         </div>
-        <p className="-mt-1.5 text-[13px] text-muted">
+        <p className="-mt-1.5 text-secondary text-muted">
           {between
             ? 'One day, shown between two meal rows, e.g. an appointment that means an early lunch. Drag it on the week to move it.'
             : 'A banner above the week, e.g. a trip or someone visiting.'}
@@ -99,7 +99,7 @@ function EventForm({ onClose, event, defaultFrom, rows, colorNames }: EventProps
             <div className="flex flex-wrap gap-3">
               <TextField label="Time (optional)" type="time" className="flex-1" value={time} onChange={(e) => setTime(e.target.value)} error={fieldError(save.error, 'time')} />
               <div className="flex flex-1 flex-col gap-1.5">
-                <label htmlFor="event-duration" className="text-[13px] font-semibold text-ink-2">
+                <label htmlFor="event-duration" className="text-secondary font-semibold text-ink-2">
                   How long (optional)
                 </label>
                 <select
@@ -120,7 +120,7 @@ function EventForm({ onClose, event, defaultFrom, rows, colorNames }: EventProps
               </div>
             </div>
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="event-after" className="text-[13px] font-semibold text-ink-2">
+              <label htmlFor="event-after" className="text-secondary font-semibold text-ink-2">
                 Show it
               </label>
               <select
@@ -136,7 +136,7 @@ function EventForm({ onClose, event, defaultFrom, rows, colorNames }: EventProps
                   </option>
                 ))}
               </select>
-              <p className="text-[13px] text-muted">The time and length are only shown on the event; they do not move it.</p>
+              <p className="text-secondary text-muted">The time and length are only shown on the event; they do not move it.</p>
             </div>
           </>
         ) : (
@@ -149,13 +149,13 @@ function EventForm({ onClose, event, defaultFrom, rows, colorNames }: EventProps
               <input type="checkbox" checked={away} onChange={(e) => setAway(e.target.checked)} className="mt-0.5 size-[18px] accent-accent" />
               <span className="flex flex-col gap-0.5">
                 <span className="font-semibold">We are away, no meals at home</span>
-                <span className="text-[13px] text-muted">Those days are greyed out so nobody plans them by accident. Untick for things like guests visiting.</span>
+                <span className="text-secondary text-muted">Those days are greyed out so nobody plans them by accident. Untick for things like guests visiting.</span>
               </span>
             </label>
           </>
         )}
         <div className="flex flex-col gap-2">
-          <span className="text-[13px] font-semibold text-ink-2" id="event-color-label">
+          <span className="text-secondary font-semibold text-ink-2" id="event-color-label">
             Colour
           </span>
           <div role="radiogroup" aria-labelledby="event-color-label" className="flex flex-wrap gap-2">
@@ -170,7 +170,7 @@ function EventForm({ onClose, event, defaultFrom, rows, colorNames }: EventProps
                   aria-label={colorLabel(c, colorNames)}
                   title={colorLabel(c, colorNames)}
                   onClick={() => setColor(c)}
-                  className={`flex h-8 cursor-pointer items-center gap-1.5 rounded-full pr-3 pl-1.5 text-[13px] font-semibold ${EVENT_LOOK[c].chip} ${color === c ? 'ring-2 ring-ink ring-offset-2 ring-offset-surface' : ''}`}
+                  className={`flex h-8 cursor-pointer items-center gap-1.5 rounded-full pr-3 pl-1.5 text-secondary font-semibold ${EVENT_LOOK[c].chip} ${color === c ? 'ring-2 ring-ink ring-offset-2 ring-offset-surface' : ''}`}
                 >
                   <span className={`size-5 rounded-full ${EVENT_LOOK[c].dot}`} aria-hidden="true" />
                   {colorNames[c]}
@@ -192,7 +192,7 @@ function EventForm({ onClose, event, defaultFrom, rows, colorNames }: EventProps
               ),
             )}
           </div>
-          <span className={`self-start rounded-lg px-2.5 py-1 text-[12px] ${EVENT_LOOK[color].chip}`} aria-hidden="true">
+          <span className={`self-start rounded-lg px-2.5 py-1 text-secondary ${EVENT_LOOK[color].chip}`} aria-hidden="true">
             {between && eventTimeLabel({ time: time || null, durationMin }) ? <strong className="mr-1 font-semibold">{eventTimeLabel({ time: time || null, durationMin })}</strong> : null}
             {name.trim() || 'Preview'}
           </span>

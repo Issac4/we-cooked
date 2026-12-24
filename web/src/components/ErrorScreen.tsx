@@ -9,7 +9,7 @@ export function ErrorScreen() {
   return (
     <main className="flex min-h-screen items-start justify-center bg-page p-8 text-ink">
       <div className="flex max-w-lg flex-col gap-3 rounded-2xl border border-line bg-surface p-6">
-        <h1 className="text-[28px] leading-9 font-bold tracking-tight">Something went wrong</h1>
+        <h1 className="text-title font-bold tracking-tight">Something went wrong</h1>
         <p className="text-muted">This page ran into a problem. Your recipes and plans are safe on the server.</p>
         <div className="flex flex-wrap items-center gap-4">
           <button type="button" onClick={() => window.location.reload()} className="h-11 cursor-pointer rounded-xl bg-accent px-[18px] font-semibold text-on-accent hover:brightness-110">

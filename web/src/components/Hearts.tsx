@@ -48,7 +48,7 @@ export function HeartPicker({ value, onChange }: { value: number | null; onChang
           </button>
         ))}
       </div>
-      <span className="text-[13px] text-muted">{value ? `${value} of ${MAX_RATING}` : 'No rating (optional)'}</span>
+      <span className="text-secondary text-muted">{value ? `${value} of ${MAX_RATING}` : 'No rating (optional)'}</span>
     </div>
   );
 }
@@ -59,7 +59,7 @@ export function RatingLine({ rating }: { rating: RatingSummary }) {
     <a href="#notes-title" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-ink-2 no-underline hover:text-ink">
       <Hearts value={rating.average} size={16} />
       <strong className="font-semibold text-ink">{rating.average.toFixed(1)}</strong>
-      <span className="text-[13px] text-muted">{rating.people.map((p) => `${p.name} ${p.rating}`).join(' · ')}</span>
+      <span className="text-secondary text-muted">{rating.people.map((p) => `${p.name} ${p.rating}`).join(' · ')}</span>
     </a>
   );
 }

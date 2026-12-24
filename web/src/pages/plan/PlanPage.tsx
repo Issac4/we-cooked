@@ -25,7 +25,7 @@ function ColourKey({ view }: { view: PlanView }) {
   const named = EVENT_COLORS.filter((c) => used.has(c) && view.eventColorNames[c]);
   if (named.length === 0) return null;
   return (
-    <ul aria-label="Event colours" className="-mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px] text-ink-2">
+    <ul aria-label="Event colours" className="-mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-secondary text-ink-2">
       {named.map((c) => (
         <li key={c} className="flex items-center gap-1.5">
           <span className={`size-3 rounded-full ${EVENT_LOOK[c].dot}`} aria-hidden="true" />
@@ -109,7 +109,7 @@ function Planner() {
     <div className="flex flex-col gap-5">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-[28px] leading-9 font-bold tracking-tight">Meal plan</h1>
+          <h1 className="text-title font-bold tracking-tight">Meal plan</h1>
           <div className="flex items-center gap-1 rounded-xl border border-line-strong bg-surface p-[3px]">
             <button
               type="button"
@@ -178,13 +178,13 @@ function Planner() {
       {remove.isError && <Alert>{formError(remove.error)}</Alert>}
 
       {editing ? (
-        <p className="hidden text-[13px] text-muted md:block">
+        <p className="hidden text-secondary text-muted md:block">
           Green = linked recipe, amber with a shop = eating out or takeaway (manage places in Household settings → Places we eat out), beige = plain text. Drag an entry to move it; hold Alt while
           dragging to copy. Use an entry’s ⋯ menu to edit it or repeat it on other days. Changes can be undone from the notice that follows. Between-meals events can be dragged to any gap between
           rows. Press Done when the week is planned.
         </p>
       ) : (
-        <p className="hidden text-[13px] text-muted md:block">
+        <p className="hidden text-secondary text-muted md:block">
           Green = linked recipe, amber = eating out or takeaway, beige = plain text. Press Edit week to add or change meals; events can be added, moved and changed at any time.
         </p>
       )}

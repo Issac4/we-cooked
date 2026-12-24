@@ -38,7 +38,7 @@ function RepeatForm({ entry, onClose, weekStart, rows }: RepeatProps & { entry: 
 
   return (
     <Dialog open onClose={onClose} title={`Repeat “${entry.label}”`}>
-      <p className="-mt-2 text-[13px] text-muted">Tick the days to add it to {rowName}, in any week.</p>
+      <p className="-mt-2 text-secondary text-muted">Tick the days to add it to {rowName}, in any week.</p>
       <div className="flex items-center justify-between">
         <button type="button" aria-label="Previous month" onClick={() => shiftMonth(-1)} className="flex size-9 cursor-pointer items-center justify-center rounded-lg hover:bg-sidebar">
           <ChevronLeft size={16} />
@@ -50,7 +50,7 @@ function RepeatForm({ entry, onClose, weekStart, rows }: RepeatProps & { entry: 
       </div>
       <div className="grid grid-cols-7 gap-1 text-center">
         {cells.slice(0, 7).map((d) => (
-          <span key={d.dow} className={`text-[11px] font-semibold ${d.weekend ? 'text-holiday' : 'text-muted'}`}>
+          <span key={d.dow} className={`text-label font-semibold ${d.weekend ? 'text-holiday' : 'text-muted'}`}>
             {d.dow}
           </span>
         ))}
@@ -73,7 +73,7 @@ function RepeatForm({ entry, onClose, weekStart, rows }: RepeatProps & { entry: 
                   return next;
                 })
               }
-              className={`h-10 cursor-pointer rounded-lg text-sm ${
+              className={`h-10 cursor-pointer rounded-lg text-secondary ${
                 isEntry
                   ? 'bg-accent-soft font-semibold text-accent-ink'
                   : on
