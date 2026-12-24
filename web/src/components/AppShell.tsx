@@ -94,7 +94,9 @@ function SidebarRail({ onExpand }: { onExpand: () => void }) {
           className="relative flex size-11 cursor-pointer items-center justify-center rounded-[10px] text-ink-2 hover:bg-line/60"
         >
           <SlidersHorizontal size={18} aria-hidden="true" />
-          {tags.length > 0 && <span className="absolute top-1 right-1 flex size-4 items-center justify-center rounded-full bg-accent text-label font-bold text-on-accent">{tags.length}</span>}
+          {tags.length > 0 && (
+            <span className="absolute top-1 right-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent px-1 text-label font-bold text-on-accent">{tags.length}</span>
+          )}
         </button>
       )}
       <div className="mt-auto flex flex-col items-center gap-2 border-t border-line pt-4">

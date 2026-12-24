@@ -42,7 +42,7 @@ function SearchBox() {
       <label htmlFor="recipe-search" className="sr-only">
         Search recipes
       </label>
-      <Search size={16} className="pointer-events-none absolute left-3.5 text-muted" aria-hidden="true" />
+      <Search size={16} className="pointer-events-none absolute left-3 text-muted sm:left-3.5" aria-hidden="true" />
       <input
         id="recipe-search"
         type="search"

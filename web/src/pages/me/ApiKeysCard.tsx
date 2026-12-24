@@ -30,7 +30,7 @@ function Setup({ created }: { created: ApiKeyCreated }) {
         <p className="text-secondary text-accent-ink">Copy it now. For safety it is shown only once; if you lose it, revoke it and make a new one.</p>
       </div>
       <CopyBlock label="API key" text={created.key} />
-      <div role="tablist" aria-label="Connect an agent" className="flex gap-1">
+      <div role="tablist" aria-label="Connect an agent" className="flex flex-wrap gap-1">
         {(['claude', 'codex', 'gemini', 'antigravity'] as const).map((t) => (
           <button
             key={t}

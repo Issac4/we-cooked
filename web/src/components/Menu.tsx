@@ -51,7 +51,7 @@ export function Menu({ label, items, align = 'left', trigger }: { label: string;
     };
   }, [open]);
   return (
-    <div ref={box} className="relative">
+    <div ref={box} className="relative shrink-0">
       <button
         ref={button}
         type="button"

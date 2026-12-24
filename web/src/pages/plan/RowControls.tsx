@@ -40,7 +40,7 @@ export function RowLabel({ row, index, rows, editing }: { row: PlanRow; index: n
         </form>
       ) : (
         <div className="flex items-start justify-between gap-1">
-          <span className="pt-1 pl-1 font-semibold">{row.name}</span>
+          <span className="min-w-0 pt-1 pl-1 font-semibold break-words">{row.name}</span>
           {editing && (
             <Menu
               label={`Options for row ${row.name}`}

@@ -3,6 +3,7 @@ import { newMember, SAME_ORIGIN } from './helpers';
 
 const DAY = '2027-03-10';
 const LONG = '蜜糖豉油雞翼配糯米釀蓮藕餅';
+const LONG_ROW = 'Midafternoonsnacks';
 
 /** "18px / 28px", as the scale in web/src/index.css is written. */
 const size = (l: Locator) => l.evaluate((el) => `${getComputedStyle(el).fontSize} / ${getComputedStyle(el).lineHeight}`);
@@ -22,6 +23,8 @@ test('text sizes: recipe, meal plan and shopping list follow the scale and fit a
   const { id } = await post('/api/recipes', { title: LONG, ingredients, steps: [{ section: 'cooking', text: 'Simmer slowly.', timerMins: 5 }] });
   const rows: { id: number; name: string }[] = (await (await page.request.get(`/api/plan?from=${DAY}&to=${DAY}`)).json()).rows;
   await post('/api/plan/entries', { dates: [DAY], rowId: rows.find((r) => r.name === 'Breakfast')!.id, recipeId: id });
+  // One long word, wider than the week grid's name column.
+  await post('/api/plan/rows', { name: LONG_ROW });
   await post('/api/plan/events', { name: 'Appointment', from: DAY, to: DAY, away: false, kind: 'between', afterRowId: rows[0]!.id, time: '14:15', durationMin: 60 });
 
   await page.goto(`/recipes/${id}`);
@@ -55,6 +58,14 @@ test('text sizes: recipe, meal plan and shopping list follow the scale and fit a
   await expect(page.getByLabel('Lavender means')).toBeVisible();
   await expectNoSidewaysScroll(page);
 
+  // The key's setup box is the narrowest place with tabs; they wrap instead of running out of it.
+  await page.goto('/me');
+  await page.getByLabel('Name', { exact: true }).fill('Tablet');
+  await page.getByRole('button', { name: 'Create key' }).click();
+  const tabs = page.getByRole('tablist', { name: 'Connect an agent' });
+  await expect(tabs).toBeVisible();
+  expect(await tabs.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+
   // Computer: everything in the week grid stays inside its column, and it fits beside the collapsed sidebar.
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`/plan?week=${DAY}`);
@@ -65,10 +76,11 @@ test('text sizes: recipe, meal plan and shopping list follow the scale and fit a
   expect(await size(page.getByRole('link', { name: LONG }))).toBe('14px / 20px');
   expect(await size(page.getByText('Breakfast', { exact: true }))).toBe('16px / 24px');
   expect(await size(page.getByText('10', { exact: true }))).toBe('20px / 28px');
-  const label = page.getByText('Breakfast', { exact: true }).locator('xpath=../..');
-  const menu = (await page.getByRole('button', { name: 'Options for row Breakfast' }).boundingBox())!;
-  const column = (await label.boundingBox())!;
-  expect(menu.x + menu.width).toBeLessThanOrEqual(column.x + column.width);
+  for (const row of ['Breakfast', LONG_ROW]) {
+    const column = (await page.getByText(row, { exact: true }).locator('xpath=../..').boundingBox())!;
+    const menu = (await page.getByRole('button', { name: `Options for row ${row}` }).boundingBox())!;
+    expect(menu.x + menu.width).toBeLessThanOrEqual(column.x + column.width);
+  }
   const grid = page.locator('.overflow-x-auto').filter({ hasText: 'Breakfast' });
   expect(await grid.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   await page.context().close();
