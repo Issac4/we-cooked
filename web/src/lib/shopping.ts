@@ -16,14 +16,14 @@ export function daysLabel(days: string[], start: string): string {
   return days.length === 7 ? week : `${days.map((d) => dayInfo(d).dow).join(', ')} (${week})`;
 }
 
-/** The week's list with only what the chosen days need: counts, "for which meals" and the order all follow. */
+const zh = new Intl.Collator('zh-Hant');
+
+/** The week's list with only what the chosen days need: counts, "for which meals" and the order (most used first, then by name, like the server) all follow. */
 export function shoppingForDays(list: ShoppingList, days: string[]): ShoppingList {
   const on = new Set(days);
-  // Most used first, then by name: the order the server uses.
-  const zh = new Intl.Collator('zh-Hant');
   return {
     ...list,
-    meals: days.reduce((n, d) => n + (list.mealsByDay[d] ?? 0), 0),
+    meals: [...on].reduce((n, d) => n + (list.mealsByDay[d] ?? 0), 0),
     items: list.items
       .map((i) => ({ ...i, uses: i.uses.filter((u) => on.has(u.date)) }))
       .filter((i) => i.uses.length)

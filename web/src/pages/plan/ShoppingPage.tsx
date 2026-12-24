@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { ChevronLeft, ChevronRight, Copy, Send, Share2 } from 'lucide-react';
@@ -77,10 +77,33 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-function Row({ name, count, children, ticked, onTick, action }: { name: string; count: number; children?: React.ReactNode; ticked: boolean; onTick: (v: boolean) => void; action?: React.ReactNode }) {
+function Row({
+  name,
+  count,
+  children,
+  ticked,
+  disabled,
+  onTick,
+  action,
+}: {
+  name: string;
+  count: number;
+  children?: React.ReactNode;
+  ticked: boolean;
+  disabled: boolean;
+  onTick: (v: boolean) => void;
+  action?: React.ReactNode;
+}) {
   return (
     <li className="flex items-start gap-3 border-t border-line px-4 py-2.5">
-      <input type="checkbox" checked={ticked} onChange={(e) => onTick(e.target.checked)} aria-label={line(name, count)} className="mt-[3px] size-[19px] shrink-0 cursor-pointer accent-accent" />
+      <input
+        type="checkbox"
+        checked={ticked}
+        disabled={disabled}
+        onChange={(e) => onTick(e.target.checked)}
+        aria-label={line(name, count)}
+        className="mt-[3px] size-[19px] shrink-0 cursor-pointer accent-accent"
+      />
       <div className="min-w-0 flex-1">
         <span className={`font-semibold ${ticked ? '' : 'text-muted line-through decoration-line-strong'}`}>{name}</span>
         {count > 1 && <span className="ml-1.5 rounded-full bg-accent-soft px-2 py-px text-[13px] font-semibold text-accent-ink">× {count}</span>}
@@ -95,11 +118,14 @@ function Row({ name, count, children, ticked, onTick, action }: { name: string; 
 function DayPicker({ start, chosen, onChange }: { start: string; chosen: string[]; onChange: (days: string[]) => void }) {
   const week = weekDays(start);
   const all = chosen.length === week.length;
+  const label = useId();
   return (
-    <div role="group" aria-label="Days to shop for" className="flex max-w-[460px] flex-col gap-1.5">
+    <div role="group" aria-labelledby={label} className="flex max-w-[460px] flex-col gap-1">
       <div className="flex items-center justify-between">
-        <span className="text-[13px] font-semibold text-ink-2">Days to shop for</span>
-        <button type="button" onClick={() => onChange(all ? [] : week.map((d) => d.iso))} className="cursor-pointer rounded-lg px-1.5 py-0.5 text-[13px] font-semibold text-accent hover:bg-sidebar">
+        <span id={label} className="text-[13px] font-semibold text-ink-2">
+          Days to shop for
+        </span>
+        <button type="button" onClick={() => onChange(all ? [] : week.map((d) => d.iso))} className="min-h-9 cursor-pointer rounded-lg px-2 text-[13px] font-semibold text-accent hover:bg-sidebar">
           {all ? 'Clear days' : 'All days'}
         </button>
       </div>
@@ -183,7 +209,7 @@ function Shopping() {
     const error = settings.error ?? list.error;
     return error ? <Alert>{formError(error) ?? 'Could not load the shopping list'}</Alert> : <p className="text-muted">Loading…</p>;
   }
-  // While another week loads, the last one is still shown, whole, and cannot be ticked all at once, copied or sent.
+  // While another week loads, the last one is still shown, whole, but cannot be ticked, copied or sent: ticks are saved for the new week.
   const waiting = list.isPlaceholderData;
   const chosen = daysFromUrl(params.get('days'), start);
   const data = waiting ? list.data : shoppingForDays(list.data, chosen);
@@ -197,8 +223,14 @@ function Shopping() {
   const itemTicked = (i: ShoppingItem) => ticks.map[itemKey(i)] ?? !(i.staple || i.optional);
   const typedTicked = (t: ShoppingTyped) => ticks.map[typedKey(t)] ?? false;
   const tick = (key: string, v: boolean) => setTicks((t) => ({ ...t, map: { ...t.map, [key]: v } }));
-  /** Everything on the list as shown; items only needed on days not chosen keep their ticks. */
-  const tickAll = (v: boolean) => setTicks((t) => ({ ...t, map: { ...t.map, ...Object.fromEntries([...data.items.map(itemKey), ...data.typed.map(typedKey)].map((key) => [key, v])) } }));
+  /**
+   * Everything on the list as shown; items only needed on days not chosen keep their ticks. Only what
+   * changes is saved, so an item that is optional on these days can still start ticked on others.
+   */
+  const tickAll = (v: boolean) => {
+    const keys = [...data.items.filter((i) => itemTicked(i) !== v).map(itemKey), ...data.typed.filter((t) => typedTicked(t) !== v).map(typedKey)];
+    setTicks((t) => ({ ...t, map: { ...t.map, ...Object.fromEntries(keys.map((key) => [key, v])) } }));
+  };
   const toBuy = data.items.filter((i) => !i.staple);
   const staples = data.items.filter((i) => i.staple);
   const lines = [...data.items.filter(itemTicked).map((i) => line(i.name, i.uses.length)), ...data.typed.filter(typedTicked).map((t) => line(t.name, t.slots.length))];
@@ -255,7 +287,7 @@ function Shopping() {
     <button
       type="button"
       onClick={() => setStaple(i, !i.staple)}
-      disabled={staple.isPending}
+      disabled={staple.isPending || waiting}
       className="-ml-1.5 block cursor-pointer rounded-lg px-1.5 py-0.5 text-[12px] font-medium text-muted underline decoration-line-strong underline-offset-2 hover:bg-sidebar hover:text-ink disabled:opacity-50"
     >
       {i.staple ? 'Not usually at home' : 'Usually at home'}
@@ -325,7 +357,7 @@ function Shopping() {
       {toBuy.length > 0 && (
         <Section title="To buy" hint={`Untick anything you already have. Ticked items are ${sproutUrl ? 'sent or copied' : 'copied'}.`} count={`${toBuy.filter(itemTicked).length} of ${toBuy.length}`}>
           {toBuy.map((i) => (
-            <Row key={i.name} name={i.name} count={i.uses.length} ticked={itemTicked(i)} onTick={(v) => tick(itemKey(i), v)} action={stapleButton(i)}>
+            <Row key={i.name} name={i.name} count={i.uses.length} ticked={itemTicked(i)} disabled={waiting} onTick={(v) => tick(itemKey(i), v)} action={stapleButton(i)}>
               {i.optional && <span className="ml-1.5 text-[13px] text-muted">optional</span>}
               <div className="mt-0.5 text-[13px] text-muted">{usesLine(i)}</div>
             </Row>
@@ -340,7 +372,7 @@ function Shopping() {
           count={`${staples.filter(itemTicked).length} of ${staples.length} added`}
         >
           {staples.map((i) => (
-            <Row key={i.name} name={i.name} count={i.uses.length} ticked={itemTicked(i)} onTick={(v) => tick(itemKey(i), v)} action={stapleButton(i)}>
+            <Row key={i.name} name={i.name} count={i.uses.length} ticked={itemTicked(i)} disabled={waiting} onTick={(v) => tick(itemKey(i), v)} action={stapleButton(i)}>
               <details className="mt-0.5 text-[13px] text-muted">
                 <summary className="w-max cursor-pointer">
                   Used in {i.uses.length} {i.uses.length === 1 ? 'meal' : 'meals'}
@@ -355,7 +387,7 @@ function Shopping() {
       {data.typed.length > 0 && (
         <Section title="Meals without a recipe" hint="Typed meals, grouped when repeated. Tick any you need to buy for, like 菜 or Toast, and they are included too.">
           {data.typed.map((t) => (
-            <Row key={t.name} name={t.name} count={t.slots.length} ticked={typedTicked(t)} onTick={(v) => tick(typedKey(t), v)}>
+            <Row key={t.name} name={t.name} count={t.slots.length} ticked={typedTicked(t)} disabled={waiting} onTick={(v) => tick(typedKey(t), v)}>
               <div className="mt-0.5 text-[13px] text-muted">{slotsLabel(t.slots)}</div>
             </Row>
           ))}

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { newMember, shot, SAME_ORIGIN } from './helpers';
+import { holdRequests, newMember, shot, SAME_ORIGIN } from './helpers';
 
 // Wed–Fri, so they sit in one week whether it starts on Sunday or Monday.
 const WED = '2027-06-09';
@@ -157,4 +157,35 @@ test('shopping list: select all or none, and shop for some days', async ({ brows
   await expect(page.getByText('Nothing to shop for this week yet.')).toBeVisible();
   await page.getByRole('button', { name: 'Previous week' }).click();
   await expect(page.getByRole('group', { name: 'Days to shop for' }).getByRole('button', { pressed: true })).toHaveCount(7);
+});
+
+test('shopping list: Select none leaves other days alone, and nothing can be ticked while another week loads', async ({ browser }) => {
+  const { page } = await newMember(browser, 'Careful shopper', 'member-password-1');
+  // A week no other test plans in. Basil is optional on Wednesday but needed on Thursday.
+  const [wed, thu] = ['2027-10-13', '2027-10-14'];
+  const rows: { id: number; name: string }[] = (await (await page.request.get(`/api/plan?from=${wed}&to=${wed}`)).json()).rows;
+  const rowId = rows.find((r) => r.name === 'Dinner')!.id;
+  for (const [title, date, note] of [
+    ['Basil toast (careful)', wed, 'optional'],
+    ['Basil pasta (careful)', thu, ''],
+  ]) {
+    const data = { title, ingredients: [{ name: '', items: [{ name: 'Basil', quantity: 5, unit: 'g', note }] }], steps: [{ section: 'cooking', text: 'Cook.' }] };
+    const recipeId = (await (await page.request.post('/api/recipes', { headers: SAME_ORIGIN, data })).json()).id;
+    await page.request.post('/api/plan/entries', { headers: SAME_ORIGIN, data: { dates: [date], rowId, recipeId } });
+  }
+
+  await page.goto(`/plan/shopping?week=${wed}&days=${wed}`);
+  await expect(page.getByRole('checkbox', { name: 'Basil' })).not.toBeChecked();
+  await page.getByRole('button', { name: 'Select none' }).click();
+  await page.getByRole('button', { name: 'All days' }).click();
+  const basil = page.getByRole('checkbox', { name: 'Basil × 2' });
+  await expect(basil).toBeChecked();
+
+  const { release } = await holdRequests(page, /\/api\/plan\/shopping/);
+  await page.getByRole('button', { name: 'Next week' }).click();
+  await expect(basil).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Usually at home' })).toBeDisabled();
+  for (const name of ['Select all', 'Select none', 'Copy list (1)']) await expect(page.getByRole('button', { name })).toBeDisabled();
+  release();
+  await expect(page.getByText('Nothing to shop for this week yet.')).toBeVisible();
 });
