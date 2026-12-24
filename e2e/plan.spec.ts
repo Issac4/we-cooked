@@ -489,6 +489,13 @@ test.describe.serial('meal plan', () => {
       await l.blur();
       await faded(l);
     }
+    // Tabbing to the link inside a meal counts too.
+    const pork = entry(page, 'Braised Pork Belly').first(); // Monday's dinner
+    await faded(pork);
+    await pork.getByRole('link').focus();
+    await full(pork);
+    await pork.getByRole('link').blur();
+    await faded(pork);
 
     // With its menu open, even when the pointer and focus are elsewhere (Safari doesn't focus a clicked button).
     await page.getByRole('button', { name: 'Edit week' }).click();
