@@ -3,10 +3,10 @@ import { CalendarClock, Plane } from 'lucide-react';
 import { eventTimeLabel, type PlanEvent } from '@wecooked/shared';
 import { byTime, EVENT_LOOK } from '../../lib/eventColors';
 import type { DayInfo } from '../../lib/plan';
-import { AWAY_BG, barColumns } from './planParts';
+import { AWAY_BG, barColumns, FADED_CHIP } from './planParts';
 
 /** A between-meals event: "14:15 Massage - Beth". Draggable on the week grid. */
-export function BetweenChip({ event, onEdit, draggable = false }: { event: PlanEvent; onEdit: (e: PlanEvent) => void; draggable?: boolean }) {
+export function BetweenChip({ event, onEdit, draggable = false, faded = false }: { event: PlanEvent; onEdit: (e: PlanEvent) => void; draggable?: boolean; faded?: boolean }) {
   const drag = useDraggable({ id: `event:${event.id}`, data: { event }, disabled: !draggable });
   const style = drag.transform ? { transform: `translate(${drag.transform.x}px, ${drag.transform.y}px)`, zIndex: 40, position: 'relative' as const } : undefined;
   return (
@@ -18,7 +18,7 @@ export function BetweenChip({ event, onEdit, draggable = false }: { event: PlanE
       {...drag.attributes}
       {...drag.listeners}
       aria-label={`${eventTimeLabel(event) ? `${eventTimeLabel(event)} ` : ''}${event.name}${draggable ? ', drag to move' : ''}`}
-      className={`flex w-full cursor-pointer items-start gap-1.5 rounded-lg px-2 py-1 text-left text-[12px] leading-4 ${EVENT_LOOK[event.color].chip} ${drag.isDragging ? 'shadow-lg' : ''}`}
+      className={`flex w-full cursor-pointer items-start gap-1.5 rounded-lg px-2 py-1 text-left text-[12px] leading-4 ${EVENT_LOOK[event.color].chip} ${drag.isDragging ? 'shadow-lg' : faded ? FADED_CHIP : ''}`}
     >
       <CalendarClock size={12} className="mt-0.5 shrink-0" aria-hidden="true" />
       <span className="flex min-w-0 flex-1 flex-col">
@@ -30,7 +30,21 @@ export function BetweenChip({ event, onEdit, draggable = false }: { event: PlanE
 }
 
 /** The gap after a row (or above the first): holds between-meals events, and is a drop target for them. */
-function GapCell({ day, afterRowId, events, onEdit, dragging }: { day: DayInfo; afterRowId: number | null; events: PlanEvent[]; onEdit: (e: PlanEvent) => void; dragging: boolean }) {
+function GapCell({
+  day,
+  afterRowId,
+  events,
+  onEdit,
+  dragging,
+  faded,
+}: {
+  day: DayInfo;
+  afterRowId: number | null;
+  events: PlanEvent[];
+  onEdit: (e: PlanEvent) => void;
+  dragging: boolean;
+  faded: boolean;
+}) {
   const drop = useDroppable({ id: `gap:${day.iso}:${afterRowId ?? 'top'}`, data: { gap: true, date: day.iso, afterRowId } });
   return (
     <div
@@ -39,7 +53,7 @@ function GapCell({ day, afterRowId, events, onEdit, dragging }: { day: DayInfo; 
       className={`flex min-h-2 flex-col gap-1 border-r border-line px-2 last:border-r-0 ${events.length ? 'py-1.5' : dragging ? 'py-1' : ''} ${drop.isOver ? 'bg-accent-soft' : dragging ? 'bg-sidebar/70' : ''}`}
     >
       {events.map((e) => (
-        <BetweenChip key={e.id} event={e} onEdit={onEdit} draggable />
+        <BetweenChip key={e.id} event={e} onEdit={onEdit} draggable faded={faded} />
       ))}
       {dragging && !events.length && <span className="h-3 rounded border border-dashed border-line-strong" aria-hidden="true" />}
     </div>
@@ -47,30 +61,40 @@ function GapCell({ day, afterRowId, events, onEdit, dragging }: { day: DayInfo; 
 }
 
 /** A band of gaps across the week, shown when it holds events or one is being dragged. */
-export function GapBand({ days, afterRowId, events, onEdit, dragging }: { days: DayInfo[]; afterRowId: number | null; events: PlanEvent[]; onEdit: (e: PlanEvent) => void; dragging: boolean }) {
+export function GapBand({
+  days,
+  past,
+  afterRowId,
+  events,
+  onEdit,
+  dragging,
+}: {
+  days: DayInfo[];
+  past: Set<string>;
+  afterRowId: number | null;
+  events: PlanEvent[];
+  onEdit: (e: PlanEvent) => void;
+  dragging: boolean;
+}) {
   if (!dragging && events.length === 0) return null;
   return (
     <div className="grid grid-cols-[116px_repeat(7,minmax(126px,1fr))] border-b border-line bg-page/60">
       <div className="border-r border-line" />
       {days.map((d) => (
-        <GapCell key={d.iso} day={d} afterRowId={afterRowId} events={events.filter((e) => e.from === d.iso).sort(byTime)} onEdit={onEdit} dragging={dragging} />
+        <GapCell key={d.iso} day={d} afterRowId={afterRowId} events={events.filter((e) => e.from === d.iso).sort(byTime)} onEdit={onEdit} dragging={dragging} faded={past.has(d.iso)} />
       ))}
     </div>
   );
 }
 
-/** Whole-day events as bars across the days they cover. */
-export function EventBars({ events, days, onEdit, onAdd }: { events: PlanEvent[]; days: DayInfo[]; onEdit: (e: PlanEvent) => void; onAdd: () => void }) {
+/** Whole-day events as bars across the days they cover. No row at all in a week without any. */
+export function EventBars({ events, days, onEdit }: { events: PlanEvent[]; days: DayInfo[]; onEdit: (e: PlanEvent) => void }) {
+  if (events.length === 0) return null;
   return (
     <div className="grid grid-cols-[116px_repeat(7,minmax(126px,1fr))] gap-y-1 border-b border-line py-1.5">
-      <div className="row-span-full flex items-center px-4 text-xs font-semibold tracking-[0.06em] text-muted uppercase" style={{ gridRow: `1 / span ${Math.max(1, events.length)}` }}>
+      <div className="row-span-full flex items-center px-4 text-xs font-semibold tracking-[0.06em] text-muted uppercase" style={{ gridRow: `1 / span ${events.length}` }}>
         Events
       </div>
-      {events.length === 0 && (
-        <button type="button" onClick={onAdd} className="col-[2/9] mx-1.5 h-[34px] cursor-pointer rounded-lg border border-dashed border-line-strong px-3 text-left text-muted hover:text-ink">
-          Nothing this week. Add a trip, a visit or a party so you plan around it.
-        </button>
-      )}
       {events.map((e, i) => {
         return (
           <button

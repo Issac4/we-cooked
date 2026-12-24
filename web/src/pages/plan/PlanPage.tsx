@@ -171,7 +171,7 @@ function Planner() {
       <ColourKey view={view} />
 
       {desktop ? (
-        <WeekGrid view={view} days={days} actions={actions} onEditEvent={(e) => setEventDialog({ open: true, event: e })} onAddEvent={() => setEventDialog({ open: true })} />
+        <WeekGrid view={view} days={days} actions={actions} onEditEvent={(e) => setEventDialog({ open: true, event: e })} />
       ) : (
         <DayList view={view} days={days} actions={actions} onEditEvent={(e) => setEventDialog({ open: true, event: e })} />
       )}

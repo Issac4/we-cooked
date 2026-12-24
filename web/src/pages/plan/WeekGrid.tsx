@@ -19,7 +19,7 @@ import { planApi, todayIso, usePlanMutation, type DayInfo } from '../../lib/plan
 import { Alert } from '../../components/ui';
 import { EntryChip } from './EntryChip';
 import { EventBars, GapBand } from './EventBars';
-import { AWAY_BG, betweenSlot, type Actions } from './planParts';
+import { AWAY_BG, betweenSlot, pastDays, type Actions } from './planParts';
 import { AddRow, RowLabel } from './RowControls';
 import { offerMoveUndo, useOfferUndo } from './undo';
 
@@ -33,13 +33,31 @@ const collision: CollisionDetection = (args) => {
 };
 
 /** One day in one row: its meals, and an add button while editing. A drop target for meals. */
-function Cell({ day, row, entries, away, today, red, actions }: { day: DayInfo; row: PlanRow; entries: PlanEntry[]; away: boolean; today: boolean; red: boolean; actions: Actions }) {
+function Cell({
+  day,
+  row,
+  entries,
+  away,
+  today,
+  past,
+  red,
+  actions,
+}: {
+  day: DayInfo;
+  row: PlanRow;
+  entries: PlanEntry[];
+  away: boolean;
+  today: boolean;
+  past: boolean;
+  red: boolean;
+  actions: Actions;
+}) {
   const drop = useDroppable({ id: `cell:${day.iso}:${row.id}`, data: { date: day.iso, rowId: row.id } });
   const bg = away ? AWAY_BG : drop.isOver ? 'bg-accent-soft/60' : today ? 'bg-accent-soft/25' : red ? 'bg-holiday/[0.03]' : '';
   return (
     <div ref={drop.setNodeRef} className={`flex ${actions.editing ? 'min-h-[104px]' : 'min-h-[64px]'} flex-col gap-1.5 border-r border-line p-2 last:border-r-0 ${bg}`}>
       {entries.map((e) => (
-        <EntryChip key={e.id} entry={e} actions={actions} draggable />
+        <EntryChip key={e.id} entry={e} actions={actions} draggable faded={past} />
       ))}
       {away ? (
         <div className="mt-auto flex flex-col items-start">
@@ -67,8 +85,9 @@ function Cell({ day, row, entries, away, today, red, actions }: { day: DayInfo; 
 }
 
 /** Computer: the week as a grid of rows by days, with drag and drop. */
-export function WeekGrid({ view, days, actions, onEditEvent, onAddEvent }: { view: PlanView; days: DayInfo[]; actions: Actions; onEditEvent: (e: PlanEvent) => void; onAddEvent: () => void }) {
+export function WeekGrid({ view, days, actions, onEditEvent }: { view: PlanView; days: DayInfo[]; actions: Actions; onEditEvent: (e: PlanEvent) => void }) {
   const today = todayIso();
+  const past = pastDays(days, today);
   const holidays = new Map(view.holidays.map((h) => [h.date, h.name]));
   const away = (iso: string) => view.events.some((e) => e.away && e.from <= iso && iso <= e.to);
   const altDown = useRef(false);
@@ -154,7 +173,7 @@ export function WeekGrid({ view, days, actions, onEditEvent, onAddEvent }: { vie
               return (
                 <div
                   key={d.iso}
-                  className={`flex flex-col items-center gap-px px-1.5 pt-2 pb-1.5 ${isToday ? 'bg-accent-soft' : ''} ${red ? 'text-holiday' : isToday ? 'text-accent-ink' : 'text-ink-2'}`}
+                  className={`flex flex-col items-center gap-px px-1.5 pt-2 pb-1.5 ${isToday ? 'bg-accent-soft' : ''} ${red ? 'text-holiday' : isToday ? 'text-accent-ink' : 'text-ink-2'} ${past.has(d.iso) ? 'opacity-50' : ''}`}
                 >
                   <span className="text-xs font-semibold tracking-[0.06em] uppercase">{isToday ? 'Today' : d.dow}</span>
                   <span className="text-lg font-bold">{d.day}</span>
@@ -163,8 +182,8 @@ export function WeekGrid({ view, days, actions, onEditEvent, onAddEvent }: { vie
               );
             })}
           </div>
-          <EventBars events={view.events.filter((e) => e.kind === 'days')} days={days} onEdit={onEditEvent} onAdd={onAddEvent} />
-          <GapBand days={days} afterRowId={null} events={inGap(null)} onEdit={onEditEvent} dragging={draggingEvent} />
+          <EventBars events={view.events.filter((e) => e.kind === 'days')} days={days} onEdit={onEditEvent} />
+          <GapBand days={days} past={past} afterRowId={null} events={inGap(null)} onEdit={onEditEvent} dragging={draggingEvent} />
           {view.rows.map((row, ri) => (
             <Fragment key={row.id}>
               <div className="grid grid-cols-[116px_repeat(7,minmax(126px,1fr))] border-b border-line">
@@ -177,12 +196,13 @@ export function WeekGrid({ view, days, actions, onEditEvent, onAddEvent }: { vie
                     entries={view.entries.filter((e) => e.date === d.iso && e.rowId === row.id)}
                     away={away(d.iso)}
                     today={d.iso === today}
+                    past={past.has(d.iso)}
                     red={d.weekend || holidays.has(d.iso)}
                     actions={actions}
                   />
                 ))}
               </div>
-              <GapBand days={days} afterRowId={row.id} events={inGap(row.id)} onEdit={onEditEvent} dragging={draggingEvent} />
+              <GapBand days={days} past={past} afterRowId={row.id} events={inGap(row.id)} onEdit={onEditEvent} dragging={draggingEvent} />
             </Fragment>
           ))}
           {actions.editing && (

@@ -5,12 +5,13 @@ import { byTime, EVENT_LOOK } from '../../lib/eventColors';
 import { todayIso, type DayInfo } from '../../lib/plan';
 import { EntryChip } from './EntryChip';
 import { BetweenChip } from './EventBars';
-import { AWAY_BG, betweenSlot, eventDates, type Actions } from './planParts';
+import { AWAY_BG, betweenSlot, eventDates, pastDays, type Actions } from './planParts';
 import { AddRow } from './RowControls';
 
 /** Phone: a week strip, then one card per day. */
 export function DayList({ view, days, actions, onEditEvent }: { view: PlanView; days: DayInfo[]; actions: Actions; onEditEvent: (e: PlanEvent) => void }) {
   const today = todayIso();
+  const past = pastDays(days, today);
   const holidays = new Map(view.holidays.map((h) => [h.date, h.name]));
   const awayEvent = (iso: string) => view.events.find((e) => e.away && e.from <= iso && iso <= e.to);
   return (
@@ -55,14 +56,14 @@ export function DayList({ view, days, actions, onEditEvent }: { view: PlanView; 
           return list.length ? (
             <div className="flex flex-col gap-1 border-t border-line pt-2 pl-[86px]">
               {list.map((e) => (
-                <BetweenChip key={e.id} event={e} onEdit={onEditEvent} />
+                <BetweenChip key={e.id} event={e} onEdit={onEditEvent} faded={past.has(d.iso)} />
               ))}
             </div>
           ) : null;
         };
         return (
           <section key={d.iso} id={`day-${d.iso}`} className={`flex scroll-mt-4 flex-col gap-2 rounded-2xl border border-line p-3.5 ${away ? AWAY_BG : 'bg-surface'}`}>
-            <h2 className={`text-base font-bold ${d.weekend || holiday ? 'text-holiday' : ''}`}>
+            <h2 className={`text-base font-bold ${d.weekend || holiday ? 'text-holiday' : ''} ${past.has(d.iso) ? 'opacity-50' : ''}`}>
               {d.iso === today ? 'Today · ' : ''}
               {d.dow} {d.day} {d.month}
               {holiday && <span className="ml-2 text-xs font-semibold">{holiday}</span>}
@@ -77,7 +78,7 @@ export function DayList({ view, days, actions, onEditEvent }: { view: PlanView; 
                     {view.entries
                       .filter((e) => e.date === d.iso && e.rowId === row.id)
                       .map((e) => (
-                        <EntryChip key={e.id} entry={e} actions={actions} />
+                        <EntryChip key={e.id} entry={e} actions={actions} faded={past.has(d.iso)} />
                       ))}
                     {actions.editing ? (
                       <button
